@@ -19,4 +19,17 @@ public sealed class PartyRepository : IPartyRepository
 
     public async Task<IReadOnlyList<Party>> FindManyByPublicIdAsync(long companyId, IReadOnlyCollection<Guid> publicIds, CancellationToken cancellationToken) =>
         await _context.Parties.AsNoTracking().Where(p => p.CompanyId == companyId && publicIds.Contains(p.PublicId)).ToListAsync(cancellationToken);
+
+    public async Task<(IReadOnlyList<Party> Items, int TotalItems)> ListAsync(
+        long companyId, bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var query = _context.Parties.AsNoTracking().Where(p => p.CompanyId == companyId);
+        if (isActive is not null)
+            query = query.Where(p => p.IsActive == isActive.Value);
+
+        var totalItems = await query.CountAsync(cancellationToken);
+        var items = await query.OrderBy(p => p.Code).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+
+        return (items, totalItems);
+    }
 }

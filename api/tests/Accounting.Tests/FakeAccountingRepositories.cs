@@ -81,6 +81,16 @@ internal sealed class FakeVoucherTypeRepository : IVoucherTypeRepository
 
     public Task<VoucherType?> FindByPublicIdAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
         Task.FromResult(VoucherTypes.FirstOrDefault(v => v.CompanyId == companyId && v.PublicId == publicId));
+
+    public Task<(IReadOnlyList<VoucherType> Items, int TotalItems)> ListAsync(
+        long companyId, bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = VoucherTypes
+            .Where(v => v.CompanyId == companyId && (isActive == null || v.IsActive == isActive.Value))
+            .OrderBy(v => v.Code).ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Task.FromResult<(IReadOnlyList<VoucherType>, int)>((paged, filtered.Count));
+    }
 }
 
 internal sealed class FakeAccountRepository : IAccountRepository
@@ -113,6 +123,16 @@ internal sealed class FakeCostCenterRepository : ICostCenterRepository
     public Task<IReadOnlyList<CostCenter>> FindManyByPublicIdAsync(long companyId, IReadOnlyCollection<Guid> publicIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<CostCenter>>(
             CostCenters.Where(c => c.CompanyId == companyId && publicIds.Contains(c.PublicId)).ToList());
+
+    public Task<(IReadOnlyList<CostCenter> Items, int TotalItems)> ListAsync(
+        long companyId, bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = CostCenters
+            .Where(c => c.CompanyId == companyId && (isActive == null || c.IsActive == isActive.Value))
+            .OrderBy(c => c.Code).ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Task.FromResult<(IReadOnlyList<CostCenter>, int)>((paged, filtered.Count));
+    }
 }
 
 internal sealed class FakePartyRepository : IPartyRepository
@@ -129,6 +149,16 @@ internal sealed class FakePartyRepository : IPartyRepository
     public Task<IReadOnlyList<Party>> FindManyByPublicIdAsync(long companyId, IReadOnlyCollection<Guid> publicIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Party>>(
             Parties.Where(p => p.CompanyId == companyId && publicIds.Contains(p.PublicId)).ToList());
+
+    public Task<(IReadOnlyList<Party> Items, int TotalItems)> ListAsync(
+        long companyId, bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = Parties
+            .Where(p => p.CompanyId == companyId && (isActive == null || p.IsActive == isActive.Value))
+            .OrderBy(p => p.Code).ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Task.FromResult<(IReadOnlyList<Party>, int)>((paged, filtered.Count));
+    }
 }
 
 internal sealed class FakeCurrencyRepository : ICurrencyRepository

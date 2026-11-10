@@ -16,4 +16,17 @@ public sealed class VoucherTypeRepository : IVoucherTypeRepository
 
     public Task<VoucherType?> FindByPublicIdAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
         _context.VoucherTypes.AsNoTracking().FirstOrDefaultAsync(v => v.CompanyId == companyId && v.PublicId == publicId, cancellationToken);
+
+    public async Task<(IReadOnlyList<VoucherType> Items, int TotalItems)> ListAsync(
+        long companyId, bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var query = _context.VoucherTypes.AsNoTracking().Where(v => v.CompanyId == companyId);
+        if (isActive is not null)
+            query = query.Where(v => v.IsActive == isActive.Value);
+
+        var totalItems = await query.CountAsync(cancellationToken);
+        var items = await query.OrderBy(v => v.Code).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+
+        return (items, totalItems);
+    }
 }

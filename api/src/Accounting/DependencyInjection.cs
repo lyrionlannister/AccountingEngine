@@ -52,6 +52,9 @@ public static class DependencyInjection
         services.AddScoped<RecalculateAccountBalanceSnapshotService>();
         services.AddScoped<ListCurrenciesService>();
         services.AddScoped<ListExchangeRatesService>();
+        services.AddScoped<CostCentersService>();
+        services.AddScoped<PartiesService>();
+        services.AddScoped<VoucherTypesService>();
 
         return services;
     }

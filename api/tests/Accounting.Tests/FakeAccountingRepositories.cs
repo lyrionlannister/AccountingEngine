@@ -1,5 +1,6 @@
 using Accounting.Domain;
 using Accounting.Domain.Enums;
+using Accounting.Models;
 using Accounting.Services;
 using Shared;
 
@@ -139,6 +140,32 @@ internal sealed class FakeCurrencyRepository : ICurrencyRepository
 
     public Task<IReadOnlyList<Currency>> FindManyByCodeAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Currency>>(Currencies.Where(c => codes.Contains(c.Code)).ToList());
+
+    public Task<(IReadOnlyList<Currency> Items, int TotalItems)> ListAsync(
+        bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = Currencies.Where(c => isActive == null || c.IsActive == isActive.Value).OrderBy(c => c.Code).ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Task.FromResult<(IReadOnlyList<Currency>, int)>((paged, filtered.Count));
+    }
+}
+
+internal sealed class FakeExchangeRateRepository : IExchangeRateRepository
+{
+    public List<ExchangeRateListItem> Rates { get; } = new();
+
+    public Task<(IReadOnlyList<ExchangeRateListItem> Items, int TotalItems)> ListAsync(
+        string? fromCurrencyCode, string? toCurrencyCode, DateOnly? effectiveDate, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = Rates
+            .Where(r => fromCurrencyCode == null || r.FromCurrencyCode == fromCurrencyCode)
+            .Where(r => toCurrencyCode == null || r.ToCurrencyCode == toCurrencyCode)
+            .Where(r => effectiveDate == null || r.EffectiveDate == effectiveDate.Value)
+            .OrderByDescending(r => r.EffectiveDate)
+            .ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Task.FromResult<(IReadOnlyList<ExchangeRateListItem>, int)>((paged, filtered.Count));
+    }
 }
 
 internal sealed class FakePeriodReopenRequestRepository : IPeriodReopenRequestRepository

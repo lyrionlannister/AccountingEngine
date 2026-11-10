@@ -1,5 +1,6 @@
 using Accounting.Domain;
 using Accounting.Domain.Enums;
+using Accounting.Models;
 using Accounting.Persistence;
 using Accounting.Services;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +28,42 @@ public sealed class JournalEntryRepository : IJournalEntryRepository
         _context.JournalEntries
             .Include(e => e.Lines)
             .FirstOrDefaultAsync(e => e.CompanyId == companyId && e.SourceModule == sourceModule && e.SourceReference == sourceReference, cancellationToken);
+
+    public async Task<(IReadOnlyList<JournalEntryListItem> Items, int TotalItems)> ListAsync(
+        long companyId, long? periodId, long? voucherTypeId, JournalEntryStatus? status, DateOnly? from, DateOnly? to,
+        long? accountId, string? q, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var query = _context.JournalEntries.AsNoTracking().Where(e => e.CompanyId == companyId);
+
+        if (periodId is not null)
+            query = query.Where(e => e.AccountingPeriodId == periodId.Value);
+        if (voucherTypeId is not null)
+            query = query.Where(e => e.VoucherTypeId == voucherTypeId.Value);
+        if (status is not null)
+            query = query.Where(e => e.Status == status.Value);
+        if (from is not null)
+            query = query.Where(e => e.EntryDate >= from.Value);
+        if (to is not null)
+            query = query.Where(e => e.EntryDate <= to.Value);
+        if (accountId is not null)
+            query = query.Where(e => e.Lines.Any(l => l.AccountId == accountId.Value));
+        if (!string.IsNullOrWhiteSpace(q))
+            query = query.Where(e => e.Description.Contains(q) || (e.SourceReference != null && e.SourceReference.Contains(q)));
+
+        var joined = query.Join(_context.VoucherTypes.AsNoTracking(), e => e.VoucherTypeId, v => v.Id, (e, v) => new { e, v.Code });
+
+        var totalItems = await joined.CountAsync(cancellationToken);
+        var items = await joined
+            .OrderByDescending(x => x.e.EntryDate).ThenByDescending(x => x.e.SequenceNumber)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new JournalEntryListItem(
+                x.e.PublicId, x.Code, x.e.EntryDate, x.e.SequenceNumber, x.e.Status,
+                x.e.Description, x.e.SourceModule, x.e.SourceReference))
+            .ToListAsync(cancellationToken);
+
+        return (items, totalItems);
+    }
 
     public Task<bool> HasDraftEntriesAsync(long companyId, long accountingPeriodId, CancellationToken cancellationToken) =>
         _context.JournalEntries.AnyAsync(

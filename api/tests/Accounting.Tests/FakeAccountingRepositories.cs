@@ -30,6 +30,27 @@ internal sealed class FakeJournalEntryRepository : IJournalEntryRepository
         Task.FromResult(Entries.Any(e =>
             e.CompanyId == companyId && e.AccountingPeriodId == accountingPeriodId && e.Status == JournalEntryStatus.Draft));
 
+    public Task<(IReadOnlyList<JournalEntryListItem> Items, int TotalItems)> ListAsync(
+        long companyId, long? periodId, long? voucherTypeId, JournalEntryStatus? status, DateOnly? from, DateOnly? to,
+        long? accountId, string? q, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = Entries
+            .Where(e => e.CompanyId == companyId)
+            .Where(e => periodId == null || e.AccountingPeriodId == periodId.Value)
+            .Where(e => voucherTypeId == null || e.VoucherTypeId == voucherTypeId.Value)
+            .Where(e => status == null || e.Status == status.Value)
+            .Where(e => from == null || e.EntryDate >= from.Value)
+            .Where(e => to == null || e.EntryDate <= to.Value)
+            .Where(e => accountId == null || e.Lines.Any(l => l.AccountId == accountId.Value))
+            .Where(e => string.IsNullOrWhiteSpace(q) || e.Description.Contains(q) || (e.SourceReference?.Contains(q) ?? false))
+            .OrderByDescending(e => e.EntryDate).ThenByDescending(e => e.SequenceNumber)
+            .ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(e => new JournalEntryListItem(e.PublicId, string.Empty, e.EntryDate, e.SequenceNumber, e.Status, e.Description, e.SourceModule, e.SourceReference))
+            .ToList();
+        return Task.FromResult<(IReadOnlyList<JournalEntryListItem>, int)>((paged, filtered.Count));
+    }
+
     public Task AddAsync(JournalEntry entry, CancellationToken cancellationToken)
     {
         Entries.Add(entry);
@@ -201,6 +222,9 @@ internal sealed class FakeCurrencyRepository : ICurrencyRepository
 
     public Task<IReadOnlyList<Currency>> FindManyByCodeAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Currency>>(Currencies.Where(c => codes.Contains(c.Code)).ToList());
+
+    public Task<IReadOnlyList<Currency>> FindManyByIdAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Currency>>(Currencies.Where(c => ids.Contains(c.Id)).ToList());
 
     public Task<(IReadOnlyList<Currency> Items, int TotalItems)> ListAsync(
         bool? isActive, int page, int pageSize, CancellationToken cancellationToken)

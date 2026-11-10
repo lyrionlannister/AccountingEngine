@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<VoucherTypesService>();
         services.AddScoped<AccountsService>();
         services.AddScoped<AccountingPeriodsService>();
+        services.AddScoped<JournalEntriesQueryService>();
 
         return services;
     }

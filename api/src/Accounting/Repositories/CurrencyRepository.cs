@@ -17,6 +17,9 @@ public sealed class CurrencyRepository : ICurrencyRepository
     public async Task<IReadOnlyList<Currency>> FindManyByCodeAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
         await _context.Currencies.AsNoTracking().Where(c => codes.Contains(c.Code)).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Currency>> FindManyByIdAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
+        await _context.Currencies.AsNoTracking().Where(c => ids.Contains(c.Id)).ToListAsync(cancellationToken);
+
     public async Task<(IReadOnlyList<Currency> Items, int TotalItems)> ListAsync(
         bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
     {

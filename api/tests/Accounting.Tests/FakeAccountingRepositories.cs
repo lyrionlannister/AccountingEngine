@@ -62,6 +62,16 @@ internal sealed class FakeAccountingPeriodRepository : IAccountingPeriodReposito
 
     public Task UpdateAsync(AccountingPeriod period, CancellationToken cancellationToken) => Task.CompletedTask;
 
+    public Task<(IReadOnlyList<AccountingPeriod> Items, int TotalItems)> ListAsync(
+        long companyId, PeriodStatus? status, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = Periods
+            .Where(p => p.CompanyId == companyId && (status == null || p.Status == status.Value))
+            .OrderBy(p => p.StartDate).ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Task.FromResult<(IReadOnlyList<AccountingPeriod>, int)>((paged, filtered.Count));
+    }
+
     public async Task<AccountingPeriod> CloseAsync(
         long companyId, long accountingPeriodId, Func<AccountingPeriod, CancellationToken, Task> closeAction, CancellationToken cancellationToken)
     {

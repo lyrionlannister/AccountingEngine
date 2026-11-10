@@ -56,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<PartiesService>();
         services.AddScoped<VoucherTypesService>();
         services.AddScoped<AccountsService>();
+        services.AddScoped<AccountingPeriodsService>();
 
         return services;
     }

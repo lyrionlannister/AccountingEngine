@@ -15,8 +15,11 @@ public sealed class AuthExceptionHandler(ILogger<AuthExceptionHandler> logger) :
                 StatusCodes.Status409Conflict,
                 "Ya existe una sesión activa",
                 "Ya existe una sesión activa. Cierra sesión en tu otro dispositivo para iniciar aquí."),
-            _ => (StatusCodes.Status500InternalServerError, "Error interno", (string?)null)
+            _ => ((int?)null, (string?)null, (string?)null)
         };
+
+        if (status is null)
+            return false;
 
         switch (exception)
         {
@@ -29,12 +32,9 @@ public sealed class AuthExceptionHandler(ILogger<AuthExceptionHandler> logger) :
                     "Login rechazado por conflicto de sesión: usuario {UserId} ya tiene sesión activa, IP rechazada {RejectedIp}",
                     conflict.UserId, conflict.RejectedIp);
                 break;
-            default:
-                logger.LogError(exception, "Excepción no mapeada en {Path}", httpContext.Request.Path);
-                break;
         }
 
-        httpContext.Response.StatusCode = status;
+        httpContext.Response.StatusCode = status.Value;
         await httpContext.Response.WriteAsJsonAsync(new ProblemDetails
         {
             Status = status,

@@ -107,6 +107,27 @@ internal sealed class FakeAccountRepository : IAccountRepository
     public Task<IReadOnlyList<Account>> FindManyByPublicIdAsync(long companyId, IReadOnlyCollection<Guid> publicIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Account>>(
             Accounts.Where(a => a.CompanyId == companyId && publicIds.Contains(a.PublicId)).ToList());
+
+    public Task<(IReadOnlyList<AccountListItem> Items, int TotalItems)> ListAsync(
+        long companyId, long? parentAccountId, AccountNature? nature, AccountType? type, bool? isActive,
+        int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = Accounts
+            .Where(a => a.CompanyId == companyId)
+            .Where(a => parentAccountId == null || a.ParentAccountId == parentAccountId.Value)
+            .Where(a => nature == null || a.Nature == nature.Value)
+            .Where(a => type == null || a.Type == type.Value)
+            .Where(a => isActive == null || a.IsActive == isActive.Value)
+            .OrderBy(a => a.Code)
+            .ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(a => new AccountListItem(
+                a.PublicId, a.Code, a.Name, a.Nature, a.Type,
+                Accounts.FirstOrDefault(p => p.Id == a.ParentAccountId)?.PublicId,
+                a.AllowsPosting, a.RequiresCostCenter, a.RequiresParty, a.IsActive))
+            .ToList();
+        return Task.FromResult<(IReadOnlyList<AccountListItem>, int)>((paged, filtered.Count));
+    }
 }
 
 internal sealed class FakeCostCenterRepository : ICostCenterRepository

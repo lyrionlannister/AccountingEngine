@@ -17,7 +17,12 @@ namespace Accounting.ApiTests;
 
 public sealed class AccountingApiTestEnvironment : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18-alpine").Build();
+    // max_connections por defecto no alcanza: cada clase de test crea su propio WebApplicationFactory
+    // (su propio pool Npgsql por los 4 DbContexts); con suficientes clases en la misma corrida se
+    // agota ("too many clients already"). Si esto no alcanza, la otra via es acotar MaxPoolSize por conexion.
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18-alpine")
+        .WithCommand("-c", "max_connections=300")
+        .Build();
     private readonly RedisContainer _redis = new RedisBuilder("redis:7-alpine")
         .WithCommand("redis-server", "--notify-keyspace-events", "Ex")
         .Build();
@@ -87,7 +92,16 @@ public sealed class AccountingApiFactory : WebApplicationFactory<Program>
 
     public AccountingApiFactory(AccountingApiTestEnvironment environment)
     {
-        Environment.SetEnvironmentVariable("ConnectionStrings__Default", environment.PostgresConnectionString);
+        // shortcut: cada clase de test crea su propio WebApplicationFactory (su propio pool de
+        // conexiones Npgsql); sin este limite, suficientes clases en la misma corrida agotan
+        // max_connections del Postgres compartido de Testcontainers ("too many clients already").
+        // Subir max_connections en el contenedor seria la otra via si este limite no alcanza.
+        var boundedConnectionString = new NpgsqlConnectionStringBuilder(environment.PostgresConnectionString)
+        {
+            MaxPoolSize = 10
+        }.ConnectionString;
+
+        Environment.SetEnvironmentVariable("ConnectionStrings__Default", boundedConnectionString);
         Environment.SetEnvironmentVariable("ConnectionStrings__Redis", environment.RedisConnectionString);
         Environment.SetEnvironmentVariable("Jwt__SigningKey", Convert.ToBase64String(new byte[32]));
     }

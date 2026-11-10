@@ -293,6 +293,10 @@ internal sealed class FakeAccountBalanceSnapshotRepository : IAccountBalanceSnap
     public Task<(decimal DebitTotal, decimal CreditTotal)> SumPostedLinesAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken) =>
         Task.FromResult(NextSum);
 
+    public Task<(IReadOnlyList<TrialBalanceLine> Items, int TotalItems)> ListTrialBalanceAsync(
+        long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken) =>
+        Task.FromResult<(IReadOnlyList<TrialBalanceLine>, int)>((Array.Empty<TrialBalanceLine>(), 0));
+
     public Task AddAsync(AccountBalanceSnapshot snapshot, CancellationToken cancellationToken)
     {
         Snapshots.Add(snapshot);

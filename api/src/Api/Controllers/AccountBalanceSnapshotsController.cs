@@ -16,8 +16,27 @@ public sealed class AccountBalanceSnapshotsController(
     ICurrentCompanyContext currentCompany,
     IAccountingPeriodRepository accountingPeriods,
     IAccountRepository accounts,
-    RecalculateAccountBalanceSnapshotService recalculateSnapshot) : ControllerBase
+    RecalculateAccountBalanceSnapshotService recalculateSnapshot,
+    AccountBalanceSnapshotsQueryService snapshotsQuery) : ControllerBase
 {
+    [HttpGet]
+    public async Task<ActionResult<AccountBalanceSnapshotDto>> Get(
+        Guid periodPublicId, Guid accountPublicId, CancellationToken cancellationToken)
+    {
+        var companyId = currentCompany.CompanyId;
+
+        var period = await accountingPeriods.FindByPublicIdAsync(companyId, periodPublicId, cancellationToken);
+        if (period is null)
+            return NotFoundProblem("Período contable no encontrado");
+
+        var account = await accounts.FindByPublicIdAsync(companyId, accountPublicId, cancellationToken);
+        if (account is null)
+            return NotFoundProblem("Cuenta no encontrada");
+
+        var dto = await snapshotsQuery.GetSnapshotAsync(companyId, period.Id, account.Id, cancellationToken);
+        return Ok(dto);
+    }
+
     [HttpPost("recalculation")]
     public async Task<ActionResult<AccountBalanceSnapshotResult>> Recalculate(
         Guid periodPublicId, Guid accountPublicId, CancellationToken cancellationToken)

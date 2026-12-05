@@ -23,7 +23,7 @@ export const JournalEntryDetailPage = () => {
   const { terms } = useActiveCompany()
   const { activeCompany } = useAuth()
   const [reversing, setReversing] = useState(false)
-  const { data, error, loading, reload } = useApiQuery<JournalEntryDetail>(publicId ? `/journal-entries/${publicId}` : null)
+  const { data, error, loading, reload } = useApiQuery<JournalEntryDetail>(publicId ? `/journal-entries/${encodeURIComponent(publicId)}` : null)
 
   const backLink = (
     <Link to="/polizas" className={`${BUTTON_BASE} ${BUTTON_VARIANT_CLASSES.secondary} ${BUTTON_SIZE_CLASSES.md} no-underline`}>

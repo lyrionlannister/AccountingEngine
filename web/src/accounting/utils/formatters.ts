@@ -22,3 +22,9 @@ export const formatCents = (cents: number): string => AMOUNT_FORMATTER.format(ce
 
 /** Importe a centavos enteros: sumar y comparar en centavos evita los errores de punto flotante (D-W5). */
 export const toCents = (amount: number): number => Math.round(amount * 100)
+
+/** Saldo neto en centavos con su sentido: "1,000.00 D" (deudor) o "250.00 A" (acreedor); cero sin marca. */
+export const formatBalanceCents = (netDebitCents: number): string => {
+  if (netDebitCents === 0) return formatCents(0)
+  return `${formatCents(Math.abs(netDebitCents))} ${netDebitCents > 0 ? 'D' : 'A'}`
+}

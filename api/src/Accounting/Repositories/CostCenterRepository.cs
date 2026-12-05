@@ -14,6 +14,10 @@ public sealed class CostCenterRepository : ICostCenterRepository
     public async Task<IReadOnlyList<CostCenter>> FindManyByIdAsync(long companyId, IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
         await _context.CostCenters.AsNoTracking().Where(c => c.CompanyId == companyId && ids.Contains(c.Id)).ToListAsync(cancellationToken);
 
+    public Task AddAsync(CostCenter entity, CancellationToken cancellationToken) =>
+        MasterDataInsert.AddAsync(_context, entity, "IX_centros_costo_empresa_id_codigo",
+            () => new MasterDataCodeAlreadyExistsException(MasterDataKind.CostCenter, entity.Code), cancellationToken);
+
     public Task<CostCenter?> FindByPublicIdAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
         _context.CostCenters.AsNoTracking().FirstOrDefaultAsync(c => c.CompanyId == companyId && c.PublicId == publicId, cancellationToken);
 

@@ -107,6 +107,12 @@ internal sealed class FakeVoucherTypeRepository : IVoucherTypeRepository
 {
     public List<VoucherType> VoucherTypes { get; } = new();
 
+    public Task AddAsync(VoucherType entity, CancellationToken cancellationToken)
+    {
+        VoucherTypes.Add(entity);
+        return Task.CompletedTask;
+    }
+
     public Task<VoucherType?> FindByIdAsync(long companyId, long id, CancellationToken cancellationToken) =>
         Task.FromResult(VoucherTypes.FirstOrDefault(v => v.CompanyId == companyId && v.Id == id));
 
@@ -171,6 +177,12 @@ internal sealed class FakeCostCenterRepository : ICostCenterRepository
 {
     public List<CostCenter> CostCenters { get; } = new();
 
+    public Task AddAsync(CostCenter entity, CancellationToken cancellationToken)
+    {
+        CostCenters.Add(entity);
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyList<CostCenter>> FindManyByIdAsync(long companyId, IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<CostCenter>>(
             CostCenters.Where(c => c.CompanyId == companyId && ids.Contains(c.Id)).ToList());
@@ -196,6 +208,12 @@ internal sealed class FakeCostCenterRepository : ICostCenterRepository
 internal sealed class FakePartyRepository : IPartyRepository
 {
     public List<Party> Parties { get; } = new();
+
+    public Task AddAsync(Party entity, CancellationToken cancellationToken)
+    {
+        Parties.Add(entity);
+        return Task.CompletedTask;
+    }
 
     public Task<IReadOnlyList<Party>> FindManyByIdAsync(long companyId, IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Party>>(

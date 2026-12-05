@@ -1,3 +1,8 @@
+using System.ComponentModel.DataAnnotations;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text.Json.Serialization;
+using Accounting.Domain.Enums;
 using Accounting.DTOs;
 using Accounting.Services;
 using Api.Contracts;
@@ -31,6 +36,28 @@ public sealed class VoucherTypesController(ICurrentCompanyContext currentCompany
         var dto = await voucherTypes.GetByPublicIdAsync(currentCompany.CompanyId, publicId, cancellationToken);
         return dto is null ? NotFoundProblem() : Ok(dto);
     }
+
+    /// <summary>Alta de un tipo de comprobante en la empresa. Solo rol Admin.</summary>
+    [HttpPost]
+    public async Task<ActionResult<VoucherTypeDto>> Post(Guid companyPublicId, [FromBody] CreateVoucherTypeBody body, CancellationToken cancellationToken)
+    {
+        var dto = await voucherTypes.CreateAsync(currentCompany.CompanyId, new CreateVoucherTypeRequest(body.Code, body.Name, body.NumberingMode!.Value, ActorFromToken()), cancellationToken);
+        return CreatedAtAction(nameof(GetByPublicId), new { companyPublicId, publicId = dto.PublicId }, dto);
+    }
+
+    public sealed record CreateVoucherTypeBody(
+        [Required(ErrorMessage = "El código es obligatorio.")]
+        [MaxLength(50, ErrorMessage = "El código admite como máximo 50 caracteres.")]
+        string Code,
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        [MaxLength(200, ErrorMessage = "El nombre admite como máximo 200 caracteres.")]
+        string Name,
+        [Required(ErrorMessage = "El modo de numeración es obligatorio.")]
+        [EnumDataType(typeof(VoucherNumberingMode), ErrorMessage = "El modo de numeración no es válido.")]
+        [property: JsonConverter(typeof(JsonStringEnumConverter<VoucherNumberingMode>))]
+        VoucherNumberingMode? NumberingMode);
+
+    private string ActorFromToken() => User.FindFirstValue(JwtRegisteredClaimNames.Sub)!;
 
     private ObjectResult NotFoundProblem() => new(new ProblemDetails
     {

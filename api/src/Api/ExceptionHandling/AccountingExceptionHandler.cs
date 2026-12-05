@@ -50,6 +50,15 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status422UnprocessableEntity,
                 "La cuenta padre admite movimientos",
                 "Solo una cuenta de agrupación (que no admite movimientos) puede tener subcuentas."),
+            MasterDataCodeAlreadyExistsException duplicate => (
+                StatusCodes.Status409Conflict,
+                duplicate.Kind switch
+                {
+                    MasterDataKind.CostCenter => "Código de centro de costo duplicado",
+                    MasterDataKind.Party => "Código de tercero duplicado",
+                    _ => "Código de tipo de comprobante duplicado"
+                },
+                "Ya existe un registro con ese código en la empresa."),
             InsufficientRoleException => (
                 StatusCodes.Status403Forbidden,
                 "Rol insuficiente",

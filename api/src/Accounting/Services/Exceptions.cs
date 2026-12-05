@@ -149,3 +149,23 @@ public sealed class ParentAccountAllowsPostingException : Exception
         ParentPublicId = parentPublicId;
     }
 }
+
+public enum MasterDataKind
+{
+    CostCenter,
+    Party,
+    VoucherType
+}
+
+public sealed class MasterDataCodeAlreadyExistsException : Exception
+{
+    public MasterDataKind Kind { get; }
+    public string Code { get; }
+
+    public MasterDataCodeAlreadyExistsException(MasterDataKind kind, string code)
+        : base($"A {kind} with code '{code}' already exists in the company.")
+    {
+        Kind = kind;
+        Code = code;
+    }
+}

@@ -78,6 +78,7 @@ public sealed class JournalEntryRepository : IJournalEntryRepository
 
         _context.JournalEntries.Add(entry);
         await SaveChangesTranslatingConflictsAsync(entry, cancellationToken);
+        await RefreshBalancesAsync(entry, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 
@@ -100,7 +101,22 @@ public sealed class JournalEntryRepository : IJournalEntryRepository
 
         _context.JournalEntries.Add(entry);
         await SaveChangesTranslatingConflictsAsync(entry, cancellationToken);
+        await RefreshBalancesAsync(entry, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    // Los saldos de las cuentas tocadas se recalculan en la misma transacción del asiento, con el período ya
+    // bloqueado: la balanza nunca queda atrás de los movimientos contabilizados (§5.7). No se audita aparte: el
+    // asiento ya quedó auditado.
+    private async Task RefreshBalancesAsync(JournalEntry entry, CancellationToken cancellationToken)
+    {
+        if (entry.Status != JournalEntryStatus.Posted)
+            return;
+
+        var accountIds = entry.Lines.Select(l => l.AccountId).Distinct().ToList();
+        await BalanceSnapshotRefresher.RefreshAsync(
+            _context, entry.CompanyId, entry.AccountingPeriodId, accountIds, DateTimeOffset.UtcNow, cancellationToken);
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
     private async Task SaveChangesTranslatingConflictsAsync(JournalEntry entry, CancellationToken cancellationToken)

@@ -28,23 +28,11 @@ public sealed class RecalculateAccountBalanceSnapshotService
         _ = await _periods.FindByIdAsync(request.CompanyId, request.AccountingPeriodId, cancellationToken)
             ?? throw new InvalidOperationException($"Accounting period {request.AccountingPeriodId} not found.");
 
-        var (debitTotal, creditTotal) = await _snapshots.SumPostedLinesAsync(
-            request.CompanyId, request.AccountingPeriodId, request.AccountId, cancellationToken);
-
-        var now = DateTimeOffset.UtcNow;
-        var snapshot = await _snapshots.FindByIdAsync(request.CompanyId, request.AccountingPeriodId, request.AccountId, cancellationToken);
-        if (snapshot is null)
-        {
-            snapshot = AccountBalanceSnapshot.Create(request.CompanyId, request.AccountingPeriodId, request.AccountId, debitTotal, creditTotal, now);
-            _auditTrail.Record(AuditOperation.AccountBalanceRecalculated, request.CompanyId, request.TriggeredBy, snapshot, now);
-            await _snapshots.AddAsync(snapshot, cancellationToken);
-        }
-        else
-        {
-            snapshot.Recalculate(debitTotal, creditTotal, now);
-            _auditTrail.Record(AuditOperation.AccountBalanceRecalculated, request.CompanyId, request.TriggeredBy, snapshot, now);
-            await _snapshots.UpdateAsync(snapshot, cancellationToken);
-        }
+        var snapshot = await _snapshots.RecalculateAsync(
+            request.CompanyId, request.AccountingPeriodId, request.AccountId,
+            recalculated => _auditTrail.Record(
+                AuditOperation.AccountBalanceRecalculated, request.CompanyId, request.TriggeredBy, recalculated, recalculated.CalculatedAt),
+            cancellationToken);
 
         return new AccountBalanceSnapshotResult(snapshot.AccountingPeriodId, snapshot.AccountId, snapshot.DebitTotal, snapshot.CreditTotal, snapshot.CalculatedAt);
     }

@@ -44,6 +44,9 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - run: dotnet restore api/AccountingEngine.slnx
       - run: dotnet test api/tests/Accounting.ArchTests/Accounting.ArchTests.csproj --configuration Release --no-restore
+      - run: dotnet test api/tests/Auth.ArchTests/Auth.ArchTests.csproj --configuration Release --no-restore
+      - run: dotnet test api/tests/Companies.ArchTests/Companies.ArchTests.csproj --configuration Release --no-restore
+      - run: dotnet test api/tests/Users.ArchTests/Users.ArchTests.csproj --configuration Release --no-restore
 
   unit-tests:
     name: UnitTests
@@ -57,6 +60,8 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - run: dotnet restore api/AccountingEngine.slnx
       - run: dotnet test api/tests/Accounting.Tests/Accounting.Tests.csproj --configuration Release --no-restore
+      - run: dotnet test api/tests/Companies.Tests/Companies.Tests.csproj --configuration Release --no-restore
+      - run: dotnet test api/tests/Api.Tests/Api.Tests.csproj --configuration Release --no-restore
 
   integration-tests:
     name: IntegrationTests
@@ -70,6 +75,7 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - run: dotnet restore api/AccountingEngine.slnx
       - run: dotnet test api/tests/Accounting.IntegrationTests/Accounting.IntegrationTests.csproj --configuration Release --no-restore
+      - run: dotnet test api/tests/Companies.IntegrationTests/Companies.IntegrationTests.csproj --configuration Release --no-restore
 
   api-tests:
     name: ApiTests

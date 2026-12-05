@@ -36,6 +36,10 @@ public sealed class OpeningBalanceRepository : IOpeningBalanceRepository
         await transaction.CommitAsync(cancellationToken);
     }
 
+    public Task<OpeningBalance?> FindAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken) =>
+        _context.OpeningBalances.AsNoTracking().SingleOrDefaultAsync(
+            o => o.CompanyId == companyId && o.AccountingPeriodId == accountingPeriodId && o.AccountId == accountId, cancellationToken);
+
     public async Task<(IReadOnlyList<OpeningBalanceListItem> Items, int TotalItems)> ListByPeriodAsync(
         long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken)
     {

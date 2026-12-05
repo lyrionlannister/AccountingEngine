@@ -8,7 +8,8 @@ public sealed record JournalEntryLineDto(
     string CurrencyCode,
     decimal DebitAmount,
     decimal CreditAmount,
-    string? Description);
+    string? Description,
+    string AccountName);
 
 public sealed record JournalEntryDetailDto(
     Guid PublicId,

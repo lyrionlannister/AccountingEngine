@@ -17,7 +17,7 @@ public sealed class TrialBalanceController(
     AccountBalanceSnapshotsQueryService snapshotsQuery) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<PagedResult<TrialBalanceLine>>> Get(
+    public async Task<ActionResult<TrialBalanceResult>> Get(
         [FromQuery] Guid period, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken cancellationToken)
     {
         var companyId = currentCompany.CompanyId;
@@ -28,10 +28,10 @@ public sealed class TrialBalanceController(
 
         var (validatedPage, validatedPageSize) = PaginationRequest.Validate(page, pageSize);
 
-        var (items, totalItems) = await snapshotsQuery.GetTrialBalanceAsync(
+        var (items, totalItems, totals) = await snapshotsQuery.GetTrialBalanceAsync(
             companyId, accountingPeriod.Id, validatedPage, validatedPageSize, cancellationToken);
 
-        return Ok(new PagedResult<TrialBalanceLine>(items, validatedPage, validatedPageSize, totalItems));
+        return Ok(new TrialBalanceResult(items, validatedPage, validatedPageSize, totalItems, totals));
     }
 
     private ObjectResult NotFoundProblem() => new(new ProblemDetails

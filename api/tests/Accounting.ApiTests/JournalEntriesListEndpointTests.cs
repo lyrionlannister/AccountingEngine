@@ -130,6 +130,7 @@ public sealed class JournalEntriesListEndpointTests : IClassFixture<AccountingAp
         Assert.Equal(period.PublicId, detail.AccountingPeriodPublicId);
         Assert.Equal(2, detail.Lines.Count);
         Assert.Contains(detail.Lines, l => l.AccountPublicId == debit.PublicId && l.CurrencyCode == "USD" && l.DebitAmount == 100m);
+        Assert.Contains(detail.Lines, l => l.AccountPublicId == debit.PublicId && l.AccountName == debit.Name);
     }
 
     [Fact]

@@ -154,6 +154,13 @@ public sealed class OpeningBalancesEndpointTests : IClassFixture<AccountingApiFa
         var auditEntry = Assert.Single((await audit.Content.ReadFromJsonAsync<PagedResult<AuditTrailEntryDto>>())!.Items);
         Assert.Equal(refs.AccountPublicId, auditEntry.AccountPublicId);
         Assert.Equal(refs.PeriodPublicId, auditEntry.AccountingPeriodPublicId);
+
+        var balance = await client.SendAsync(Get(
+            $"/api/companies/{fixture.CompanyPublicId}/accounting-periods/{refs.PeriodPublicId}/accounts/{refs.AccountPublicId}/balance-snapshot",
+            fixture.Jwt));
+        var balanceDto = await balance.Content.ReadFromJsonAsync<AccountBalanceSnapshotDto>();
+        Assert.Equal(1500.50m, balanceDto!.OpeningDebit);
+        Assert.Equal(0m, balanceDto.DebitTotal);
     }
 
     [Fact]

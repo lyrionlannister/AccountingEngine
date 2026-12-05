@@ -323,6 +323,9 @@ internal sealed class FakeAccountBalanceSnapshotRepository : IAccountBalanceSnap
     public Task<(decimal DebitTotal, decimal CreditTotal)> SumPostedLinesAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken) =>
         Task.FromResult(NextSum);
 
+    public Task<TrialBalanceTotals> GetTrialBalanceTotalsAsync(long companyId, long accountingPeriodId, CancellationToken cancellationToken) =>
+        Task.FromResult(new TrialBalanceTotals(0m, 0m, 0m, 0m));
+
     public Task<(IReadOnlyList<TrialBalanceLine> Items, int TotalItems)> ListTrialBalanceAsync(
         long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken) =>
         Task.FromResult<(IReadOnlyList<TrialBalanceLine>, int)>((Array.Empty<TrialBalanceLine>(), 0));
@@ -362,6 +365,10 @@ internal sealed class FakeOpeningBalanceRepository : IOpeningBalanceRepository
         OpeningBalances.Add(openingBalance);
         return Task.CompletedTask;
     }
+
+    public Task<OpeningBalance?> FindAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken) =>
+        Task.FromResult(OpeningBalances.FirstOrDefault(o =>
+            o.CompanyId == companyId && o.AccountingPeriodId == accountingPeriodId && o.AccountId == accountId));
 
     public Task<(IReadOnlyList<OpeningBalanceListItem> Items, int TotalItems)> ListByPeriodAsync(
         long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken) =>

@@ -12,6 +12,8 @@ public interface IOpeningBalanceRepository
     /// </summary>
     Task AddAsync(OpeningBalance openingBalance, CancellationToken cancellationToken);
 
+    Task<OpeningBalance?> FindAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken);
+
     Task<(IReadOnlyList<OpeningBalanceListItem> Items, int TotalItems)> ListByPeriodAsync(
         long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken);
 }

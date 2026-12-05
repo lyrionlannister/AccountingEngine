@@ -5,7 +5,9 @@ export const readStoredSession = (): Session | null => {
   const raw = sessionStorage.getItem(SESSION_STORAGE_KEY)
   if (!raw) return null
   try {
-    return JSON.parse(raw) as Session
+    const session = JSON.parse(raw) as Session
+    // Sesiones guardadas antes de existir la empresa activa no traen el campo.
+    return { ...session, activeCompanyPublicId: session.activeCompanyPublicId ?? null }
   } catch {
     return null
   }

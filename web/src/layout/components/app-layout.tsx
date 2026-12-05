@@ -1,13 +1,17 @@
 import { useEffect } from 'react'
 import { Outlet } from 'react-router'
+import { useAuth } from '../../auth/hooks/use-auth'
 import { SidebarProvider } from '../../ui/components/sidebar-provider'
 import { useSidebar } from '../../ui/hooks/use-sidebar'
 import { AppHeader } from './app-header'
 import { AppSidebar } from './app-sidebar'
 import { MobileTabBar } from './mobile-tab-bar'
+import { CurrentPeriodProvider } from '../../accounting/components/current-period-provider'
+import { ActiveCompanyProvider } from '../../companies/components/active-company-provider'
 
 const LayoutContent = () => {
   const { isMobileOpen, closeMobileSidebar } = useSidebar()
+  const { activeCompany } = useAuth()
 
   useEffect(() => {
     if (!isMobileOpen) return
@@ -36,7 +40,8 @@ const LayoutContent = () => {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <AppHeader />
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="grid min-h-full p-4.5 md:p-7">
+          {/* La key remonta la pantalla al cambiar de empresa: no queda data de la anterior. */}
+          <div key={activeCompany?.companyPublicId} className="grid min-h-full p-4.5 md:p-7">
             <Outlet />
           </div>
         </div>
@@ -47,9 +52,16 @@ const LayoutContent = () => {
 }
 
 export const AppLayout = () => {
+  const { activeCompany } = useAuth()
+
   return (
     <SidebarProvider>
-      <LayoutContent />
+      {/* Proveedores por empresa: al cambiar de empresa no se arrastran su país ni su período. */}
+      <ActiveCompanyProvider key={activeCompany?.companyPublicId}>
+        <CurrentPeriodProvider>
+          <LayoutContent />
+        </CurrentPeriodProvider>
+      </ActiveCompanyProvider>
     </SidebarProvider>
   )
 }

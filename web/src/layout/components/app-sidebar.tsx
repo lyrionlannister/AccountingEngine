@@ -1,14 +1,26 @@
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { useAuth } from '../../auth/hooks/use-auth'
+import { ROLE_LABELS } from '../../companies/constants/role-labels'
+import { initials } from '../../companies/utils/initials'
 import { useSidebar } from '../../ui/hooks/use-sidebar'
 import { Logo } from '../../ui/components/logo'
+import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { NAV_GROUP_START_KEYS, NAV_ITEMS } from '../constants/nav-items'
 import { isNavPathActive } from '../utils/is-nav-path-active'
 import type { AppSidebarProps } from '../props/app-sidebar-props'
 
 export const AppSidebar = ({ variant = 'rail' }: AppSidebarProps) => {
+  const { terms } = useActiveCompany()
+  const { activeCompany, memberships, clearActiveCompany } = useAuth()
+  const navigate = useNavigate()
   const { isExpanded, isHovered, setIsHovered, closeMobileSidebar } = useSidebar()
   const { pathname } = useLocation()
   const expanded = variant === 'drawer' || isExpanded || isHovered
+
+  const onChangeCompany = () => {
+    clearActiveCompany()
+    navigate('/seleccionar-empresa', { replace: true })
+  }
 
   return (
     <aside
@@ -23,19 +35,24 @@ export const AppSidebar = ({ variant = 'rail' }: AppSidebarProps) => {
         {expanded && <b className="font-bold">EsQuadra</b>}
       </div>
 
-      <button
-        type="button"
-        className={`grid gap-0.5 rounded border border-side-line px-2.5 py-2.5 text-left ${expanded ? '' : 'justify-items-center'}`}
-      >
-        {expanded ? (
-          <>
-            <b className="text-[13px] font-semibold">Mi empresa</b>
-            <small className="font-mono text-[11px] text-side-muted">Ejercicio 2026</small>
-          </>
-        ) : (
-          <b className="text-[11px] font-semibold">ME</b>
-        )}
-      </button>
+      {activeCompany && (
+        <button
+          type="button"
+          title={memberships.length > 1 ? 'Cambiar empresa' : activeCompany.companyName}
+          disabled={memberships.length <= 1}
+          onClick={onChangeCompany}
+          className={`grid gap-0.5 rounded border border-side-line px-2.5 py-2.5 text-left enabled:hover:bg-side-hover ${expanded ? '' : 'justify-items-center'}`}
+        >
+          {expanded ? (
+            <>
+              <b className="truncate text-[13px] font-semibold">{activeCompany.companyName}</b>
+              <small className="font-mono text-[11px] text-side-muted">{ROLE_LABELS[activeCompany.role]}</small>
+            </>
+          ) : (
+            <b className="text-[11px] font-semibold">{initials(activeCompany.companyName)}</b>
+          )}
+        </button>
+      )}
 
       <nav aria-label="Módulos" className="grid gap-0.5">
         {NAV_ITEMS.map((item) => {
@@ -51,29 +68,20 @@ export const AppSidebar = ({ variant = 'rail' }: AppSidebarProps) => {
               <Link
                 to={item.to}
                 onClick={closeMobileSidebar}
-                title={item.label}
+                title={item.term ? terms[item.term] : item.label}
                 aria-current={active ? 'page' : undefined}
                 className={`flex items-center gap-2.5 rounded px-2.5 py-1.75 text-[13px] no-underline ${
                   expanded ? '' : 'justify-center'
                 } ${active ? 'bg-side-active font-medium text-side-active-text' : 'text-side-text hover:bg-side-hover'}`}
               >
                 <Icon className="size-4 shrink-0" aria-hidden />
-                {expanded && <span>{item.label}</span>}
+                {expanded && <span>{item.term ? terms[item.term] : item.label}</span>}
               </Link>
             </div>
           )
         })}
       </nav>
 
-      <div className={`mt-auto flex items-center gap-2.5 border-t border-side-line pt-2.5 ${expanded ? '' : 'justify-center'}`}>
-        <span className="grid size-7 shrink-0 place-items-center rounded bg-side-hover font-head text-[11px] font-semibold">MR</span>
-        {expanded && (
-          <div className="grid leading-tight">
-            <span>Mariana Ríos</span>
-            <small className="text-[11px] text-side-muted">Contadora general</small>
-          </div>
-        )}
-      </div>
     </aside>
   )
 }

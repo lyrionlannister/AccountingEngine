@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 import type { TableProps } from '../props/table-props'
 
-export const Table = <T,>({ columns, rows, rowKey, sortKey, sortDir = 'asc', onSort, empty }: TableProps<T>) => {
+export const Table = <T,>({ columns, rows, rowKey, sortKey, sortDir = 'asc', onSort, empty, onRowClick }: TableProps<T>) => {
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse font-body text-[12.5px]">
@@ -46,7 +46,11 @@ export const Table = <T,>({ columns, rows, rowKey, sortKey, sortDir = 'asc', onS
         <tbody>
           {rows.length ? (
             rows.map((row) => (
-              <tr key={rowKey(row)} className="group">
+              <tr
+                key={rowKey(row)}
+                className={`group ${onRowClick ? 'cursor-pointer' : ''}`}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+              >
                 {columns.map((col) => (
                   <td
                     key={col.key}

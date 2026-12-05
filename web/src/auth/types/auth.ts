@@ -23,4 +23,6 @@ export type LoginResponse = {
 export type Session = {
   accessToken: string
   memberships: MembershipSummary[]
+  /** Empresa sobre la que opera la sesión; null hasta que el usuario elige (o no tiene empresas). */
+  activeCompanyPublicId: string | null
 }

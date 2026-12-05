@@ -1,16 +1,23 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mockApi, paged } from './helpers/render-app'
 import { AuthProvider } from '../src/auth/components/auth-provider'
 import { SESSION_STORAGE_KEY } from '../src/auth/constants/session-storage'
 import { App } from '../src/app'
 
 describe('App', () => {
   beforeEach(() => {
-    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ accessToken: 'token', memberships: [] }))
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ accessToken: 'token', memberships: [{ companyPublicId: 'c-acme', companyName: 'Acme', role: 0 }], activeCompanyPublicId: 'c-acme' }))
   })
 
-  it('redirects to the panel and renders the layout chrome when authenticated', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('redirects to the panel and renders the layout chrome when authenticated', async () => {
+    mockApi([
+      { match: (u) => u.endsWith('/api/companies/c-acme'), body: { publicId: 'c-acme', name: 'Acme', countryCode: 'MX', isActive: true } },
+      { match: (u) => u.includes('/accounting-periods'), body: paged([]) },
+    ])
     render(
       <MemoryRouter initialEntries={['/']}>
         <AuthProvider>
@@ -20,7 +27,7 @@ describe('App', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'Panel financiero' })).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'Pólizas' }).length).toBeGreaterThan(0)
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'Pólizas' }).length).toBeGreaterThan(0))
   })
 
   it('redirects to login when there is no session', () => {

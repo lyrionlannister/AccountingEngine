@@ -1,0 +1,15 @@
+import { BookText, CalendarRange, Database, LayoutGrid, ListTree, Scale } from 'lucide-react'
+import type { NavItem } from '../types/nav-item'
+
+export const NAV_ITEMS: NavItem[] = [
+  { key: 'panel', label: 'Panel', to: '/panel', icon: LayoutGrid, group: 'General' },
+  { key: 'polizas', label: 'Pólizas', term: 'entries', to: '/polizas', icon: BookText, group: 'Contabilidad', zone: true },
+  { key: 'balanza', label: 'Balanza', to: '/balanza', icon: Scale, group: 'Contabilidad', zone: true },
+  { key: 'cuentas', label: 'Cuentas', to: '/cuentas', icon: ListTree, group: 'Contabilidad', zone: true },
+  { key: 'maestros', label: 'Maestros', to: '/maestros', icon: Database, group: 'Contabilidad', zone: true },
+  { key: 'periodos', label: 'Períodos', to: '/periodos', icon: CalendarRange, group: 'Contabilidad', zone: true },
+]
+
+export const NAV_GROUP_START_KEYS = new Set(
+  NAV_ITEMS.filter((item, i, all) => i === 0 || all[i - 1].group !== item.group).map((item) => item.key),
+)

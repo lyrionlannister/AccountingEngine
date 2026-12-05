@@ -9,4 +9,6 @@ export type TableProps<T> = {
   sortDir?: SortDirection
   onSort?: (key: string) => void
   empty?: ReactNode
+  /** Hace clicable la fila completa; para teclado, una celda debe llevar además un enlace. */
+  onRowClick?: (row: T) => void
 }

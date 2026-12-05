@@ -7,7 +7,7 @@ import { SESSION_STORAGE_KEY } from '../../src/auth/constants/session-storage'
 
 describe('Logout', () => {
   beforeEach(() => {
-    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ accessToken: 'token-123', memberships: [] }))
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ accessToken: 'token-123', memberships: [{ companyPublicId: 'c-acme', companyName: 'Acme', role: 0 }], activeCompanyPublicId: 'c-acme' }))
   })
 
   afterEach(() => {

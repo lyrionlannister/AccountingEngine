@@ -15,14 +15,31 @@ type ProblemDetails = {
   errors?: Record<string, string[]>
 }
 
-export const postJson = async <TResponse>(path: string, body?: unknown, accessToken?: string): Promise<TResponse> => {
+type RequestOptions = {
+  body?: unknown
+  accessToken?: string
+  signal?: AbortSignal
+}
+
+let unauthorizedHandler: (() => void) | null = null
+
+/**
+ * Registra qué hacer cuando una petición autenticada recibe 401 (token vencido o sesión revocada).
+ * Una petición sin token (el login) nunca lo dispara: su 401 es "credenciales inválidas".
+ */
+export const setUnauthorizedHandler = (handler: (() => void) | null): void => {
+  unauthorizedHandler = handler
+}
+
+const request = async <TResponse>(method: 'GET' | 'POST', path: string, options: RequestOptions): Promise<TResponse> => {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (accessToken) headers.Authorization = `Bearer ${accessToken}`
+  if (options.accessToken) headers.Authorization = `Bearer ${options.accessToken}`
 
   const response = await fetch(`/api${path}`, {
-    method: 'POST',
+    method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: options.signal,
   })
 
   if (response.status === 204) return undefined as TResponse
@@ -31,6 +48,8 @@ export const postJson = async <TResponse>(path: string, body?: unknown, accessTo
   const data = text ? JSON.parse(text) : undefined
 
   if (!response.ok) {
+    if (response.status === 401 && options.accessToken) unauthorizedHandler?.()
+
     const problem = data as ProblemDetails | undefined
     throw new ApiError(
       response.status,
@@ -41,6 +60,12 @@ export const postJson = async <TResponse>(path: string, body?: unknown, accessTo
 
   return data as TResponse
 }
+
+export const getJson = <TResponse>(path: string, accessToken: string, signal?: AbortSignal): Promise<TResponse> =>
+  request<TResponse>('GET', path, { accessToken, signal })
+
+export const postJson = <TResponse>(path: string, body?: unknown, accessToken?: string): Promise<TResponse> =>
+  request<TResponse>('POST', path, { body, accessToken })
 
 export const firstFieldError = (fieldErrors: Record<string, string[]>, field: string): string | undefined => {
   const key = Object.keys(fieldErrors).find((k) => k.toLowerCase() === field.toLowerCase())

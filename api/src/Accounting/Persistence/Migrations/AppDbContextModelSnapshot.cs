@@ -18,7 +18,7 @@ namespace Accounting.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "estado_asiento", new[] { "draft", "posted", "voided" });
@@ -492,6 +492,10 @@ namespace Accounting.Persistence.Migrations
 
                     b.HasIndex("CompanyId", "AccountingPeriodId", "Status")
                         .HasDatabaseName("ix_asientos_contables_empresa_periodo_estado");
+
+                    b.HasIndex("CompanyId", "EntryDate", "SequenceNumber")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_asientos_contables_empresa_fecha_secuencia");
 
                     b.HasIndex("CompanyId", "SourceModule", "SourceReference")
                         .IsUnique()

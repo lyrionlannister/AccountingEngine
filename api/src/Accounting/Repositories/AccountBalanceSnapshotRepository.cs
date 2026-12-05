@@ -1,5 +1,6 @@
 using Accounting.Domain;
 using Accounting.Domain.Enums;
+using Accounting.Models;
 using Accounting.Persistence;
 using Accounting.Services;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +28,32 @@ public sealed class AccountBalanceSnapshotRepository : IAccountBalanceSnapshotRe
             .FirstOrDefaultAsync(cancellationToken);
 
         return totals is null ? (0m, 0m) : (totals.Debit, totals.Credit);
+    }
+
+    public async Task<(IReadOnlyList<TrialBalanceLine> Items, int TotalItems)> ListTrialBalanceAsync(
+        long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var query = _context.Accounts.AsNoTracking()
+            .Where(a => a.CompanyId == companyId)
+            .GroupJoin(
+                _context.AccountBalanceSnapshots.AsNoTracking().Where(s => s.AccountingPeriodId == accountingPeriodId),
+                a => a.Id, s => s.AccountId,
+                (a, snapshots) => new { a, snapshots })
+            .SelectMany(x => x.snapshots.DefaultIfEmpty(), (x, snapshot) => new { x.a, snapshot });
+
+        var totalItems = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderBy(x => x.a.Code)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new TrialBalanceLine(
+                x.a.PublicId, x.a.Code,
+                x.snapshot != null ? x.snapshot.DebitTotal : 0m,
+                x.snapshot != null ? x.snapshot.CreditTotal : 0m,
+                x.snapshot != null ? (DateTimeOffset?)x.snapshot.CalculatedAt : null))
+            .ToListAsync(cancellationToken);
+
+        return (items, totalItems);
     }
 
     public async Task AddAsync(AccountBalanceSnapshot snapshot, CancellationToken cancellationToken)

@@ -58,6 +58,9 @@ public sealed class JournalEntryConfiguration : IEntityTypeConfiguration<Journal
         builder.Navigation(e => e.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.HasIndex(e => e.PublicId).IsUnique();
+        builder.HasIndex(e => new { e.CompanyId, e.EntryDate, e.SequenceNumber })
+            .IsDescending(false, true, true)
+            .HasDatabaseName("ix_asientos_contables_empresa_fecha_secuencia");
         builder.HasIndex(e => new { e.CompanyId, e.VoucherTypeId, e.SequenceNumber })
             .IsUnique()
             .HasDatabaseName("ix_asientos_contables_empresa_comprobante_secuencia");

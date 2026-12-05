@@ -1,4 +1,6 @@
 using Accounting.Domain;
+using Accounting.Domain.Enums;
+using Accounting.Models;
 using Accounting.Persistence;
 using Accounting.Services;
 using Microsoft.EntityFrameworkCore;
@@ -19,4 +21,33 @@ public sealed class AccountRepository : IAccountRepository
 
     public async Task<IReadOnlyList<Account>> FindManyByPublicIdAsync(long companyId, IReadOnlyCollection<Guid> publicIds, CancellationToken cancellationToken) =>
         await _context.Accounts.AsNoTracking().Where(a => a.CompanyId == companyId && publicIds.Contains(a.PublicId)).ToListAsync(cancellationToken);
+
+    public async Task<(IReadOnlyList<AccountListItem> Items, int TotalItems)> ListAsync(
+        long companyId, long? parentAccountId, AccountNature? nature, AccountType? type, bool? isActive,
+        int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var query = _context.Accounts.AsNoTracking().Where(a => a.CompanyId == companyId);
+
+        if (parentAccountId is not null)
+            query = query.Where(a => a.ParentAccountId == parentAccountId.Value);
+        if (nature is not null)
+            query = query.Where(a => a.Nature == nature.Value);
+        if (type is not null)
+            query = query.Where(a => a.Type == type.Value);
+        if (isActive is not null)
+            query = query.Where(a => a.IsActive == isActive.Value);
+
+        var totalItems = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderBy(a => a.Code)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(a => new AccountListItem(
+                a.PublicId, a.Code, a.Name, a.Nature, a.Type,
+                _context.Accounts.Where(p => p.Id == a.ParentAccountId).Select(p => (Guid?)p.PublicId).FirstOrDefault(),
+                a.AllowsPosting, a.RequiresCostCenter, a.RequiresParty, a.IsActive))
+            .ToListAsync(cancellationToken);
+
+        return (items, totalItems);
+    }
 }

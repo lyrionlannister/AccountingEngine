@@ -1,4 +1,5 @@
 using Accounting.Domain;
+using Accounting.Domain.Enums;
 using Accounting.Persistence;
 using Accounting.Services;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,19 @@ public sealed class AccountingPeriodRepository : IAccountingPeriodRepository
 
     public async Task UpdateAsync(AccountingPeriod period, CancellationToken cancellationToken) =>
         await _context.SaveChangesAsync(cancellationToken);
+
+    public async Task<(IReadOnlyList<AccountingPeriod> Items, int TotalItems)> ListAsync(
+        long companyId, PeriodStatus? status, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var query = _context.AccountingPeriods.AsNoTracking().Where(p => p.CompanyId == companyId);
+        if (status is not null)
+            query = query.Where(p => p.Status == status.Value);
+
+        var totalItems = await query.CountAsync(cancellationToken);
+        var items = await query.OrderBy(p => p.StartDate).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+
+        return (items, totalItems);
+    }
 
     public async Task<AccountingPeriod> CloseAsync(
         long companyId, long accountingPeriodId, Func<AccountingPeriod, CancellationToken, Task> closeAction, CancellationToken cancellationToken)

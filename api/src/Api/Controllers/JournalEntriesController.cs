@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using Accounting.Domain.Enums;
 using Accounting.DTOs;
 using Accounting.Services;
+using Api.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shared;
@@ -23,8 +25,40 @@ public sealed class JournalEntriesController(
     ICostCenterRepository costCenters,
     IPartyRepository parties,
     ICurrencyRepository currencies,
-    IAccountingPeriodRepository accountingPeriods) : ControllerBase
+    IAccountingPeriodRepository accountingPeriods,
+    JournalEntriesQueryService journalEntriesQuery) : ControllerBase
 {
+    [HttpGet]
+    public async Task<ActionResult<PagedResult<JournalEntryListItemDto>>> Get(
+        [FromQuery] Guid? period, [FromQuery] Guid? voucherType, [FromQuery] JournalEntryStatus? status,
+        [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] Guid? account, [FromQuery] string? q,
+        [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken cancellationToken)
+    {
+        var (validatedPage, validatedPageSize) = PaginationRequest.Validate(page, pageSize);
+
+        var (items, totalItems) = await journalEntriesQuery.ListAsync(
+            currentCompany.CompanyId, period, voucherType, status, from, to, account, q,
+            validatedPage, validatedPageSize, cancellationToken);
+
+        return Ok(new PagedResult<JournalEntryListItemDto>(items, validatedPage, validatedPageSize, totalItems));
+    }
+
+    [HttpGet("{publicId:guid}")]
+    public async Task<ActionResult<JournalEntryDetailDto>> GetByPublicId(Guid publicId, CancellationToken cancellationToken)
+    {
+        var dto = await journalEntriesQuery.GetDetailByPublicIdAsync(currentCompany.CompanyId, publicId, cancellationToken);
+        return dto is null ? NotFoundProblem() : Ok(dto);
+    }
+
+    private ObjectResult NotFoundProblem() => new(new ProblemDetails
+    {
+        Status = StatusCodes.Status404NotFound,
+        Title = "Asiento contable no encontrado"
+    })
+    {
+        StatusCode = StatusCodes.Status404NotFound
+    };
+
     public sealed record JournalEntryLineBody(
         Guid AccountPublicId,
         Guid? CostCenterPublicId,

@@ -19,4 +19,17 @@ public sealed class CostCenterRepository : ICostCenterRepository
 
     public async Task<IReadOnlyList<CostCenter>> FindManyByPublicIdAsync(long companyId, IReadOnlyCollection<Guid> publicIds, CancellationToken cancellationToken) =>
         await _context.CostCenters.AsNoTracking().Where(c => c.CompanyId == companyId && publicIds.Contains(c.PublicId)).ToListAsync(cancellationToken);
+
+    public async Task<(IReadOnlyList<CostCenter> Items, int TotalItems)> ListAsync(
+        long companyId, bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var query = _context.CostCenters.AsNoTracking().Where(c => c.CompanyId == companyId);
+        if (isActive is not null)
+            query = query.Where(c => c.IsActive == isActive.Value);
+
+        var totalItems = await query.CountAsync(cancellationToken);
+        var items = await query.OrderBy(c => c.Code).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+
+        return (items, totalItems);
+    }
 }

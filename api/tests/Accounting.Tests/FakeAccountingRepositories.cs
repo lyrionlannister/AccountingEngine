@@ -1,5 +1,6 @@
 using Accounting.Domain;
 using Accounting.Domain.Enums;
+using Accounting.Models;
 using Accounting.Services;
 using Shared;
 
@@ -28,6 +29,27 @@ internal sealed class FakeJournalEntryRepository : IJournalEntryRepository
     public Task<bool> HasDraftEntriesAsync(long companyId, long accountingPeriodId, CancellationToken cancellationToken) =>
         Task.FromResult(Entries.Any(e =>
             e.CompanyId == companyId && e.AccountingPeriodId == accountingPeriodId && e.Status == JournalEntryStatus.Draft));
+
+    public Task<(IReadOnlyList<JournalEntryListItem> Items, int TotalItems)> ListAsync(
+        long companyId, long? periodId, long? voucherTypeId, JournalEntryStatus? status, DateOnly? from, DateOnly? to,
+        long? accountId, string? q, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = Entries
+            .Where(e => e.CompanyId == companyId)
+            .Where(e => periodId == null || e.AccountingPeriodId == periodId.Value)
+            .Where(e => voucherTypeId == null || e.VoucherTypeId == voucherTypeId.Value)
+            .Where(e => status == null || e.Status == status.Value)
+            .Where(e => from == null || e.EntryDate >= from.Value)
+            .Where(e => to == null || e.EntryDate <= to.Value)
+            .Where(e => accountId == null || e.Lines.Any(l => l.AccountId == accountId.Value))
+            .Where(e => string.IsNullOrWhiteSpace(q) || e.Description.Contains(q) || (e.SourceReference?.Contains(q) ?? false))
+            .OrderByDescending(e => e.EntryDate).ThenByDescending(e => e.SequenceNumber)
+            .ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(e => new JournalEntryListItem(e.PublicId, string.Empty, e.EntryDate, e.SequenceNumber, e.Status, e.Description, e.SourceModule, e.SourceReference))
+            .ToList();
+        return Task.FromResult<(IReadOnlyList<JournalEntryListItem>, int)>((paged, filtered.Count));
+    }
 
     public Task AddAsync(JournalEntry entry, CancellationToken cancellationToken)
     {
@@ -61,6 +83,16 @@ internal sealed class FakeAccountingPeriodRepository : IAccountingPeriodReposito
 
     public Task UpdateAsync(AccountingPeriod period, CancellationToken cancellationToken) => Task.CompletedTask;
 
+    public Task<(IReadOnlyList<AccountingPeriod> Items, int TotalItems)> ListAsync(
+        long companyId, PeriodStatus? status, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = Periods
+            .Where(p => p.CompanyId == companyId && (status == null || p.Status == status.Value))
+            .OrderBy(p => p.StartDate).ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Task.FromResult<(IReadOnlyList<AccountingPeriod>, int)>((paged, filtered.Count));
+    }
+
     public async Task<AccountingPeriod> CloseAsync(
         long companyId, long accountingPeriodId, Func<AccountingPeriod, CancellationToken, Task> closeAction, CancellationToken cancellationToken)
     {
@@ -80,6 +112,16 @@ internal sealed class FakeVoucherTypeRepository : IVoucherTypeRepository
 
     public Task<VoucherType?> FindByPublicIdAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
         Task.FromResult(VoucherTypes.FirstOrDefault(v => v.CompanyId == companyId && v.PublicId == publicId));
+
+    public Task<(IReadOnlyList<VoucherType> Items, int TotalItems)> ListAsync(
+        long companyId, bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = VoucherTypes
+            .Where(v => v.CompanyId == companyId && (isActive == null || v.IsActive == isActive.Value))
+            .OrderBy(v => v.Code).ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Task.FromResult<(IReadOnlyList<VoucherType>, int)>((paged, filtered.Count));
+    }
 }
 
 internal sealed class FakeAccountRepository : IAccountRepository
@@ -96,6 +138,27 @@ internal sealed class FakeAccountRepository : IAccountRepository
     public Task<IReadOnlyList<Account>> FindManyByPublicIdAsync(long companyId, IReadOnlyCollection<Guid> publicIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Account>>(
             Accounts.Where(a => a.CompanyId == companyId && publicIds.Contains(a.PublicId)).ToList());
+
+    public Task<(IReadOnlyList<AccountListItem> Items, int TotalItems)> ListAsync(
+        long companyId, long? parentAccountId, AccountNature? nature, AccountType? type, bool? isActive,
+        int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = Accounts
+            .Where(a => a.CompanyId == companyId)
+            .Where(a => parentAccountId == null || a.ParentAccountId == parentAccountId.Value)
+            .Where(a => nature == null || a.Nature == nature.Value)
+            .Where(a => type == null || a.Type == type.Value)
+            .Where(a => isActive == null || a.IsActive == isActive.Value)
+            .OrderBy(a => a.Code)
+            .ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(a => new AccountListItem(
+                a.PublicId, a.Code, a.Name, a.Nature, a.Type,
+                Accounts.FirstOrDefault(p => p.Id == a.ParentAccountId)?.PublicId,
+                a.AllowsPosting, a.RequiresCostCenter, a.RequiresParty, a.IsActive))
+            .ToList();
+        return Task.FromResult<(IReadOnlyList<AccountListItem>, int)>((paged, filtered.Count));
+    }
 }
 
 internal sealed class FakeCostCenterRepository : ICostCenterRepository
@@ -112,6 +175,16 @@ internal sealed class FakeCostCenterRepository : ICostCenterRepository
     public Task<IReadOnlyList<CostCenter>> FindManyByPublicIdAsync(long companyId, IReadOnlyCollection<Guid> publicIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<CostCenter>>(
             CostCenters.Where(c => c.CompanyId == companyId && publicIds.Contains(c.PublicId)).ToList());
+
+    public Task<(IReadOnlyList<CostCenter> Items, int TotalItems)> ListAsync(
+        long companyId, bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = CostCenters
+            .Where(c => c.CompanyId == companyId && (isActive == null || c.IsActive == isActive.Value))
+            .OrderBy(c => c.Code).ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Task.FromResult<(IReadOnlyList<CostCenter>, int)>((paged, filtered.Count));
+    }
 }
 
 internal sealed class FakePartyRepository : IPartyRepository
@@ -128,6 +201,16 @@ internal sealed class FakePartyRepository : IPartyRepository
     public Task<IReadOnlyList<Party>> FindManyByPublicIdAsync(long companyId, IReadOnlyCollection<Guid> publicIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Party>>(
             Parties.Where(p => p.CompanyId == companyId && publicIds.Contains(p.PublicId)).ToList());
+
+    public Task<(IReadOnlyList<Party> Items, int TotalItems)> ListAsync(
+        long companyId, bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = Parties
+            .Where(p => p.CompanyId == companyId && (isActive == null || p.IsActive == isActive.Value))
+            .OrderBy(p => p.Code).ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Task.FromResult<(IReadOnlyList<Party>, int)>((paged, filtered.Count));
+    }
 }
 
 internal sealed class FakeCurrencyRepository : ICurrencyRepository
@@ -139,6 +222,35 @@ internal sealed class FakeCurrencyRepository : ICurrencyRepository
 
     public Task<IReadOnlyList<Currency>> FindManyByCodeAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Currency>>(Currencies.Where(c => codes.Contains(c.Code)).ToList());
+
+    public Task<IReadOnlyList<Currency>> FindManyByIdAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Currency>>(Currencies.Where(c => ids.Contains(c.Id)).ToList());
+
+    public Task<(IReadOnlyList<Currency> Items, int TotalItems)> ListAsync(
+        bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = Currencies.Where(c => isActive == null || c.IsActive == isActive.Value).OrderBy(c => c.Code).ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Task.FromResult<(IReadOnlyList<Currency>, int)>((paged, filtered.Count));
+    }
+}
+
+internal sealed class FakeExchangeRateRepository : IExchangeRateRepository
+{
+    public List<ExchangeRateListItem> Rates { get; } = new();
+
+    public Task<(IReadOnlyList<ExchangeRateListItem> Items, int TotalItems)> ListAsync(
+        string? fromCurrencyCode, string? toCurrencyCode, DateOnly? effectiveDate, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var filtered = Rates
+            .Where(r => fromCurrencyCode == null || r.FromCurrencyCode == fromCurrencyCode)
+            .Where(r => toCurrencyCode == null || r.ToCurrencyCode == toCurrencyCode)
+            .Where(r => effectiveDate == null || r.EffectiveDate == effectiveDate.Value)
+            .OrderByDescending(r => r.EffectiveDate)
+            .ToList();
+        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Task.FromResult<(IReadOnlyList<ExchangeRateListItem>, int)>((paged, filtered.Count));
+    }
 }
 
 internal sealed class FakePeriodReopenRequestRepository : IPeriodReopenRequestRepository
@@ -180,6 +292,10 @@ internal sealed class FakeAccountBalanceSnapshotRepository : IAccountBalanceSnap
 
     public Task<(decimal DebitTotal, decimal CreditTotal)> SumPostedLinesAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken) =>
         Task.FromResult(NextSum);
+
+    public Task<(IReadOnlyList<TrialBalanceLine> Items, int TotalItems)> ListTrialBalanceAsync(
+        long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken) =>
+        Task.FromResult<(IReadOnlyList<TrialBalanceLine>, int)>((Array.Empty<TrialBalanceLine>(), 0));
 
     public Task AddAsync(AccountBalanceSnapshot snapshot, CancellationToken cancellationToken)
     {

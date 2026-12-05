@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<ICostCenterRepository, CostCenterRepository>();
         services.AddScoped<IPartyRepository, PartyRepository>();
         services.AddScoped<ICurrencyRepository, CurrencyRepository>();
+        services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();
         services.AddScoped<IAuditTrailWriter, AuditTrailWriter>();
 
         services.AddScoped<PostJournalEntryService>();
@@ -49,6 +50,15 @@ public static class DependencyInjection
         services.AddScoped<RequestPeriodReopenService>();
         services.AddScoped<ResolvePeriodReopenService>();
         services.AddScoped<RecalculateAccountBalanceSnapshotService>();
+        services.AddScoped<ListCurrenciesService>();
+        services.AddScoped<ListExchangeRatesService>();
+        services.AddScoped<CostCentersService>();
+        services.AddScoped<PartiesService>();
+        services.AddScoped<VoucherTypesService>();
+        services.AddScoped<AccountsService>();
+        services.AddScoped<AccountingPeriodsService>();
+        services.AddScoped<JournalEntriesQueryService>();
+        services.AddScoped<AccountBalanceSnapshotsQueryService>();
 
         return services;
     }

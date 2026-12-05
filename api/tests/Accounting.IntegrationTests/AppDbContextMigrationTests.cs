@@ -30,6 +30,25 @@ public sealed class AppDbContextMigrationTests : IAsyncLifetime
         Assert.Empty(pending);
     }
 
+    [Fact]
+    public async Task Migrate_SeedsInitialCurrencyCatalog_Idempotently()
+    {
+        await using var database = await TestDatabase.CreateAsync(_postgres);
+        await using var context = database.NewContext();
+
+        // Reaplicar la migración del seed no debe duplicar monedas (ON CONFLICT DO NOTHING).
+        await context.Database.ExecuteSqlRawAsync(
+            "INSERT INTO monedas (codigo, nombre, decimales, activo) VALUES ('MXN', 'Peso mexicano', 2, true) ON CONFLICT (codigo) DO NOTHING;");
+
+        var seeded = await context.Currencies.AsNoTracking()
+            .Where(c => c.Code == "MXN" || c.Code == "COP" || c.Code == "USD")
+            .ToListAsync();
+
+        Assert.Equal(3, seeded.Count);
+        Assert.All(seeded, c => Assert.Equal(2, c.DecimalPlaces));
+        Assert.All(seeded, c => Assert.True(c.IsActive));
+    }
+
     [Theory]
     [InlineData("cuentas")]
     [InlineData("centros_costo")]

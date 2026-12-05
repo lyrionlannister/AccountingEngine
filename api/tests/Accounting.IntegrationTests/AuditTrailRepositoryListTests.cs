@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Accounting.Domain;
 using Accounting.Domain.Enums;
 using Accounting.Repositories;
@@ -25,8 +26,7 @@ public sealed class AuditTrailRepositoryListTests : IAsyncLifetime
     {
         await using var context = database.NewContext(CompanyId);
 
-        var currency = Currency.Create("MXN", "Peso mexicano", 2);
-        context.Currencies.Add(currency);
+        var currency = await context.Currencies.SingleAsync(c => c.Code == "MXN");
         var debit = Account.Create(CompanyId, "1000", "Caja", AccountNature.Debit, AccountType.Asset, null, true);
         var credit = Account.Create(CompanyId, "4000", "Ingresos", AccountNature.Credit, AccountType.Revenue, null, true);
         context.Accounts.AddRange(debit, credit);

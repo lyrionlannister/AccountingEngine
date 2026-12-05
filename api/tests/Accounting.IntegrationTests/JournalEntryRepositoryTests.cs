@@ -52,12 +52,11 @@ public sealed class JournalEntryRepositoryTests : IAsyncLifetime
         await using var context = NewContext(_postgres, companyId);
         await context.Database.MigrateAsync();
 
-        var currency = Currency.Create("USD", "US Dollar", 2);
+        var currency = await context.Currencies.SingleAsync(c => c.Code == "USD");
         var debitAccount = Account.Create(companyId, "1000", "Cash", AccountNature.Debit, AccountType.Asset, null, true);
         var creditAccount = Account.Create(companyId, "4000", "Revenue", AccountNature.Credit, AccountType.Revenue, null, true);
         var voucherType = VoucherType.Create(companyId, "GEN", "General", VoucherNumberingMode.Automatic);
         var period = AccountingPeriod.Create(companyId, "2026-01", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
-        context.Currencies.Add(currency);
         context.Accounts.AddRange(debitAccount, creditAccount);
         context.VoucherTypes.Add(voucherType);
         context.AccountingPeriods.Add(period);

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Accounting.Domain;
 using Accounting.Domain.Enums;
 using Accounting.Persistence;
@@ -22,8 +23,7 @@ public sealed class OpeningBalanceRepositoryTests : IAsyncLifetime
 
     private static async Task<Seed> SeedAsync(AppDbContext context, bool closePeriod = false)
     {
-        var currency = Currency.Create("MXN", "Peso mexicano", 2);
-        context.Currencies.Add(currency);
+        var currency = await context.Currencies.SingleAsync(c => c.Code == "MXN");
         var period = AccountingPeriod.Create(1, "Enero 2027", new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 31));
         context.AccountingPeriods.Add(period);
         var account = Account.Create(1, "1105", "Caja", AccountNature.Debit, AccountType.Asset, null, true);

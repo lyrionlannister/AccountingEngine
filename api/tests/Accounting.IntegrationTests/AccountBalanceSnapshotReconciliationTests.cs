@@ -29,8 +29,7 @@ public sealed class AccountBalanceSnapshotReconciliationTests : IAsyncLifetime
         long periodId, cashAccountId, revenueAccountId, currencyId, voucherTypeId;
         using (var seedContext = db.NewContext())
         {
-            var currency = Currency.Create("USD", "US Dollar", 2);
-            seedContext.Currencies.Add(currency);
+            var currency = await seedContext.Currencies.SingleAsync(c => c.Code == "USD");
 
             var cash = Account.Create(CompanyId, "1000", "Cash", AccountNature.Debit, AccountType.Asset, null, true);
             var revenue = Account.Create(CompanyId, "4000", "Revenue", AccountNature.Credit, AccountType.Revenue, null, true);

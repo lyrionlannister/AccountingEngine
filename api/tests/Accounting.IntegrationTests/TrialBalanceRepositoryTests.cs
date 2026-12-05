@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Accounting.Domain;
 using Accounting.Domain.Enums;
 using Accounting.Repositories;
@@ -57,8 +58,7 @@ public sealed class TrialBalanceRepositoryTests : IAsyncLifetime
         await using var context = database.NewContext();
 
         const long companyId = 1;
-        var currency = Currency.Create("MXN", "Peso mexicano", 2);
-        context.Currencies.Add(currency);
+        var currency = await context.Currencies.SingleAsync(c => c.Code == "MXN");
         var cash = Account.Create(companyId, "1000", "Caja", AccountNature.Debit, AccountType.Asset, null, true);
         var revenue = Account.Create(companyId, "4000", "Ingresos", AccountNature.Credit, AccountType.Revenue, null, true);
         var period = AccountingPeriod.Create(companyId, "2026-01", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));

@@ -46,8 +46,7 @@ public sealed class PostJournalEntryServiceTests : IAsyncLifetime
 
         const long companyId = 1;
 
-        var currency = Currency.Create("USD", "US Dollar", 2);
-        context.Currencies.Add(currency);
+        var currency = await context.Currencies.SingleAsync(c => c.Code == "USD");
 
         var debitAccount = Account.Create(companyId, "1000", "Cash", AccountNature.Debit, AccountType.Asset, null, true);
         var creditAccount = Account.Create(companyId, "4000", "Revenue", AccountNature.Credit, AccountType.Revenue, null, true);
@@ -122,8 +121,7 @@ public sealed class PostJournalEntryServiceTests : IAsyncLifetime
 
         const long companyId = 1;
 
-        var currency = Currency.Create("USD", "US Dollar", 2);
-        context.Currencies.Add(currency);
+        var currency = await context.Currencies.SingleAsync(c => c.Code == "USD");
 
         var debitAccount = Account.Create(companyId, "1000", "Cash", AccountNature.Debit, AccountType.Asset, null, true);
         var creditAccount = Account.Create(companyId, "4000", "Revenue", AccountNature.Credit, AccountType.Revenue, null, true);

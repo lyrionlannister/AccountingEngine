@@ -8,6 +8,10 @@ const venta = {
   publicId: 'je-1', voucherTypeCode: 'DIA', entryDate: '2027-03-15', sequenceNumber: 7, status: 'Posted',
   description: 'Venta de contado', sourceModule: null, sourceReference: null,
 }
+const detail = {
+  ...venta, voucherTypePublicId: 'vt-dia', accountingPeriodPublicId: 'p-mar', accountingPeriodName: 'Marzo 2027',
+  reversalOfEntryPublicId: null, postedAt: '2027-03-15T00:00:00Z', postedBy: '1', lines: [],
+}
 const dia = { publicId: 'vt-dia', code: 'DIA', name: 'Diario', numberingMode: 'Automatic', isActive: true }
 
 const api = (entries = [venta]) =>
@@ -15,6 +19,7 @@ const api = (entries = [venta]) =>
     { match: (u) => u.endsWith('/api/companies/c-acme'), body: mx },
     { match: (u) => u.includes('/accounting-periods'), body: paged([marzo]) },
     { match: (u) => u.includes('/voucher-types'), body: paged([dia]) },
+    { match: (u) => u.endsWith('/journal-entries/je-1'), body: detail },
     { match: (u) => u.includes('/journal-entries'), body: paged(entries) },
   ])
 
@@ -61,7 +66,7 @@ describe('Lista de pólizas', () => {
 
     fireEvent.click(screen.getByText('Venta de contado'))
 
-    await waitFor(() => expect(screen.queryByText('Venta de contado')).not.toBeInTheDocument())
+    expect(await screen.findByRole('heading', { name: 'Póliza DIA 7' })).toBeInTheDocument()
   })
 
   it('sin pólizas lo dice', async () => {

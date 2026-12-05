@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Text.Json.Serialization;
 using Accounting.Domain.Enums;
 using Accounting.DTOs;
@@ -42,7 +44,7 @@ public sealed class AccountsController(ICurrentCompanyContext currentCompany, Ac
     {
         var dto = await accounts.CreateAsync(currentCompany.CompanyId, new CreateAccountRequest(
             body.Code, body.Name, body.Nature!.Value, body.Type!.Value, body.ParentPublicId,
-            body.AllowsPosting, body.RequiresCostCenter, body.RequiresParty), cancellationToken);
+            body.AllowsPosting, body.RequiresCostCenter, body.RequiresParty, ActorFromToken()), cancellationToken);
 
         return CreatedAtAction(nameof(GetByPublicId), new { companyPublicId, publicId = dto.PublicId }, dto);
     }
@@ -66,6 +68,8 @@ public sealed class AccountsController(ICurrentCompanyContext currentCompany, Ac
         bool AllowsPosting,
         bool RequiresCostCenter = false,
         bool RequiresParty = false);
+
+    private string ActorFromToken() => User.FindFirstValue(JwtRegisteredClaimNames.Sub)!;
 
     private ObjectResult NotFoundProblem() => new(new ProblemDetails
     {

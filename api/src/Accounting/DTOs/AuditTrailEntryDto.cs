@@ -9,4 +9,7 @@ public sealed record AuditTrailEntryDto(
     Guid? JournalEntryPublicId,
     Guid? AccountingPeriodPublicId,
     Guid? PeriodReopenRequestPublicId,
-    Guid? AccountPublicId);
+    Guid? AccountPublicId,
+    Guid? CostCenterPublicId,
+    Guid? PartyPublicId,
+    Guid? VoucherTypePublicId);

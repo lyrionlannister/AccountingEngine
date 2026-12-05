@@ -52,6 +52,35 @@ public sealed class SchemaConstraintTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AuditTrail_RejectsRowReferencingTwoMasterDataEntities()
+    {
+        await using var context = await MigratedContextAsync();
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO cuentas (empresa_id, codigo, nombre, naturaleza, tipo_cuenta, permite_movimientos, requiere_centro_costo, requiere_tercero, activo)
+            VALUES (1, '1105', 'Caja', 'debit', 'asset', true, false, false, true);
+            INSERT INTO centros_costo (empresa_id, codigo, nombre, activo) VALUES (1, 'CC1', 'Ventas', true);
+            """);
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO auditoria_contable (empresa_id, operacion, actor, ocurrido_en, cuenta_id)
+            VALUES (1, 'AccountCreated', 'tester', now(), (SELECT id FROM cuentas WHERE codigo = '1105'));
+            """);
+
+        var ex = await Record.ExceptionAsync(() => context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO auditoria_contable (empresa_id, operacion, actor, ocurrido_en, cuenta_id, centro_costo_id)
+            VALUES (1, 'AccountCreated', 'tester', now(), (SELECT id FROM cuentas WHERE codigo = '1105'), (SELECT id FROM centros_costo WHERE codigo = 'CC1'));
+            """));
+
+        var postgres = Assert.IsType<PostgresException>(ex?.InnerException ?? ex);
+        Assert.Equal(PostgresErrorCodes.CheckViolation, postgres.SqlState);
+        Assert.Equal("ck_auditoria_contable_una_referencia", postgres.ConstraintName);
+    }
+
+    [Fact]
     public async Task JournalEntryLines_RejectsZeroDebitAndZeroCredit()
     {
         await using var context = await MigratedContextAsync();

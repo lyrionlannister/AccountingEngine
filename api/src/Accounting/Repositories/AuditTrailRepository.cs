@@ -55,14 +55,29 @@ public sealed class AuditTrailRepository : IAuditTrailRepository
                             .Where(p => p.CompanyId == companyId && p.Id == e.AccountBalanceSnapshot!.AccountingPeriodId)
                             .Select(p => (Guid?)p.PublicId)
                             .FirstOrDefault()
-                        : null,
+                        : e.OpeningBalanceId != null
+                            ? _context.AccountingPeriods
+                                .Where(p => p.CompanyId == companyId && p.Id == e.OpeningBalance!.AccountingPeriodId)
+                                .Select(p => (Guid?)p.PublicId)
+                                .FirstOrDefault()
+                            : null,
                 e.PeriodReopenRequestId != null ? e.PeriodReopenRequest!.PublicId : null,
-                e.AccountBalanceSnapshotId != null
-                    ? _context.Accounts
-                        .Where(a => a.CompanyId == companyId && a.Id == e.AccountBalanceSnapshot!.AccountId)
-                        .Select(a => (Guid?)a.PublicId)
-                        .FirstOrDefault()
-                    : null))
+                e.AccountId != null
+                    ? e.Account!.PublicId
+                    : e.AccountBalanceSnapshotId != null
+                        ? _context.Accounts
+                            .Where(a => a.CompanyId == companyId && a.Id == e.AccountBalanceSnapshot!.AccountId)
+                            .Select(a => (Guid?)a.PublicId)
+                            .FirstOrDefault()
+                        : e.OpeningBalanceId != null
+                            ? _context.Accounts
+                                .Where(a => a.CompanyId == companyId && a.Id == e.OpeningBalance!.AccountId)
+                                .Select(a => (Guid?)a.PublicId)
+                                .FirstOrDefault()
+                            : null,
+                e.CostCenterId != null ? e.CostCenter!.PublicId : null,
+                e.PartyId != null ? e.Party!.PublicId : null,
+                e.VoucherTypeId != null ? e.VoucherType!.PublicId : null))
             .ToListAsync(cancellationToken);
 
         return (items, totalItems);

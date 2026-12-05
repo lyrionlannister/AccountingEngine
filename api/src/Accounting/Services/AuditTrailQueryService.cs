@@ -28,5 +28,6 @@ public sealed class AuditTrailQueryService(IAuditTrailRepository auditTrail, IJo
 
     private static AuditTrailEntryDto ToDto(AuditTrailListItem i) =>
         new(i.PublicId, i.Operation.ToString(), i.Actor, i.OccurredAt, i.Notes,
-            i.JournalEntryPublicId, i.AccountingPeriodPublicId, i.PeriodReopenRequestPublicId, i.AccountPublicId);
+            i.JournalEntryPublicId, i.AccountingPeriodPublicId, i.PeriodReopenRequestPublicId, i.AccountPublicId,
+            i.CostCenterPublicId, i.PartyPublicId, i.VoucherTypePublicId);
 }

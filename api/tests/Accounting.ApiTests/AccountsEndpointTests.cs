@@ -210,7 +210,9 @@ public sealed class AccountsEndpointTests : IClassFixture<AccountingApiFactory>
         var owner = await SeedAsync(client, "post-parent-owner");
         var other = await SeedAsync(client, "post-parent-other");
 
-        var ownerParent = await client.SendAsync(Post($"/api/companies/{owner.CompanyPublicId}/accounts", owner.Jwt, NewAccountBody("11")));
+        var ownerParent = await client.SendAsync(Post(
+            $"/api/companies/{owner.CompanyPublicId}/accounts", owner.Jwt,
+            new { code = "11", name = "Disponible", nature = "Debit", type = "Asset", allowsPosting = false }));
         var ownerParentDto = await ownerParent.Content.ReadFromJsonAsync<AccountDto>();
 
         var response = await client.SendAsync(Post(
@@ -273,5 +275,41 @@ public sealed class AccountsEndpointTests : IClassFixture<AccountingApiFactory>
             new { code, name = "Caja", nature, type = "Asset", allowsPosting = true }));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PostAccount_WithPostingParent_Returns422()
+    {
+        using var client = _factory.CreateClient();
+        var fixture = await SeedAsync(client, "post-posting-parent");
+
+        var parentResponse = await client.SendAsync(Post($"/api/companies/{fixture.CompanyPublicId}/accounts", fixture.Jwt, NewAccountBody("1105")));
+        var parent = await parentResponse.Content.ReadFromJsonAsync<AccountDto>();
+
+        var response = await client.SendAsync(Post(
+            $"/api/companies/{fixture.CompanyPublicId}/accounts", fixture.Jwt, NewAccountBody("110501", parent!.PublicId)));
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ProblemDetails>();
+        Assert.Equal("La cuenta padre admite movimientos", problem!.Title);
+    }
+
+    [Fact]
+    public async Task PostAccount_IsRecordedInAuditTrail()
+    {
+        using var client = _factory.CreateClient();
+        var fixture = await SeedAsync(client, "post-audit");
+
+        var response = await client.SendAsync(Post($"/api/companies/{fixture.CompanyPublicId}/accounts", fixture.Jwt, NewAccountBody("1105")));
+        var created = await response.Content.ReadFromJsonAsync<AccountDto>();
+
+        var audit = await client.SendAsync(Get(
+            $"/api/companies/{fixture.CompanyPublicId}/audit-trail?operation=AccountCreated", fixture.Jwt));
+        Assert.Equal(HttpStatusCode.OK, audit.StatusCode);
+        var body = await audit.Content.ReadFromJsonAsync<PagedResult<AuditTrailEntryDto>>();
+        var entry = Assert.Single(body!.Items);
+        Assert.Equal("AccountCreated", entry.Operation);
+        Assert.Equal(created!.PublicId, entry.AccountPublicId);
+        Assert.Equal(fixture.UserId.ToString(), entry.Actor);
     }
 }

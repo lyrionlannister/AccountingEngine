@@ -30,9 +30,19 @@ public sealed class AccountRepository : IAccountRepository
             ConstraintName: "IX_cuentas_empresa_id_codigo"
         })
         {
-            _context.Entry(account).State = EntityState.Detached;
+            DetachFailedInsert(account);
             throw new AccountCodeAlreadyExistsException(account.Code);
         }
+    }
+
+    // Tras un conflicto, la cuenta y su registro de auditoría pendiente se sueltan del contexto para que
+    // un SaveChanges posterior en el mismo scope no reintente insertarlos.
+    private void DetachFailedInsert(Account account)
+    {
+        foreach (var audit in _context.ChangeTracker.Entries<AuditTrailEntry>()
+                     .Where(e => e.State == EntityState.Added && e.Entity.Account == account).ToList())
+            audit.State = EntityState.Detached;
+        _context.Entry(account).State = EntityState.Detached;
     }
 
     public Task<Account?> FindByPublicIdAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>

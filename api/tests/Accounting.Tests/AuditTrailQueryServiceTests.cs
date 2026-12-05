@@ -29,7 +29,7 @@ public class AuditTrailQueryServiceTests
         var periodPublicId = Guid.NewGuid();
         var occurredAt = new DateTimeOffset(2026, 2, 1, 9, 0, 0, TimeSpan.Zero);
         auditTrail.Items.Add(new AuditTrailListItem(
-            Guid.NewGuid(), AuditOperation.PeriodClosed, "luis", occurredAt, "Cierre", null, periodPublicId, null, null));
+            Guid.NewGuid(), AuditOperation.PeriodClosed, "luis", occurredAt, "Cierre", null, periodPublicId, null, null, null, null, null));
         var service = new AuditTrailQueryService(auditTrail, new FakeJournalEntryRepository());
 
         var (items, totalItems) = await service.ListAsync(

@@ -10,4 +10,5 @@ public sealed record CreateAccountRequest(
     Guid? ParentPublicId,
     bool AllowsPosting,
     bool RequiresCostCenter,
-    bool RequiresParty);
+    bool RequiresParty,
+    string Actor);

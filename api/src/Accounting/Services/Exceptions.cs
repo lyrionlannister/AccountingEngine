@@ -138,3 +138,14 @@ public sealed class ParentAccountNotFoundException : Exception
         ParentPublicId = parentPublicId;
     }
 }
+
+public sealed class ParentAccountAllowsPostingException : Exception
+{
+    public Guid ParentPublicId { get; }
+
+    public ParentAccountAllowsPostingException(Guid parentPublicId)
+        : base($"Parent account {parentPublicId} allows posting; only grouping accounts can have children.")
+    {
+        ParentPublicId = parentPublicId;
+    }
+}

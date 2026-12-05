@@ -4,7 +4,7 @@ namespace Accounting.Models;
 
 /// <summary>
 /// Proyección de lectura de un evento de auditoría, con las referencias resueltas a sus PublicId.
-/// Un recálculo de saldo no tiene PublicId propio: se identifica por cuenta + período.
+/// Un recálculo de saldo y un saldo inicial no tienen PublicId propio: se identifican por cuenta + período.
 /// </summary>
 public sealed record AuditTrailListItem(
     Guid PublicId,
@@ -15,4 +15,7 @@ public sealed record AuditTrailListItem(
     Guid? JournalEntryPublicId,
     Guid? AccountingPeriodPublicId,
     Guid? PeriodReopenRequestPublicId,
-    Guid? AccountPublicId);
+    Guid? AccountPublicId,
+    Guid? CostCenterPublicId,
+    Guid? PartyPublicId,
+    Guid? VoucherTypePublicId);

@@ -46,6 +46,10 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status404NotFound,
                 "Cuenta padre no encontrada",
                 "La cuenta padre indicada no existe en la empresa activa."),
+            ParentAccountAllowsPostingException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "La cuenta padre admite movimientos",
+                "Solo una cuenta de agrupación (que no admite movimientos) puede tener subcuentas."),
             InsufficientRoleException => (
                 StatusCodes.Status403Forbidden,
                 "Rol insuficiente",

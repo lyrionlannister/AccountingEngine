@@ -352,3 +352,18 @@ internal sealed class FakeAuditTrailRepository : IAuditTrailRepository
         return Task.FromResult((page1, Items.Count));
     }
 }
+
+internal sealed class FakeOpeningBalanceRepository : IOpeningBalanceRepository
+{
+    public List<OpeningBalance> OpeningBalances { get; } = new();
+
+    public Task AddAsync(OpeningBalance openingBalance, CancellationToken cancellationToken)
+    {
+        OpeningBalances.Add(openingBalance);
+        return Task.CompletedTask;
+    }
+
+    public Task<(IReadOnlyList<OpeningBalanceListItem> Items, int TotalItems)> ListByPeriodAsync(
+        long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken) =>
+        Task.FromResult<(IReadOnlyList<OpeningBalanceListItem>, int)>((Array.Empty<OpeningBalanceListItem>(), 0));
+}

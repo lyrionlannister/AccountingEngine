@@ -25,7 +25,7 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
             AccountDoesNotAllowPostingException => (
                 StatusCodes.Status422UnprocessableEntity,
                 "La cuenta no admite contabilización",
-                "La cuenta de esta línea no está habilitada para recibir movimientos."),
+                "La cuenta indicada no está habilitada para recibir movimientos."),
             JournalEntryIdempotencyConflictException => (
                 StatusCodes.Status409Conflict,
                 "Conflicto de idempotencia",
@@ -67,6 +67,23 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status409Conflict,
                 "Nombre de período duplicado",
                 "Ya existe un período contable con ese nombre en la empresa."),
+            OpeningBalanceReferenceNotFoundException notFound => (
+                StatusCodes.Status404NotFound,
+                notFound.Reference switch
+                {
+                    OpeningBalanceReference.AccountingPeriod => "Período contable no encontrado",
+                    OpeningBalanceReference.Account => "Cuenta no encontrada",
+                    _ => "Moneda no encontrada"
+                },
+                "La referencia indicada no existe en la empresa activa."),
+            OpeningBalancePeriodClosedException => (
+                StatusCodes.Status409Conflict,
+                "Período contable cerrado",
+                "Solo se pueden registrar saldos iniciales en un período contable abierto."),
+            OpeningBalanceAlreadyExistsException => (
+                StatusCodes.Status409Conflict,
+                "Saldo inicial duplicado",
+                "La cuenta ya tiene un saldo inicial en este período."),
             InsufficientRoleException => (
                 StatusCodes.Status403Forbidden,
                 "Rol insuficiente",

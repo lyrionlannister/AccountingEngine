@@ -188,3 +188,40 @@ public sealed class AccountingPeriodNameAlreadyExistsException : Exception
         Name = name;
     }
 }
+
+public enum OpeningBalanceReference
+{
+    AccountingPeriod,
+    Account,
+    Currency
+}
+
+public sealed class OpeningBalanceReferenceNotFoundException : Exception
+{
+    public OpeningBalanceReference Reference { get; }
+
+    public OpeningBalanceReferenceNotFoundException(OpeningBalanceReference reference)
+        : base($"Opening balance reference '{reference}' was not found.")
+    {
+        Reference = reference;
+    }
+}
+
+public sealed class OpeningBalancePeriodClosedException : Exception
+{
+    public long AccountingPeriodId { get; }
+
+    public OpeningBalancePeriodClosedException(long accountingPeriodId)
+        : base($"Accounting period {accountingPeriodId} is closed; opening balances require an open period.")
+    {
+        AccountingPeriodId = accountingPeriodId;
+    }
+}
+
+public sealed class OpeningBalanceAlreadyExistsException : Exception
+{
+    public OpeningBalanceAlreadyExistsException(long accountingPeriodId, long accountId)
+        : base($"Account {accountId} already has an opening balance in period {accountingPeriodId}.")
+    {
+    }
+}

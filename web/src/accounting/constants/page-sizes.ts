@@ -9,3 +9,5 @@ export const CATALOG_PAGE_SIZE = 100
 export const TRIAL_BALANCE_PAGE_SIZE = 100
 
 export const MASTER_DATA_PAGE_SIZE = 50
+
+export const RECENT_ENTRIES_COUNT = 5

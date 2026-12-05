@@ -12,5 +12,13 @@ export const formatDate = (isoDate: string): string => {
 export const formatMoney = (amount: number, currencyCode: string): string =>
   new Intl.NumberFormat('es-MX', { style: 'currency', currency: currencyCode, minimumFractionDigits: 2 }).format(amount)
 
+const AMOUNT_FORMATTER = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+/** Importe de libro (sin símbolo de moneda): las columnas Debe/Haber ya dicen qué son. */
+export const formatAmount = (amount: number): string => AMOUNT_FORMATTER.format(amount)
+
+/** Formatea centavos enteros como importe de libro. */
+export const formatCents = (cents: number): string => AMOUNT_FORMATTER.format(cents / 100)
+
 /** Importe a centavos enteros: sumar y comparar en centavos evita los errores de punto flotante (D-W5). */
 export const toCents = (amount: number): number => Math.round(amount * 100)

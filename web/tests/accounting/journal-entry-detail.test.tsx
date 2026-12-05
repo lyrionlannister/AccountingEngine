@@ -72,7 +72,7 @@ describe('Reversa de póliza', () => {
     sessionStorage.clear()
   })
 
-  it('revierte, recalcula los saldos de sus cuentas y abre la póliza nueva', async () => {
+  it('revierte y abre la póliza nueva, sin pedir recálculos (el API ya los hace)', async () => {
     const fetchMock = reverseApi({ status: 201, body: { publicId: 'je-2' } })
     renderAppAt('/polizas/je-1')
 
@@ -84,7 +84,7 @@ describe('Reversa de póliza', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Póliza DIA 8' })).toBeInTheDocument())
     const post = fetchMock.mock.calls.find((c) => String(c[0]).endsWith('/reversal'))!
     expect(JSON.parse(post[1].body)).toEqual({ entryDate: '2027-03-15', description: 'Reversa de póliza DIA 7' })
-    expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/accounting-periods/p-mar/accounts/a-1105/balance-snapshot/recalculation')
+    expect(calledUrls(fetchMock).some((u) => u.includes('/recalculation'))).toBe(false)
   })
 
   it('un error del backend se muestra dentro del diálogo', async () => {

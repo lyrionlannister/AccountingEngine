@@ -85,7 +85,7 @@ export const PanelPage = () => {
       )}
 
       {current && (
-        <Card title={`${terms.entries} recientes`} description="Movimientos según el último recálculo de saldos.">
+        <Card title={`${terms.entries} recientes`} description="Las más recientes del período en curso.">
           <QueryBoundary loading={recent.loading && !recent.data} error={recent.error} onRetry={recent.reload}>
             {(recent.data?.items ?? []).length === 0 ? (
               <p className="text-[12.5px] text-muted">Todavía no hay {terms.entries.toLowerCase()} en este período.</p>

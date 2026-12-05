@@ -42,7 +42,7 @@ export const TrialBalancePage = () => {
       <PageTitle
         section="Contabilidad"
         title="Balanza de comprobación"
-        description={`${current?.name ?? ''} · movimientos según el último recálculo de saldos de cada cuenta.`}
+        description={`${current?.name ?? ''} · saldo inicial y movimientos contabilizados por cuenta.`}
       />
 
       <DataPanel

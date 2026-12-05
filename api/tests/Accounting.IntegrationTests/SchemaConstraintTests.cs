@@ -33,9 +33,6 @@ public sealed class SchemaConstraintTests : IAsyncLifetime
         await using var context = await MigratedContextAsync();
 
         await context.Database.ExecuteSqlRawAsync(
-            "INSERT INTO monedas (codigo, nombre, decimales, activo) VALUES ('USD', 'US Dollar', 2, true), ('MXN', 'Mexican Peso', 2, true);");
-
-        await context.Database.ExecuteSqlRawAsync(
             """
             INSERT INTO tipos_cambio (moneda_origen_id, moneda_destino_id, tasa, fecha_vigencia, fuente)
             VALUES ((SELECT id FROM monedas WHERE codigo = 'USD'), (SELECT id FROM monedas WHERE codigo = 'MXN'), 18.50, '2026-01-15', 'test');
@@ -49,6 +46,35 @@ public sealed class SchemaConstraintTests : IAsyncLifetime
 
         Assert.IsType<PostgresException>(ex?.InnerException ?? ex);
         Assert.Equal(PostgresErrorCodes.UniqueViolation, ((PostgresException)(ex!.InnerException ?? ex)).SqlState);
+    }
+
+    [Fact]
+    public async Task AuditTrail_RejectsRowReferencingTwoMasterDataEntities()
+    {
+        await using var context = await MigratedContextAsync();
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO cuentas (empresa_id, codigo, nombre, naturaleza, tipo_cuenta, permite_movimientos, requiere_centro_costo, requiere_tercero, activo)
+            VALUES (1, '1105', 'Caja', 'debit', 'asset', true, false, false, true);
+            INSERT INTO centros_costo (empresa_id, codigo, nombre, activo) VALUES (1, 'CC1', 'Ventas', true);
+            """);
+
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO auditoria_contable (empresa_id, operacion, actor, ocurrido_en, cuenta_id)
+            VALUES (1, 'AccountCreated', 'tester', now(), (SELECT id FROM cuentas WHERE codigo = '1105'));
+            """);
+
+        var ex = await Record.ExceptionAsync(() => context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO auditoria_contable (empresa_id, operacion, actor, ocurrido_en, cuenta_id, centro_costo_id)
+            VALUES (1, 'AccountCreated', 'tester', now(), (SELECT id FROM cuentas WHERE codigo = '1105'), (SELECT id FROM centros_costo WHERE codigo = 'CC1'));
+            """));
+
+        var postgres = Assert.IsType<PostgresException>(ex?.InnerException ?? ex);
+        Assert.Equal(PostgresErrorCodes.CheckViolation, postgres.SqlState);
+        Assert.Equal("ck_auditoria_contable_una_referencia", postgres.ConstraintName);
     }
 
     [Fact]
@@ -110,9 +136,6 @@ public sealed class SchemaConstraintTests : IAsyncLifetime
 
     private static async Task SeedLineParentRowsAsync(AppDbContext context)
     {
-        await context.Database.ExecuteSqlRawAsync(
-            "INSERT INTO monedas (codigo, nombre, decimales, activo) VALUES ('USD', 'US Dollar', 2, true);");
-
         await context.Database.ExecuteSqlRawAsync(
             """
             INSERT INTO cuentas (empresa_id, codigo, nombre, naturaleza, tipo_cuenta, permite_movimientos, requiere_centro_costo, requiere_tercero, activo)

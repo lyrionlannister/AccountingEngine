@@ -96,12 +96,11 @@ public sealed class JournalEntriesListEndpointTests : IClassFixture<AccountingAp
         JournalEntry entry;
         await using (var context = NewContext(fixture.CompanyId))
         {
-            currency = Currency.Create("USD", "US Dollar", 2);
+            currency = await context.Currencies.SingleAsync(c => c.Code == "USD");
             debit = Account.Create(fixture.CompanyId, "1000", "Caja", AccountNature.Debit, AccountType.Asset, null, true);
             credit = Account.Create(fixture.CompanyId, "4000", "Ingresos", AccountNature.Credit, AccountType.Revenue, null, true);
             period = AccountingPeriod.Create(fixture.CompanyId, "2026-01", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
             voucherType = VoucherType.Create(fixture.CompanyId, "GEN", "General", VoucherNumberingMode.Manual);
-            context.Currencies.Add(currency);
             context.Accounts.AddRange(debit, credit);
             context.AccountingPeriods.Add(period);
             context.VoucherTypes.Add(voucherType);
@@ -130,6 +129,7 @@ public sealed class JournalEntriesListEndpointTests : IClassFixture<AccountingAp
         Assert.Equal(period.PublicId, detail.AccountingPeriodPublicId);
         Assert.Equal(2, detail.Lines.Count);
         Assert.Contains(detail.Lines, l => l.AccountPublicId == debit.PublicId && l.CurrencyCode == "USD" && l.DebitAmount == 100m);
+        Assert.Contains(detail.Lines, l => l.AccountPublicId == debit.PublicId && l.AccountName == debit.Name);
     }
 
     [Fact]
@@ -146,12 +146,11 @@ public sealed class JournalEntriesListEndpointTests : IClassFixture<AccountingAp
         JournalEntry entry;
         await using (var context = NewContext(owner.CompanyId))
         {
-            currency = Currency.Create("MXN", "Mexican Peso", 2);
+            currency = await context.Currencies.SingleAsync(c => c.Code == "MXN");
             debit = Account.Create(owner.CompanyId, "1000", "Caja", AccountNature.Debit, AccountType.Asset, null, true);
             credit = Account.Create(owner.CompanyId, "4000", "Ingresos", AccountNature.Credit, AccountType.Revenue, null, true);
             period = AccountingPeriod.Create(owner.CompanyId, "2026-01", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
             voucherType = VoucherType.Create(owner.CompanyId, "GEN", "General", VoucherNumberingMode.Manual);
-            context.Currencies.Add(currency);
             context.Accounts.AddRange(debit, credit);
             context.AccountingPeriods.Add(period);
             context.VoucherTypes.Add(voucherType);

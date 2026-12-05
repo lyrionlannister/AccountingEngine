@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Accounting.Domain;
 using Accounting.Repositories;
 
@@ -21,19 +22,18 @@ public sealed class CurrencyRepositoryTests : IAsyncLifetime
         await using var database = await TestDatabase.CreateAsync(_postgres);
         await using var context = database.NewContext();
 
-        var active = Currency.Create("USD", "US Dollar", 2);
-        var inactive = Currency.Create("MXN", "Mexican Peso", 2);
+        // MXN, COP y USD vienen del catálogo inicial (migración SeedInitialCurrencies).
+        var inactive = await context.Currencies.SingleAsync(c => c.Code == "MXN");
         inactive.Deactivate();
-        context.Currencies.AddRange(active, inactive);
         await context.SaveChangesAsync();
 
         var repository = new CurrencyRepository(context);
 
         var (items, totalItems) = await repository.ListAsync(isActive: true, page: 1, pageSize: 50, CancellationToken.None);
 
-        Assert.Equal(1, totalItems);
-        Assert.Single(items);
-        Assert.Equal("USD", items[0].Code);
+        Assert.Equal(2, totalItems);
+        Assert.DoesNotContain(items, c => c.Code == "MXN");
+        Assert.Contains(items, c => c.Code == "USD");
     }
 
     [Fact]
@@ -42,12 +42,7 @@ public sealed class CurrencyRepositoryTests : IAsyncLifetime
         await using var database = await TestDatabase.CreateAsync(_postgres);
         await using var context = database.NewContext();
 
-        context.Currencies.AddRange(
-            Currency.Create("USD", "US Dollar", 2),
-            Currency.Create("MXN", "Mexican Peso", 2),
-            Currency.Create("COP", "Colombian Peso", 2));
-        await context.SaveChangesAsync();
-
+        // MXN, COP y USD vienen del catálogo inicial (migración SeedInitialCurrencies).
         var repository = new CurrencyRepository(context);
 
         var (items, totalItems) = await repository.ListAsync(isActive: null, page: 1, pageSize: 2, CancellationToken.None);

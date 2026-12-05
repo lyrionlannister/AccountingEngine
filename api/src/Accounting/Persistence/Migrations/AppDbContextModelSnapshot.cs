@@ -218,6 +218,10 @@ namespace Accounting.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("saldo_cuenta_id");
 
+                    b.Property<long?>("AccountId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cuenta_id");
+
                     b.Property<long?>("AccountingPeriodId")
                         .HasColumnType("bigint")
                         .HasColumnName("periodo_contable_id");
@@ -232,6 +236,10 @@ namespace Accounting.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("empresa_id");
 
+                    b.Property<long?>("CostCenterId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("centro_costo_id");
+
                     b.Property<long?>("JournalEntryId")
                         .HasColumnType("bigint")
                         .HasColumnName("asiento_id");
@@ -245,11 +253,19 @@ namespace Accounting.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ocurrido_en");
 
+                    b.Property<long?>("OpeningBalanceId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("saldo_inicial_id");
+
                     b.Property<string>("Operation")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)")
                         .HasColumnName("operacion");
+
+                    b.Property<long?>("PartyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tercero_id");
 
                     b.Property<long?>("PeriodReopenRequestId")
                         .HasColumnType("bigint")
@@ -261,25 +277,39 @@ namespace Accounting.Persistence.Migrations
                         .HasColumnName("id_publico")
                         .HasDefaultValueSql("uuidv7()");
 
+                    b.Property<long?>("VoucherTypeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tipo_comprobante_id");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AccountBalanceSnapshotId");
 
+                    b.HasIndex("AccountId");
+
                     b.HasIndex("AccountingPeriodId");
 
+                    b.HasIndex("CostCenterId");
+
                     b.HasIndex("JournalEntryId");
+
+                    b.HasIndex("OpeningBalanceId");
+
+                    b.HasIndex("PartyId");
 
                     b.HasIndex("PeriodReopenRequestId");
 
                     b.HasIndex("PublicId")
                         .IsUnique();
 
+                    b.HasIndex("VoucherTypeId");
+
                     b.HasIndex("CompanyId", "OccurredAt")
                         .HasDatabaseName("ix_auditoria_contable_empresa_fecha");
 
                     b.ToTable("auditoria_contable", null, t =>
                         {
-                            t.HasCheckConstraint("ck_auditoria_contable_una_referencia", "(CASE WHEN asiento_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN periodo_contable_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN solicitud_reapertura_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN saldo_cuenta_id IS NOT NULL THEN 1 ELSE 0 END) = 1");
+                            t.HasCheckConstraint("ck_auditoria_contable_una_referencia", "(CASE WHEN asiento_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN periodo_contable_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN solicitud_reapertura_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN saldo_cuenta_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN cuenta_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN centro_costo_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN tercero_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN tipo_comprobante_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN saldo_inicial_id IS NOT NULL THEN 1 ELSE 0 END) = 1");
                         });
                 });
 
@@ -828,11 +858,23 @@ namespace Accounting.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_auditoria_contable_saldo_cuenta");
 
+                    b.HasOne("Accounting.Domain.Account", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_contable_cuenta");
+
                     b.HasOne("Accounting.Domain.AccountingPeriod", "AccountingPeriod")
                         .WithMany()
                         .HasForeignKey("AccountingPeriodId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_auditoria_contable_periodo_contable");
+
+                    b.HasOne("Accounting.Domain.CostCenter", "CostCenter")
+                        .WithMany()
+                        .HasForeignKey("CostCenterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_contable_centro_costo");
 
                     b.HasOne("Accounting.Domain.JournalEntry", "JournalEntry")
                         .WithMany()
@@ -840,19 +882,47 @@ namespace Accounting.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_auditoria_contable_asiento");
 
+                    b.HasOne("Accounting.Domain.OpeningBalance", "OpeningBalance")
+                        .WithMany()
+                        .HasForeignKey("OpeningBalanceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_contable_saldo_inicial");
+
+                    b.HasOne("Accounting.Domain.Party", "Party")
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_contable_tercero");
+
                     b.HasOne("Accounting.Domain.PeriodReopenRequest", "PeriodReopenRequest")
                         .WithMany()
                         .HasForeignKey("PeriodReopenRequestId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_auditoria_contable_solicitud_reapertura");
 
+                    b.HasOne("Accounting.Domain.VoucherType", "VoucherType")
+                        .WithMany()
+                        .HasForeignKey("VoucherTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_contable_tipo_comprobante");
+
+                    b.Navigation("Account");
+
                     b.Navigation("AccountBalanceSnapshot");
 
                     b.Navigation("AccountingPeriod");
 
+                    b.Navigation("CostCenter");
+
                     b.Navigation("JournalEntry");
 
+                    b.Navigation("OpeningBalance");
+
+                    b.Navigation("Party");
+
                     b.Navigation("PeriodReopenRequest");
+
+                    b.Navigation("VoucherType");
                 });
 
             modelBuilder.Entity("Accounting.Domain.ExchangeRate", b =>

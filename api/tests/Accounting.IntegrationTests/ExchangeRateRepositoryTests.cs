@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Accounting.Domain;
 using Accounting.Repositories;
 
@@ -21,10 +22,8 @@ public sealed class ExchangeRateRepositoryTests : IAsyncLifetime
         await using var database = await TestDatabase.CreateAsync(_postgres);
         await using var context = database.NewContext();
 
-        var usd = Currency.Create("USD", "US Dollar", 2);
-        var mxn = Currency.Create("MXN", "Mexican Peso", 2);
-        context.Currencies.AddRange(usd, mxn);
-        await context.SaveChangesAsync();
+        var usd = await context.Currencies.SingleAsync(c => c.Code == "USD");
+        var mxn = await context.Currencies.SingleAsync(c => c.Code == "MXN");
 
         context.ExchangeRates.Add(ExchangeRate.Create(usd.Id, mxn.Id, 18.5m, new DateOnly(2026, 11, 1), "manual"));
         await context.SaveChangesAsync();
@@ -47,11 +46,9 @@ public sealed class ExchangeRateRepositoryTests : IAsyncLifetime
         await using var database = await TestDatabase.CreateAsync(_postgres);
         await using var context = database.NewContext();
 
-        var usd = Currency.Create("USD", "US Dollar", 2);
-        var mxn = Currency.Create("MXN", "Mexican Peso", 2);
-        var cop = Currency.Create("COP", "Colombian Peso", 2);
-        context.Currencies.AddRange(usd, mxn, cop);
-        await context.SaveChangesAsync();
+        var usd = await context.Currencies.SingleAsync(c => c.Code == "USD");
+        var mxn = await context.Currencies.SingleAsync(c => c.Code == "MXN");
+        var cop = await context.Currencies.SingleAsync(c => c.Code == "COP");
 
         context.ExchangeRates.AddRange(
             ExchangeRate.Create(usd.Id, mxn.Id, 18.5m, new DateOnly(2026, 11, 1), "manual"),

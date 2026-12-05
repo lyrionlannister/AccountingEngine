@@ -14,7 +14,12 @@ public sealed class AuditTrailEntryConfiguration : IEntityTypeConfiguration<Audi
                 "(CASE WHEN asiento_id IS NOT NULL THEN 1 ELSE 0 END) + "
                 + "(CASE WHEN periodo_contable_id IS NOT NULL THEN 1 ELSE 0 END) + "
                 + "(CASE WHEN solicitud_reapertura_id IS NOT NULL THEN 1 ELSE 0 END) + "
-                + "(CASE WHEN saldo_cuenta_id IS NOT NULL THEN 1 ELSE 0 END) = 1"));
+                + "(CASE WHEN saldo_cuenta_id IS NOT NULL THEN 1 ELSE 0 END) + "
+                + "(CASE WHEN cuenta_id IS NOT NULL THEN 1 ELSE 0 END) + "
+                + "(CASE WHEN centro_costo_id IS NOT NULL THEN 1 ELSE 0 END) + "
+                + "(CASE WHEN tercero_id IS NOT NULL THEN 1 ELSE 0 END) + "
+                + "(CASE WHEN tipo_comprobante_id IS NOT NULL THEN 1 ELSE 0 END) + "
+                + "(CASE WHEN saldo_inicial_id IS NOT NULL THEN 1 ELSE 0 END) = 1"));
 
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -33,6 +38,11 @@ public sealed class AuditTrailEntryConfiguration : IEntityTypeConfiguration<Audi
         builder.Property(e => e.AccountingPeriodId).HasColumnName("periodo_contable_id");
         builder.Property(e => e.PeriodReopenRequestId).HasColumnName("solicitud_reapertura_id");
         builder.Property(e => e.AccountBalanceSnapshotId).HasColumnName("saldo_cuenta_id");
+        builder.Property(e => e.AccountId).HasColumnName("cuenta_id");
+        builder.Property(e => e.CostCenterId).HasColumnName("centro_costo_id");
+        builder.Property(e => e.PartyId).HasColumnName("tercero_id");
+        builder.Property(e => e.VoucherTypeId).HasColumnName("tipo_comprobante_id");
+        builder.Property(e => e.OpeningBalanceId).HasColumnName("saldo_inicial_id");
         builder.Property(e => e.Notes).HasColumnName("notas").HasMaxLength(1000);
 
         builder.HasOne(e => e.JournalEntry)
@@ -57,6 +67,36 @@ public sealed class AuditTrailEntryConfiguration : IEntityTypeConfiguration<Audi
             .WithMany()
             .HasForeignKey(e => e.AccountBalanceSnapshotId)
             .HasConstraintName("fk_auditoria_contable_saldo_cuenta")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(e => e.Account)
+            .WithMany()
+            .HasForeignKey(e => e.AccountId)
+            .HasConstraintName("fk_auditoria_contable_cuenta")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(e => e.CostCenter)
+            .WithMany()
+            .HasForeignKey(e => e.CostCenterId)
+            .HasConstraintName("fk_auditoria_contable_centro_costo")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(e => e.Party)
+            .WithMany()
+            .HasForeignKey(e => e.PartyId)
+            .HasConstraintName("fk_auditoria_contable_tercero")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(e => e.VoucherType)
+            .WithMany()
+            .HasForeignKey(e => e.VoucherTypeId)
+            .HasConstraintName("fk_auditoria_contable_tipo_comprobante")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(e => e.OpeningBalance)
+            .WithMany()
+            .HasForeignKey(e => e.OpeningBalanceId)
+            .HasConstraintName("fk_auditoria_contable_saldo_inicial")
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(e => e.PublicId).IsUnique();

@@ -16,6 +16,11 @@ public sealed class AccountRepository : IAccountRepository
     public async Task<IReadOnlyList<Account>> FindManyByIdAsync(long companyId, IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
         await _context.Accounts.AsNoTracking().Where(a => a.CompanyId == companyId && ids.Contains(a.Id)).ToListAsync(cancellationToken);
 
+    public Task AddAsync(Account account, CancellationToken cancellationToken) =>
+        MasterDataInsert.AddAsync(_context, account, constraint => constraint == "IX_cuentas_empresa_id_codigo"
+            ? new AccountCodeAlreadyExistsException(account.Code)
+            : null, cancellationToken);
+
     public Task<Account?> FindByPublicIdAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
         _context.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.CompanyId == companyId && a.PublicId == publicId, cancellationToken);
 

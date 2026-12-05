@@ -7,5 +7,11 @@ public enum AuditOperation
     PeriodClosed,
     PeriodReopenRequested,
     PeriodReopenResolved,
-    AccountBalanceRecalculated
+    AccountBalanceRecalculated,
+    AccountCreated,
+    CostCenterCreated,
+    PartyCreated,
+    VoucherTypeCreated,
+    AccountingPeriodCreated,
+    OpeningBalanceCreated
 }

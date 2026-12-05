@@ -1,3 +1,6 @@
+using System.ComponentModel.DataAnnotations;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using Accounting.DTOs;
 using Accounting.Services;
 using Api.Contracts;
@@ -31,6 +34,24 @@ public sealed class PartiesController(ICurrentCompanyContext currentCompany, Par
         var dto = await parties.GetByPublicIdAsync(currentCompany.CompanyId, publicId, cancellationToken);
         return dto is null ? NotFoundProblem() : Ok(dto);
     }
+
+    /// <summary>Alta de un tercero en la empresa. Solo rol Admin.</summary>
+    [HttpPost]
+    public async Task<ActionResult<PartyDto>> Post(Guid companyPublicId, [FromBody] CreateMasterDataBody body, CancellationToken cancellationToken)
+    {
+        var dto = await parties.CreateAsync(currentCompany.CompanyId, new CreateMasterDataRequest(body.Code, body.Name, ActorFromToken()), cancellationToken);
+        return CreatedAtAction(nameof(GetByPublicId), new { companyPublicId, publicId = dto.PublicId }, dto);
+    }
+
+    public sealed record CreateMasterDataBody(
+        [Required(ErrorMessage = "El código es obligatorio.")]
+        [MaxLength(50, ErrorMessage = "El código admite como máximo 50 caracteres.")]
+        string Code,
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        [MaxLength(200, ErrorMessage = "El nombre admite como máximo 200 caracteres.")]
+        string Name);
+
+    private string ActorFromToken() => User.FindFirstValue(JwtRegisteredClaimNames.Sub)!;
 
     private ObjectResult NotFoundProblem() => new(new ProblemDetails
     {

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Accounting.Domain;
 using Accounting.Domain.Enums;
 using Accounting.Repositories;
@@ -22,12 +23,11 @@ public sealed class JournalEntryRepositoryListTests : IAsyncLifetime
         const long companyId = 1;
         var context = database.NewContext(companyId);
 
-        var currency = Currency.Create("USD", "US Dollar", 2);
+        var currency = await context.Currencies.SingleAsync(c => c.Code == "USD");
         var debit = Account.Create(companyId, "1000", "Caja", AccountNature.Debit, AccountType.Asset, null, true);
         var credit = Account.Create(companyId, "4000", "Ingresos", AccountNature.Credit, AccountType.Revenue, null, true);
         var period = AccountingPeriod.Create(companyId, "2026-01", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
         var voucherType = VoucherType.Create(companyId, "GEN", "General", VoucherNumberingMode.Manual);
-        context.Currencies.Add(currency);
         context.Accounts.AddRange(debit, credit);
         context.AccountingPeriods.Add(period);
         context.VoucherTypes.Add(voucherType);

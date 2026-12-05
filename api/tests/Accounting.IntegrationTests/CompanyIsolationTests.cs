@@ -91,9 +91,8 @@ public sealed class CompanyIsolationTests : IAsyncLifetime
         await contextA.SaveChangesAsync();
 
         await using var contextB = database.NewContext(companyB);
-        var currency = Currency.Create("USD", "US Dollar", 2);
+        var currency = await contextB.Currencies.SingleAsync(c => c.Code == "USD");
         var ownAccountOfCompanyB = Account.Create(companyB, "4000", "Revenue", AccountNature.Credit, AccountType.Revenue, null, true);
-        contextB.Currencies.Add(currency);
         contextB.Accounts.Add(ownAccountOfCompanyB);
         var voucherType = VoucherType.Create(companyB, "GEN", "General", VoucherNumberingMode.Automatic);
         contextB.VoucherTypes.Add(voucherType);

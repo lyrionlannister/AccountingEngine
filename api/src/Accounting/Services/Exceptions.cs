@@ -116,3 +116,112 @@ public sealed class JournalEntrySequenceConflictException : Exception
         SequenceNumber = sequenceNumber;
     }
 }
+
+public sealed class AccountCodeAlreadyExistsException : Exception
+{
+    public string Code { get; }
+
+    public AccountCodeAlreadyExistsException(string code)
+        : base($"An account with code '{code}' already exists in the company.")
+    {
+        Code = code;
+    }
+}
+
+public sealed class ParentAccountNotFoundException : Exception
+{
+    public Guid ParentPublicId { get; }
+
+    public ParentAccountNotFoundException(Guid parentPublicId)
+        : base($"Parent account {parentPublicId} was not found in the company.")
+    {
+        ParentPublicId = parentPublicId;
+    }
+}
+
+public sealed class ParentAccountAllowsPostingException : Exception
+{
+    public Guid ParentPublicId { get; }
+
+    public ParentAccountAllowsPostingException(Guid parentPublicId)
+        : base($"Parent account {parentPublicId} allows posting; only grouping accounts can have children.")
+    {
+        ParentPublicId = parentPublicId;
+    }
+}
+
+public enum MasterDataKind
+{
+    CostCenter,
+    Party,
+    VoucherType
+}
+
+public sealed class MasterDataCodeAlreadyExistsException : Exception
+{
+    public MasterDataKind Kind { get; }
+    public string Code { get; }
+
+    public MasterDataCodeAlreadyExistsException(MasterDataKind kind, string code)
+        : base($"A {kind} with code '{code}' already exists in the company.")
+    {
+        Kind = kind;
+        Code = code;
+    }
+}
+
+public sealed class AccountingPeriodOverlapException : Exception
+{
+    public AccountingPeriodOverlapException(DateOnly startDate, DateOnly endDate)
+        : base($"The period {startDate:yyyy-MM-dd}..{endDate:yyyy-MM-dd} overlaps another period of the company.")
+    {
+    }
+}
+
+public sealed class AccountingPeriodNameAlreadyExistsException : Exception
+{
+    public string Name { get; }
+
+    public AccountingPeriodNameAlreadyExistsException(string name)
+        : base($"An accounting period named '{name}' already exists in the company.")
+    {
+        Name = name;
+    }
+}
+
+public enum OpeningBalanceReference
+{
+    AccountingPeriod,
+    Account,
+    Currency
+}
+
+public sealed class OpeningBalanceReferenceNotFoundException : Exception
+{
+    public OpeningBalanceReference Reference { get; }
+
+    public OpeningBalanceReferenceNotFoundException(OpeningBalanceReference reference)
+        : base($"Opening balance reference '{reference}' was not found.")
+    {
+        Reference = reference;
+    }
+}
+
+public sealed class OpeningBalancePeriodClosedException : Exception
+{
+    public long AccountingPeriodId { get; }
+
+    public OpeningBalancePeriodClosedException(long accountingPeriodId)
+        : base($"Accounting period {accountingPeriodId} is closed; opening balances require an open period.")
+    {
+        AccountingPeriodId = accountingPeriodId;
+    }
+}
+
+public sealed class OpeningBalanceAlreadyExistsException : Exception
+{
+    public OpeningBalanceAlreadyExistsException(long accountingPeriodId, long accountId)
+        : base($"Account {accountId} already has an opening balance in period {accountingPeriodId}.")
+    {
+    }
+}

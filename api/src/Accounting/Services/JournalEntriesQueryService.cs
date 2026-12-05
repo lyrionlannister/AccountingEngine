@@ -88,7 +88,8 @@ public sealed class JournalEntriesQueryService(
             currenciesById[l.CurrencyId].Code,
             l.DebitAmount,
             l.CreditAmount,
-            l.Description)).ToList();
+            l.Description,
+            accountsById[l.AccountId].Name)).ToList();
 
         return new JournalEntryDetailDto(
             entry.PublicId, voucherType!.PublicId, voucherType.Code, period!.PublicId, period.Name,

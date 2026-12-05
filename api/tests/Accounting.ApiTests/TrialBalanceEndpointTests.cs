@@ -109,6 +109,8 @@ public sealed class TrialBalanceEndpointTests : IClassFixture<AccountingApiFacto
         var dto = await response.Content.ReadFromJsonAsync<AccountBalanceSnapshotDto>();
         Assert.Equal(0m, dto!.DebitTotal);
         Assert.Null(dto.CalculatedAt);
+        Assert.Equal(0m, dto.OpeningDebit);
+        Assert.Equal(0m, dto.OpeningCredit);
     }
 
     [Fact]
@@ -130,6 +132,11 @@ public sealed class TrialBalanceEndpointTests : IClassFixture<AccountingApiFacto
 
             context.AccountBalanceSnapshots.Add(
                 AccountBalanceSnapshot.Create(fixture.CompanyId, period.Id, withSnapshot.Id, 200m, 0m, DateTimeOffset.UtcNow));
+            var currency = await context.Currencies.FirstOrDefaultAsync(c => c.Code == "CLP") ?? Currency.Create("CLP", "Peso chileno", 0);
+            if (context.Entry(currency).State == EntityState.Detached)
+                context.Currencies.Add(currency);
+            await context.SaveChangesAsync();
+            context.OpeningBalances.Add(OpeningBalance.Create(fixture.CompanyId, period.Id, withSnapshot.Id, currency.Id, 75m, 0m));
             await context.SaveChangesAsync();
         }
 
@@ -137,10 +144,16 @@ public sealed class TrialBalanceEndpointTests : IClassFixture<AccountingApiFacto
             Get($"/api/companies/{fixture.CompanyPublicId}/trial-balance?period={period.PublicId}", fixture.Jwt));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<PagedResult<TrialBalanceLine>>();
+        var body = await response.Content.ReadFromJsonAsync<TrialBalanceResult>();
         Assert.Equal(2, body!.TotalItems);
+        Assert.Equal(1, body.TotalPages);
         var line = Assert.Single(body.Items, l => l.AccountCode == "1000");
         Assert.Equal(200m, line.DebitTotal);
+        Assert.Equal(75m, line.OpeningDebit);
+        Assert.Equal("Caja", line.AccountName);
+        Assert.Equal("Debit", line.Nature);
+        Assert.Equal("Asset", line.Type);
+        Assert.Equal(new TrialBalanceTotalsDto(75m, 0m, 200m, 0m), body.Totals);
         var emptyLine = Assert.Single(body.Items, l => l.AccountCode == "4000");
         Assert.Equal(0m, emptyLine.DebitTotal);
         Assert.Null(emptyLine.CalculatedAt);

@@ -15,6 +15,14 @@ public sealed class AccountingPeriodRepository : IAccountingPeriodRepository
     public Task<AccountingPeriod?> FindByIdAsync(long companyId, long id, CancellationToken cancellationToken) =>
         _context.AccountingPeriods.FirstOrDefaultAsync(p => p.CompanyId == companyId && p.Id == id, cancellationToken);
 
+    public Task AddAsync(AccountingPeriod period, CancellationToken cancellationToken) =>
+        MasterDataInsert.AddAsync<AccountingPeriod>(_context, period, constraint => constraint switch
+        {
+            "IX_periodos_contables_empresa_id_nombre" => new AccountingPeriodNameAlreadyExistsException(period.Name),
+            "ex_periodos_contables_sin_solapamiento" => new AccountingPeriodOverlapException(period.StartDate, period.EndDate),
+            _ => null
+        }, cancellationToken);
+
     public Task<AccountingPeriod?> FindByPublicIdAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
         _context.AccountingPeriods.AsNoTracking().FirstOrDefaultAsync(p => p.CompanyId == companyId && p.PublicId == publicId, cancellationToken);
 

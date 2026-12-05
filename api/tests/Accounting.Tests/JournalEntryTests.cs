@@ -32,7 +32,19 @@ public class JournalEntryTests
         entry.AddLine(1, null, null, 1, debitAmount: 100m, creditAmount: 0m);
         entry.AddLine(2, null, null, 1, debitAmount: 0m, creditAmount: 50m);
 
-        Assert.Throws<InvalidOperationException>(() => entry.Post(DateTimeOffset.UtcNow, "user-1"));
+        Assert.Throws<JournalEntryNotBalancedException>(() => entry.Post(DateTimeOffset.UtcNow, "user-1"));
+    }
+
+    [Fact]
+    public void Post_WithMixedCurrencies_ThrowsEvenIfRawAmountsBalance()
+    {
+        // Caso de reproducción A2: 100 USD en el debe contra 100 COP en el haber "cuadraba" sumando importes brutos.
+        var entry = JournalEntry.Create(1, 1, 1, new DateOnly(2026, 10, 23), "Asiento multimoneda");
+        entry.AddLine(1, null, null, currencyId: 1, debitAmount: 100m, creditAmount: 0m);
+        entry.AddLine(2, null, null, currencyId: 2, debitAmount: 0m, creditAmount: 100m);
+
+        Assert.Throws<JournalEntryMixedCurrenciesException>(() => entry.Post(DateTimeOffset.UtcNow, "user-1"));
+        Assert.Equal(JournalEntryStatus.Draft, entry.Status);
     }
 
     [Fact]

@@ -1,11 +1,44 @@
+using Accounting.Domain;
 using Accounting.Domain.Enums;
 using Accounting.DTOs;
 using Accounting.Models;
+using Shared;
 
 namespace Accounting.Services;
 
-public sealed class AccountsService(IAccountRepository accounts)
+public sealed class AccountsService(IAccountRepository accounts, IAuditTrailWriter auditTrail, ICurrentCompanyContext currentCompany)
 {
+    /// <summary>
+    /// Alta de una cuenta del catálogo de la empresa. Solo <c>Admin</c>. El padre, si se indica, debe existir
+    /// en la misma empresa y ser de agrupación (sin movimientos). La unicidad del código la garantiza el índice
+    /// único (empresa, código). El alta y su registro de auditoría se guardan en la misma transacción.
+    /// </summary>
+    public async Task<AccountDto> CreateAsync(long companyId, CreateAccountRequest request, CancellationToken cancellationToken)
+    {
+        RoleGuard.Require(currentCompany.Role, "Admin");
+
+        long? parentAccountId = null;
+        if (request.ParentPublicId is not null)
+        {
+            var parent = await accounts.FindByPublicIdAsync(companyId, request.ParentPublicId.Value, cancellationToken)
+                ?? throw new ParentAccountNotFoundException(request.ParentPublicId.Value);
+            if (parent.AllowsPosting)
+                throw new ParentAccountAllowsPostingException(request.ParentPublicId.Value);
+            parentAccountId = parent.Id;
+        }
+
+        var account = Account.Create(
+            companyId, request.Code.Trim(), request.Name.Trim(), request.Nature, request.Type, parentAccountId, request.AllowsPosting);
+        account.SetPostingRequirements(request.RequiresCostCenter, request.RequiresParty);
+        auditTrail.Record(AuditOperation.AccountCreated, companyId, request.Actor, account, DateTimeOffset.UtcNow);
+
+        await accounts.AddAsync(account, cancellationToken);
+
+        return new AccountDto(
+            account.PublicId, account.Code, account.Name, account.Nature.ToString(), account.Type.ToString(),
+            request.ParentPublicId, account.AllowsPosting, account.RequiresCostCenter, account.RequiresParty, account.IsActive);
+    }
+
     public async Task<(IReadOnlyList<AccountDto> Items, int TotalItems)> ListAsync(
         long companyId, Guid? parentPublicId, AccountNature? nature, AccountType? type, bool? isActive,
         int page, int pageSize, CancellationToken cancellationToken)

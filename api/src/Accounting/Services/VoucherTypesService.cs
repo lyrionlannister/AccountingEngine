@@ -1,9 +1,23 @@
+using Accounting.Domain.Enums;
 using Accounting.DTOs;
+using Shared;
 
 namespace Accounting.Services;
 
-public sealed class VoucherTypesService(IVoucherTypeRepository voucherTypes)
+public sealed class VoucherTypesService(IVoucherTypeRepository voucherTypes, IAuditTrailWriter auditTrail, ICurrentCompanyContext currentCompany)
 {
+    /// <summary>Alta en el catálogo de la empresa. Solo <c>Admin</c>; se audita en la misma transacción.</summary>
+    public async Task<VoucherTypeDto> CreateAsync(long companyId, CreateVoucherTypeRequest request, CancellationToken cancellationToken)
+    {
+        RoleGuard.Require(currentCompany.Role, "Admin");
+
+        var entity = Domain.VoucherType.Create(companyId, request.Code.Trim(), request.Name.Trim(), request.NumberingMode);
+        auditTrail.Record(AuditOperation.VoucherTypeCreated, companyId, request.Actor, entity, DateTimeOffset.UtcNow);
+        await voucherTypes.AddAsync(entity, cancellationToken);
+
+        return ToDto(entity);
+    }
+
     public async Task<(IReadOnlyList<VoucherTypeDto> Items, int TotalItems)> ListAsync(
         long companyId, bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
     {

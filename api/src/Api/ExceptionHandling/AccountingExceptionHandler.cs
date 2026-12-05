@@ -1,3 +1,4 @@
+using Accounting.Domain;
 using Accounting.Services;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -25,7 +26,7 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
             AccountDoesNotAllowPostingException => (
                 StatusCodes.Status422UnprocessableEntity,
                 "La cuenta no admite contabilización",
-                "La cuenta de esta línea no está habilitada para recibir movimientos."),
+                "La cuenta indicada no está habilitada para recibir movimientos."),
             JournalEntryIdempotencyConflictException => (
                 StatusCodes.Status409Conflict,
                 "Conflicto de idempotencia",
@@ -38,6 +39,60 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status409Conflict,
                 "El asiento ya fue revertido",
                 "Este asiento contable ya tiene una reversión registrada; no se puede revertir dos veces."),
+            AccountCodeAlreadyExistsException => (
+                StatusCodes.Status409Conflict,
+                "Código de cuenta duplicado",
+                "Ya existe una cuenta con ese código en la empresa."),
+            ParentAccountNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Cuenta padre no encontrada",
+                "La cuenta padre indicada no existe en la empresa activa."),
+            ParentAccountAllowsPostingException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "La cuenta padre admite movimientos",
+                "Solo una cuenta de agrupación (que no admite movimientos) puede tener subcuentas."),
+            MasterDataCodeAlreadyExistsException duplicate => (
+                StatusCodes.Status409Conflict,
+                duplicate.Kind switch
+                {
+                    MasterDataKind.CostCenter => "Código de centro de costo duplicado",
+                    MasterDataKind.Party => "Código de tercero duplicado",
+                    _ => "Código de tipo de comprobante duplicado"
+                },
+                "Ya existe un registro con ese código en la empresa."),
+            AccountingPeriodOverlapException => (
+                StatusCodes.Status409Conflict,
+                "Período solapado",
+                "Las fechas del período se cruzan con otro período contable de la empresa."),
+            AccountingPeriodNameAlreadyExistsException => (
+                StatusCodes.Status409Conflict,
+                "Nombre de período duplicado",
+                "Ya existe un período contable con ese nombre en la empresa."),
+            OpeningBalanceReferenceNotFoundException notFound => (
+                StatusCodes.Status404NotFound,
+                notFound.Reference switch
+                {
+                    OpeningBalanceReference.AccountingPeriod => "Período contable no encontrado",
+                    OpeningBalanceReference.Account => "Cuenta no encontrada",
+                    _ => "Moneda no encontrada"
+                },
+                "La referencia indicada no existe en la empresa activa."),
+            OpeningBalancePeriodClosedException => (
+                StatusCodes.Status409Conflict,
+                "Período contable cerrado",
+                "Solo se pueden registrar saldos iniciales en un período contable abierto."),
+            OpeningBalanceAlreadyExistsException => (
+                StatusCodes.Status409Conflict,
+                "Saldo inicial duplicado",
+                "La cuenta ya tiene un saldo inicial en este período."),
+            JournalEntryNotBalancedException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Asiento desbalanceado",
+                "La suma de los débitos debe ser igual a la suma de los créditos."),
+            JournalEntryMixedCurrenciesException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Asiento con varias monedas",
+                "Todas las líneas de un asiento deben estar en la misma moneda."),
             InsufficientRoleException => (
                 StatusCodes.Status403Forbidden,
                 "Rol insuficiente",

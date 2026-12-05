@@ -44,6 +44,30 @@ public sealed class AccountingPeriodsController(
         return dto is null ? NotFoundProblem() : Ok(dto);
     }
 
+    public sealed record CreateAccountingPeriodBody(
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        [MaxLength(100, ErrorMessage = "El nombre admite como máximo 100 caracteres.")]
+        string Name,
+        [Required(ErrorMessage = "La fecha de inicio es obligatoria.")] DateOnly? StartDate,
+        [Required(ErrorMessage = "La fecha de fin es obligatoria.")] DateOnly? EndDate);
+
+    /// <summary>Alta de un período contable abierto. Solo rol Admin. No puede solaparse con otro período de la empresa.</summary>
+    [HttpPost]
+    public async Task<ActionResult<AccountingPeriodDto>> Post(
+        Guid companyPublicId, [FromBody] CreateAccountingPeriodBody body, CancellationToken cancellationToken)
+    {
+        if (body.EndDate <= body.StartDate)
+        {
+            ModelState.AddModelError(nameof(body.EndDate), "La fecha de fin debe ser posterior a la fecha de inicio.");
+            return ValidationProblem(ModelState);
+        }
+
+        var dto = await accountingPeriodsQuery.CreateAsync(currentCompany.CompanyId,
+            new CreateAccountingPeriodRequest(body.Name, body.StartDate!.Value, body.EndDate!.Value, ActorFromToken()), cancellationToken);
+
+        return CreatedAtAction(nameof(GetByPublicId), new { companyPublicId, publicId = dto.PublicId }, dto);
+    }
+
     [HttpPost("{publicId:guid}/closure")]
     public async Task<ActionResult<AccountingPeriodResult>> Close(Guid publicId, CancellationToken cancellationToken)
     {

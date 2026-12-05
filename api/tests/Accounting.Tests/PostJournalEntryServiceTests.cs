@@ -123,4 +123,22 @@ public class PostJournalEntryServiceTests
 
         await Assert.ThrowsAsync<InsufficientRoleException>(() => service.PostAsync(BuildRequest(), CancellationToken.None));
     }
+
+    [Fact]
+    public async Task PostAsync_WithMixedCurrencies_ThrowsBeforePersistingOrAuditing()
+    {
+        var (service, entries, auditTrail) = CreateService(PeriodStatus.Open, VoucherNumberingMode.Automatic);
+        var request = BuildRequest() with
+        {
+            Lines = new List<JournalEntryLineRequest>
+            {
+                new(AccountId: 0, null, null, CurrencyId: 1, 100m, 0m),
+                new(AccountId: 0, null, null, CurrencyId: 2, 0m, 100m)
+            }
+        };
+
+        await Assert.ThrowsAsync<JournalEntryMixedCurrenciesException>(() => service.PostAsync(request, CancellationToken.None));
+        Assert.Empty(entries.Entries);
+        Assert.Empty(auditTrail.Records);
+    }
 }

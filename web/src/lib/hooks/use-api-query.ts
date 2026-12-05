@@ -1,0 +1,46 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useAuth } from '../../auth/hooks/use-auth'
+import { ApiError, getJson } from '../http'
+import type { ApiQueryOptions } from '../types/api-query-options'
+import type { ApiQueryResult } from '../types/api-query-result'
+import type { ApiQueryState } from '../types/api-query-state'
+
+/**
+ * GET con el token y la empresa activa de la sesión. `path` es relativo a `/companies/{empresa activa}`
+ * salvo que `global` sea true; con `path` null no pide nada. Aborta la petición al desmontar o al cambiar
+ * de ruta, así una respuesta tardía nunca pisa el estado de otra pantalla o de otra empresa.
+ */
+export const useApiQuery = <T,>(path: string | null, options: ApiQueryOptions = {}): ApiQueryState<T> => {
+  const { accessToken, activeCompany } = useAuth()
+  const [result, setResult] = useState<ApiQueryResult<T> | null>(null)
+  const [reloadToken, setReloadToken] = useState(0)
+
+  const companyPublicId = activeCompany?.companyPublicId
+  const fullPath =
+    path === null || !accessToken ? null : options.global ? path : companyPublicId ? `/companies/${companyPublicId}${path}` : null
+
+  useEffect(() => {
+    if (fullPath === null || !accessToken) return
+
+    const controller = new AbortController()
+    getJson<T>(fullPath, accessToken, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setResult({ path: fullPath, reloadToken, data, error: null })
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return
+        const error = err instanceof ApiError ? err : new ApiError(0, 'No se pudo conectar con el servidor. Intenta de nuevo.')
+        setResult({ path: fullPath, reloadToken, data: null, error })
+      })
+
+    return () => controller.abort()
+  }, [fullPath, accessToken, reloadToken])
+
+  const reload = useCallback(() => setReloadToken((n) => n + 1), [])
+
+  // Solo vale el resultado de la ruta actual; en una recarga se conservan los datos mientras llega la respuesta.
+  const current = result !== null && result.path === fullPath ? result : null
+  const loading = fullPath !== null && (current === null || current.reloadToken !== reloadToken)
+
+  return { data: current?.data ?? null, error: current?.error ?? null, loading, reload }
+}

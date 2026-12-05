@@ -3,7 +3,7 @@ import type { NavItem } from '../types/nav-item'
 
 export const NAV_ITEMS: NavItem[] = [
   { key: 'panel', label: 'Panel', to: '/panel', icon: LayoutGrid, group: 'General' },
-  { key: 'polizas', label: 'Pólizas', to: '/polizas', icon: BookText, group: 'Contabilidad', zone: true },
+  { key: 'polizas', label: 'Pólizas', term: 'entries', to: '/polizas', icon: BookText, group: 'Contabilidad', zone: true },
   { key: 'cuentas', label: 'Cuentas', to: '/cuentas', icon: ListTree, group: 'Contabilidad', zone: true },
   { key: 'periodos', label: 'Períodos', to: '/periodos', icon: CalendarRange, group: 'Contabilidad', zone: true },
 ]

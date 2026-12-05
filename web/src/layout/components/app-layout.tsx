@@ -7,6 +7,7 @@ import { AppHeader } from './app-header'
 import { AppSidebar } from './app-sidebar'
 import { MobileTabBar } from './mobile-tab-bar'
 import { CurrentPeriodProvider } from '../../accounting/components/current-period-provider'
+import { ActiveCompanyProvider } from '../../companies/components/active-company-provider'
 
 const LayoutContent = () => {
   const { isMobileOpen, closeMobileSidebar } = useSidebar()
@@ -55,10 +56,12 @@ export const AppLayout = () => {
 
   return (
     <SidebarProvider>
-      {/* Un proveedor por empresa: al cambiar de empresa no se arrastra el período de la anterior. */}
-      <CurrentPeriodProvider key={activeCompany?.companyPublicId}>
-        <LayoutContent />
-      </CurrentPeriodProvider>
+      {/* Proveedores por empresa: al cambiar de empresa no se arrastran su país ni su período. */}
+      <ActiveCompanyProvider key={activeCompany?.companyPublicId}>
+        <CurrentPeriodProvider>
+          <LayoutContent />
+        </CurrentPeriodProvider>
+      </ActiveCompanyProvider>
     </SidebarProvider>
   )
 }

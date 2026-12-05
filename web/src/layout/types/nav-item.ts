@@ -7,4 +7,6 @@ export type NavItem = {
   icon: LucideIcon
   group: string
   zone?: boolean
+  /** Si existe, la etiqueta sale de la terminología del país de la empresa (P-W4). */
+  term?: 'entries'
 }

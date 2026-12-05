@@ -1,12 +1,14 @@
 import { Layers } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { useSidebar } from '../../ui/hooks/use-sidebar'
+import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { NAV_ITEMS } from '../constants/nav-items'
 import { isNavPathActive } from '../utils/is-nav-path-active'
 
 export const MobileTabBar = () => {
   const { pathname } = useLocation()
   const { toggleMobileSidebar } = useSidebar()
+  const { terms } = useActiveCompany()
   const primary = NAV_ITEMS.slice(0, 4)
 
   return (
@@ -23,7 +25,7 @@ export const MobileTabBar = () => {
             }`}
           >
             <Icon className="size-5" aria-hidden />
-            <span>{item.label}</span>
+            <span>{item.term ? terms[item.term] : item.label}</span>
           </Link>
         )
       })}

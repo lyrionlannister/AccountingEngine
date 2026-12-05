@@ -1,11 +1,13 @@
 import { Link, useLocation } from 'react-router'
 import { useSidebar } from '../../ui/hooks/use-sidebar'
 import { Logo } from '../../ui/components/logo'
+import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { NAV_GROUP_START_KEYS, NAV_ITEMS } from '../constants/nav-items'
 import { isNavPathActive } from '../utils/is-nav-path-active'
 import type { AppSidebarProps } from '../props/app-sidebar-props'
 
 export const AppSidebar = ({ variant = 'rail' }: AppSidebarProps) => {
+  const { terms } = useActiveCompany()
   const { isExpanded, isHovered, setIsHovered, closeMobileSidebar } = useSidebar()
   const { pathname } = useLocation()
   const expanded = variant === 'drawer' || isExpanded || isHovered
@@ -51,14 +53,14 @@ export const AppSidebar = ({ variant = 'rail' }: AppSidebarProps) => {
               <Link
                 to={item.to}
                 onClick={closeMobileSidebar}
-                title={item.label}
+                title={item.term ? terms[item.term] : item.label}
                 aria-current={active ? 'page' : undefined}
                 className={`flex items-center gap-2.5 rounded px-2.5 py-1.75 text-[13px] no-underline ${
                   expanded ? '' : 'justify-center'
                 } ${active ? 'bg-side-active font-medium text-side-active-text' : 'text-side-text hover:bg-side-hover'}`}
               >
                 <Icon className="size-4 shrink-0" aria-hidden />
-                {expanded && <span>{item.label}</span>}
+                {expanded && <span>{item.term ? terms[item.term] : item.label}</span>}
               </Link>
             </div>
           )

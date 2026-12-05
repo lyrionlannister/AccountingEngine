@@ -305,3 +305,20 @@ internal sealed class FakeAccountBalanceSnapshotRepository : IAccountBalanceSnap
 
     public Task UpdateAsync(AccountBalanceSnapshot snapshot, CancellationToken cancellationToken) => Task.CompletedTask;
 }
+
+internal sealed class FakeAuditTrailRepository : IAuditTrailRepository
+{
+    public List<AuditTrailListItem> Items { get; } = new();
+    public int Calls { get; private set; }
+    public (long CompanyId, long? JournalEntryId, AuditOperation? Operation, DateOnly? From, DateOnly? To)? LastCall { get; private set; }
+
+    public Task<(IReadOnlyList<AuditTrailListItem> Items, int TotalItems)> ListAsync(
+        long companyId, long? journalEntryId, AuditOperation? operation, DateOnly? from, DateOnly? to,
+        int page, int pageSize, CancellationToken cancellationToken)
+    {
+        Calls++;
+        LastCall = (companyId, journalEntryId, operation, from, to);
+        IReadOnlyList<AuditTrailListItem> page1 = Items.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Task.FromResult((page1, Items.Count));
+    }
+}

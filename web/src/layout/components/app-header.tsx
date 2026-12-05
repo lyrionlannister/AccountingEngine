@@ -1,6 +1,7 @@
 import { ArrowLeftRight, Building2, LogOut, Menu, Plus, Search, UserRound } from 'lucide-react'
 import { PeriodSwitcher } from '../../accounting/components/period-switcher'
 import { useActiveCompany } from '../../companies/hooks/use-active-company'
+import { canPostEntries } from '../../companies/utils/role-permissions'
 import { useNavigate } from 'react-router'
 import { Button } from '../../ui/components/button'
 import { DropdownMenu } from '../../ui/components/dropdown-menu'
@@ -54,15 +55,26 @@ export const AppHeader = () => {
         <span className="hidden md:inline-flex">
           <PeriodSwitcher />
         </span>
-        <Button size="md" iconOnly variant="primary" aria-label={terms.newEntry} className="md:hidden">
-          <Plus className="size-4" aria-hidden />
-        </Button>
-        <span className="hidden md:inline-flex">
-          <Button size="md" variant="primary">
-            <Plus className="size-4" aria-hidden />
-            {terms.newEntry}
-          </Button>
-        </span>
+        {canPostEntries(activeCompany) && (
+          <>
+            <Button
+              size="md"
+              iconOnly
+              variant="primary"
+              aria-label={terms.newEntry}
+              className="md:hidden"
+              onClick={() => navigate('/polizas/nueva')}
+            >
+              <Plus className="size-4" aria-hidden />
+            </Button>
+            <span className="hidden md:inline-flex">
+              <Button size="md" variant="primary" onClick={() => navigate('/polizas/nueva')}>
+                <Plus className="size-4" aria-hidden />
+                {terms.newEntry}
+              </Button>
+            </span>
+          </>
+        )}
 
         <DropdownMenu
           aria-label="Menú de usuario"

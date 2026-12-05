@@ -8,6 +8,7 @@ import { AccountsPage } from './accounting/pages/accounts-page'
 import { PeriodsPage } from './accounting/pages/periods-page'
 import { JournalEntryDetailPage } from './accounting/pages/journal-entry-detail-page'
 import { TrialBalancePage } from './accounting/pages/trial-balance-page'
+import { NewJournalEntryPage } from './accounting/pages/new-journal-entry-page'
 import { RegisterPage } from './users/pages/register-page'
 import { ActiveCompanyRoute } from './companies/components/active-company-route'
 import { SelectCompanyPage } from './companies/pages/select-company-page'
@@ -25,6 +26,7 @@ export const App = () => {
             <Route index element={<Navigate to="/panel" replace />} />
             <Route path="/panel" element={<PanelPage />} />
             <Route path="/polizas" element={<PolizasPage />} />
+            <Route path="/polizas/nueva" element={<NewJournalEntryPage />} />
             <Route path="/polizas/:publicId" element={<JournalEntryDetailPage />} />
             <Route path="/cuentas" element={<AccountsPage />} />
             <Route path="/periodos" element={<PeriodsPage />} />

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Outlet } from 'react-router'
+import { useAuth } from '../../auth/hooks/use-auth'
 import { SidebarProvider } from '../../ui/components/sidebar-provider'
 import { useSidebar } from '../../ui/hooks/use-sidebar'
 import { AppHeader } from './app-header'
@@ -8,6 +9,7 @@ import { MobileTabBar } from './mobile-tab-bar'
 
 const LayoutContent = () => {
   const { isMobileOpen, closeMobileSidebar } = useSidebar()
+  const { activeCompany } = useAuth()
 
   useEffect(() => {
     if (!isMobileOpen) return
@@ -36,7 +38,8 @@ const LayoutContent = () => {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <AppHeader />
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="grid min-h-full p-4.5 md:p-7">
+          {/* La key remonta la pantalla al cambiar de empresa: no queda data de la anterior. */}
+          <div key={activeCompany?.companyPublicId} className="grid min-h-full p-4.5 md:p-7">
             <Outlet />
           </div>
         </div>

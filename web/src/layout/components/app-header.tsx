@@ -1,20 +1,33 @@
-import { CalendarDays, LogOut, Menu, Plus, Search, UserRound } from 'lucide-react'
+import { ArrowLeftRight, Building2, CalendarDays, LogOut, Menu, Plus, Search, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { Button } from '../../ui/components/button'
 import { Badge } from '../../ui/components/badge'
 import { DropdownMenu } from '../../ui/components/dropdown-menu'
 import { useSidebar } from '../../ui/hooks/use-sidebar'
 import { useAuth } from '../../auth/hooks/use-auth'
+import type { DropdownMenuItem } from '../../ui/types/dropdown-menu'
 
 export const AppHeader = () => {
   const { toggleMobileSidebar } = useSidebar()
-  const { logout } = useAuth()
+  const { logout, activeCompany, memberships, clearActiveCompany } = useAuth()
   const navigate = useNavigate()
 
   const onLogout = async () => {
     await logout()
     navigate('/login', { replace: true })
   }
+
+  const onChangeCompany = () => {
+    clearActiveCompany()
+    navigate('/seleccionar-empresa', { replace: true })
+  }
+
+  const userMenuItems: DropdownMenuItem[] = [
+    ...(memberships.length > 1
+      ? [{ label: 'Cambiar empresa', icon: <ArrowLeftRight className="size-4" aria-hidden />, onSelect: onChangeCompany }]
+      : []),
+    { label: 'Cerrar sesión', icon: <LogOut className="size-4" aria-hidden />, danger: true, onSelect: onLogout },
+  ]
 
   return (
     <header className="flex items-center gap-3 border-b border-line bg-surface px-4.5 py-3 md:px-7">
@@ -27,6 +40,13 @@ export const AppHeader = () => {
         <span className="text-sm">Buscar póliza, cuenta o RFC</span>
         <kbd className="ml-auto rounded border border-line px-1.5 py-0.5 font-mono text-[10.5px]">⌘K</kbd>
       </div>
+
+      {activeCompany && (
+        <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-text">
+          <Building2 className="size-4 shrink-0 text-muted" aria-hidden />
+          <span className="truncate">{activeCompany.companyName}</span>
+        </span>
+      )}
 
       <div className="ml-auto flex items-center gap-2">
         <span className="hidden lg:inline-flex">
@@ -55,7 +75,7 @@ export const AppHeader = () => {
               <UserRound className="size-4.5" aria-hidden />
             </Button>
           }
-          items={[{ label: 'Cerrar sesión', icon: <LogOut className="size-4" aria-hidden />, danger: true, onSelect: onLogout }]}
+          items={userMenuItems}
         />
       </div>
     </header>

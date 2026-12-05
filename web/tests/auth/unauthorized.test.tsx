@@ -8,7 +8,7 @@ import { getJson } from '../../src/lib/http'
 
 describe('Sesión vencida', () => {
   beforeEach(() => {
-    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ accessToken: 'expired', memberships: [] }))
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ accessToken: 'expired', memberships: [{ companyPublicId: 'c-acme', companyName: 'Acme', role: 0 }], activeCompanyPublicId: 'c-acme' }))
   })
 
   afterEach(() => {

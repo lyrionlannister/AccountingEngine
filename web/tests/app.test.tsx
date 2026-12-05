@@ -7,7 +7,7 @@ import { App } from '../src/app'
 
 describe('App', () => {
   beforeEach(() => {
-    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ accessToken: 'token', memberships: [] }))
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ accessToken: 'token', memberships: [{ companyPublicId: 'c-acme', companyName: 'Acme', role: 0 }], activeCompanyPublicId: 'c-acme' }))
   })
 
   it('redirects to the panel and renders the layout chrome when authenticated', () => {

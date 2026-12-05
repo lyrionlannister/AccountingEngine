@@ -26,7 +26,10 @@ describe('LoginPage', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ accessToken: 'token-123', memberships: [] }), { status: 200 }),
+        new Response(
+          JSON.stringify({ accessToken: 'token-123', memberships: [{ companyPublicId: 'c-acme', companyName: 'Acme', role: 0 }] }),
+          { status: 200 },
+        ),
       ),
     )
 

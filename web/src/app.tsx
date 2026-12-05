@@ -5,6 +5,8 @@ import { AppLayout } from './layout/components/app-layout'
 import { PanelPage } from './accounting/pages/panel-page'
 import { PolizasPage } from './accounting/pages/polizas-page'
 import { RegisterPage } from './users/pages/register-page'
+import { ActiveCompanyRoute } from './companies/components/active-company-route'
+import { SelectCompanyPage } from './companies/pages/select-company-page'
 
 export const App = () => {
   return (
@@ -13,10 +15,13 @@ export const App = () => {
       <Route path="/registro" element={<RegisterPage />} />
 
       <Route element={<ProtectedRoute />}>
-        <Route element={<AppLayout />}>
-          <Route index element={<Navigate to="/panel" replace />} />
-          <Route path="/panel" element={<PanelPage />} />
-          <Route path="/polizas" element={<PolizasPage />} />
+        <Route path="/seleccionar-empresa" element={<SelectCompanyPage />} />
+        <Route element={<ActiveCompanyRoute />}>
+          <Route element={<AppLayout />}>
+            <Route index element={<Navigate to="/panel" replace />} />
+            <Route path="/panel" element={<PanelPage />} />
+            <Route path="/polizas" element={<PolizasPage />} />
+          </Route>
         </Route>
       </Route>
     </Routes>

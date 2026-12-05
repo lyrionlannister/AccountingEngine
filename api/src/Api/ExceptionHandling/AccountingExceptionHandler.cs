@@ -59,6 +59,14 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                     _ => "Código de tipo de comprobante duplicado"
                 },
                 "Ya existe un registro con ese código en la empresa."),
+            AccountingPeriodOverlapException => (
+                StatusCodes.Status409Conflict,
+                "Período solapado",
+                "Las fechas del período se cruzan con otro período contable de la empresa."),
+            AccountingPeriodNameAlreadyExistsException => (
+                StatusCodes.Status409Conflict,
+                "Nombre de período duplicado",
+                "Ya existe un período contable con ese nombre en la empresa."),
             InsufficientRoleException => (
                 StatusCodes.Status403Forbidden,
                 "Rol insuficiente",

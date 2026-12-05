@@ -6,13 +6,14 @@ using Npgsql;
 namespace Accounting.Repositories;
 
 /// <summary>
-/// Inserción de un maestro con su registro de auditoría pendiente en un solo <c>SaveChanges</c>. Si el índice
-/// único indicado se viola, la entidad y su auditoría se sueltan del contexto y se lanza la excepción del caso.
+/// Inserción de un maestro con su registro de auditoría pendiente en un solo <c>SaveChanges</c>. Si se viola una
+/// restricción de unicidad o de exclusión que <paramref name="translateConflict"/> reconoce por nombre, la entidad y
+/// su auditoría se sueltan del contexto y se lanza la excepción de dominio que devuelve; cualquier otra se propaga.
 /// </summary>
 internal static class MasterDataInsert
 {
     public static async Task AddAsync<TEntity>(
-        AppDbContext context, TEntity entity, string uniqueConstraintName, Func<Exception> onConflict,
+        AppDbContext context, TEntity entity, Func<string?, Exception?> translateConflict,
         CancellationToken cancellationToken)
         where TEntity : class
     {
@@ -23,14 +24,14 @@ internal static class MasterDataInsert
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
         {
-            SqlState: PostgresErrorCodes.UniqueViolation
-        } postgres && postgres.ConstraintName == uniqueConstraintName)
+            SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ExclusionViolation
+        } postgres && translateConflict(postgres.ConstraintName) is { } conflict)
         {
             foreach (var audit in context.ChangeTracker.Entries<AuditTrailEntry>()
                          .Where(e => e.State == EntityState.Added && ReferencesEntity(e.Entity, entity)).ToList())
                 audit.State = EntityState.Detached;
             context.Entry(entity).State = EntityState.Detached;
-            throw onConflict();
+            throw conflict;
         }
     }
 

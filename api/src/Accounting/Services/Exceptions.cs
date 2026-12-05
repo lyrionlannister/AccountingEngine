@@ -169,3 +169,22 @@ public sealed class MasterDataCodeAlreadyExistsException : Exception
         Code = code;
     }
 }
+
+public sealed class AccountingPeriodOverlapException : Exception
+{
+    public AccountingPeriodOverlapException(DateOnly startDate, DateOnly endDate)
+        : base($"The period {startDate:yyyy-MM-dd}..{endDate:yyyy-MM-dd} overlaps another period of the company.")
+    {
+    }
+}
+
+public sealed class AccountingPeriodNameAlreadyExistsException : Exception
+{
+    public string Name { get; }
+
+    public AccountingPeriodNameAlreadyExistsException(string name)
+        : base($"An accounting period named '{name}' already exists in the company.")
+    {
+        Name = name;
+    }
+}

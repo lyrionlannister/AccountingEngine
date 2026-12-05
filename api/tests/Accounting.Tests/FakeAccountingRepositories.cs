@@ -73,6 +73,12 @@ internal sealed class FakeJournalEntryRepository : IJournalEntryRepository
 
 internal sealed class FakeAccountingPeriodRepository : IAccountingPeriodRepository
 {
+    public Task AddAsync(AccountingPeriod period, CancellationToken cancellationToken)
+    {
+        Periods.Add(period);
+        return Task.CompletedTask;
+    }
+
     public List<AccountingPeriod> Periods { get; } = new();
 
     public Task<AccountingPeriod?> FindByIdAsync(long companyId, long id, CancellationToken cancellationToken) =>

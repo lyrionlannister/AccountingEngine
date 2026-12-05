@@ -1,3 +1,4 @@
+using Accounting.Domain;
 using Accounting.Services;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -84,6 +85,14 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status409Conflict,
                 "Saldo inicial duplicado",
                 "La cuenta ya tiene un saldo inicial en este período."),
+            JournalEntryNotBalancedException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Asiento desbalanceado",
+                "La suma de los débitos debe ser igual a la suma de los créditos."),
+            JournalEntryMixedCurrenciesException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Asiento con varias monedas",
+                "Todas las líneas de un asiento deben estar en la misma moneda."),
             InsufficientRoleException => (
                 StatusCodes.Status403Forbidden,
                 "Rol insuficiente",

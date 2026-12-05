@@ -160,7 +160,7 @@ public sealed class JournalEntriesEndpointTests : IClassFixture<AccountingApiFac
     }
 
     [Fact]
-    public async Task Post_UnbalancedEntry_Returns500()
+    public async Task Post_UnbalancedEntry_Returns422InSpanish()
     {
         using var client = _factory.CreateClient();
         var fixture = await SeedAsync(client, "post-unbalanced");
@@ -180,7 +180,35 @@ public sealed class JournalEntriesEndpointTests : IClassFixture<AccountingApiFac
 
         var response = await client.SendAsync(PostEntryRequest(fixture, body));
 
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ProblemDetails>();
+        Assert.Equal("Asiento desbalanceado", problem!.Title);
+    }
+
+    [Fact]
+    public async Task Post_MixedCurrencies_Returns422InSpanish()
+    {
+        using var client = _factory.CreateClient();
+        var fixture = await SeedAsync(client, "post-mixed-currency");
+
+        var body = new
+        {
+            VoucherTypePublicId = fixture.VoucherTypePublicId,
+            AccountingPeriodPublicId = fixture.PeriodPublicId,
+            EntryDate = new DateOnly(2026, 1, 15),
+            Description = "Multimoneda",
+            Lines = new object[]
+            {
+                new { AccountPublicId = fixture.DebitAccountPublicId, CurrencyCode = "USD", DebitAmount = 100m, CreditAmount = 0m },
+                new { AccountPublicId = fixture.CreditAccountPublicId, CurrencyCode = "COP", DebitAmount = 0m, CreditAmount = 100m }
+            }
+        };
+
+        var response = await client.SendAsync(PostEntryRequest(fixture, body));
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ProblemDetails>();
+        Assert.Equal("Asiento con varias monedas", problem!.Title);
     }
 
     [Fact]
@@ -317,6 +345,40 @@ public sealed class JournalEntriesEndpointTests : IClassFixture<AccountingApiFac
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var reversed = await response.Content.ReadFromJsonAsync<JournalEntryResult>();
         Assert.NotEqual(postedResult.PublicId, reversed!.PublicId);
+    }
+
+    [Fact]
+    public async Task Reverse_LegacyMixedCurrencyEntry_IsAllowedAndMirrorsOriginalLines()
+    {
+        using var client = _factory.CreateClient();
+        var fixture = await SeedAsync(client, "reverse-legacy-mixed");
+
+        var posted = await client.SendAsync(PostEntryRequest(fixture, ValidBody(fixture)));
+        var postedResult = await posted.Content.ReadFromJsonAsync<JournalEntryResult>();
+
+        // Simula un asiento contabilizado antes de la regla de moneda única: su línea del haber queda en COP.
+        await using (var context = NewContext(fixture.CompanyId))
+        {
+            await context.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE lineas_asiento SET moneda_id = (SELECT id FROM monedas WHERE codigo = 'COP')
+                WHERE asiento_contable_id = (SELECT id FROM asientos_contables WHERE id_publico = {postedResult!.PublicId})
+                  AND monto_credito > 0
+                """);
+        }
+
+        var response = await client.SendAsync(Authorized(new HttpRequestMessage(
+            HttpMethod.Post, $"/api/companies/{fixture.CompanyPublicId}/journal-entries/{postedResult.PublicId}/reversal")
+        {
+            Content = JsonContent.Create(new { EntryDate = new DateOnly(2026, 1, 16), Description = "Corrige asiento multimoneda" })
+        }, fixture.Jwt));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var reversed = await response.Content.ReadFromJsonAsync<JournalEntryResult>();
+        var detail = await (await client.SendAsync(Authorized(new HttpRequestMessage(
+            HttpMethod.Get, $"/api/companies/{fixture.CompanyPublicId}/journal-entries/{reversed!.PublicId}"), fixture.Jwt)))
+            .Content.ReadFromJsonAsync<JournalEntryDetailDto>();
+        Assert.Contains(detail!.Lines, l => l.CurrencyCode == "COP" && l.DebitAmount == 100m);
+        Assert.Contains(detail.Lines, l => l.CurrencyCode == "USD" && l.CreditAmount == 100m);
     }
 
     [Fact]

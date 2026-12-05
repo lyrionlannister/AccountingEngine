@@ -54,6 +54,10 @@ public sealed class PostJournalEntryService
             }
         }
 
+        // Opción A de multimoneda: se rechaza antes de tocar la persistencia; el dominio lo vuelve a exigir en Post().
+        if (request.Lines.Select(l => l.CurrencyId).Distinct().Count() > 1)
+            throw new JournalEntryMixedCurrenciesException();
+
         var period = await _periods.FindByIdAsync(request.CompanyId, request.AccountingPeriodId, cancellationToken)
             ?? throw new InvalidOperationException($"Accounting period {request.AccountingPeriodId} not found.");
         if (period.Status != PeriodStatus.Open)

@@ -45,6 +45,18 @@ docker compose up --build
 
 Esto levanta `postgres`, `redis`, `api` y `nginx` (expuesto en `HTTP_PORT`, por defecto 8080). Las migraciones de EF Core no se aplican automáticamente al arrancar la app — se corren aparte con `dotnet ef database update` por módulo.
 
+Las migraciones se aplican en este orden, una por módulo: **Companies → Users → Auth → Accounting**.
+
+```bash
+cd api
+dotnet ef database update --project src/Companies/Companies.csproj  --startup-project src/Api/Api.csproj --context CompaniesDbContext
+dotnet ef database update --project src/Users/Users.csproj          --startup-project src/Api/Api.csproj --context UsersDbContext
+dotnet ef database update --project src/Auth/Auth.csproj            --startup-project src/Api/Api.csproj --context AuthDbContext
+dotnet ef database update --project src/Accounting/Accounting.csproj --startup-project src/Api/Api.csproj --context AppDbContext
+```
+
+La cadena de conexión va en `ConnectionStrings__Default` (variable de entorno, nunca en `appsettings.json`). La migración de Accounting crea la extensión `btree_gist`, que impide el solapamiento de períodos; el rol que migra necesita el privilegio `CREATE` sobre la base. También carga el catálogo inicial de monedas (MXN, COP y USD).
+
 ### Cliente web
 
 ```bash
@@ -59,6 +71,42 @@ pnpm dev
 cd desktop/AccountingEngine.Desktop
 dotnet run
 ```
+
+## Endpoints de la API
+
+Todas las rutas de empresa (`/api/companies/{companyPublicId}/...`) exigen JWT y membresía activa en esa empresa. Si el usuario no la tiene, la respuesta es **404**, no 403, para no revelar que la empresa existe. Los listados devuelven `{ items, page, pageSize, totalItems, totalPages }`: `page` empieza en 1 y `pageSize` va de 50 por defecto a 100 como máximo. Los errores son `ProblemDetails` en español. Roles: **A** = Admin, **C** = Accountant (contador), **V** = Viewer (consulta).
+
+| Método | Ruta (`/api/companies/{companyPublicId}` + …) | Filtros / cuerpo | Roles |
+|---|---|---|---|
+| POST | `/api/users/register`, `/api/auth/login`, `/api/auth/logout` | registro e inicio y cierre de sesión (JWT) | público / autenticado |
+| GET | `/api/companies` (mis empresas) | `page`, `pageSize` | cualquier usuario |
+| GET | `/api/companies/{companyPublicId}` | — | A, C, V |
+| GET | `/accounts` | `parent`, `nature`, `type`, `isActive` | A, C, V |
+| GET | `/accounts/{publicId}` | — | A, C, V |
+| POST | `/accounts` | `code`, `name`, `nature`, `type`, `parentPublicId?` (cuenta de agrupación), `allowsPosting`, `requiresCostCenter`, `requiresParty` | A |
+| GET / POST | `/cost-centers`, `/parties` | GET: `isActive` · POST: `code`, `name` | GET: A, C, V · POST: A |
+| GET | `/cost-centers/{publicId}`, `/parties/{publicId}`, `/voucher-types/{publicId}` | — | A, C, V |
+| GET / POST | `/voucher-types` | GET: `isActive` · POST: `code`, `name`, `numberingMode` (`Automatic`/`Manual`) | GET: A, C, V · POST: A |
+| GET | `/accounting-periods` | `status` | A, C, V |
+| GET | `/accounting-periods/{publicId}` | — | A, C, V |
+| POST | `/accounting-periods` | `name`, `startDate`, `endDate` (no puede solaparse con otro período) | A |
+| POST | `/accounting-periods/{publicId}/closure` | — | A |
+| POST | `/accounting-periods/{publicId}/reopen-requests` | `reason` | A, C |
+| POST | `/period-reopen-requests/{publicId}/resolution` | `approve`, `notes?` (nadie resuelve su propia solicitud) | A |
+| GET | `/opening-balances` | `period` (obligatorio) | A, C, V |
+| POST | `/opening-balances` | `accountingPeriodPublicId`, `accountPublicId`, `currencyCode`, `debitAmount` o `creditAmount` (solo período abierto, uno por cuenta y período) | A |
+| GET | `/journal-entries` | `period`, `voucherType`, `status`, `from`, `to`, `account`, `q` | A, C, V |
+| GET | `/journal-entries/{publicId}` | — (líneas con código y nombre de cuenta) | A, C, V |
+| POST | `/journal-entries` | cabecera + líneas en **una sola moneda**, débitos = créditos | A, C |
+| POST | `/journal-entries/{publicId}/reversal` | `entryDate`, `description` | A, C |
+| GET | `/accounting-periods/{periodPublicId}/accounts/{accountPublicId}/balance-snapshot` | — (movimientos y saldo inicial por separado) | A, C, V |
+| POST | `/accounting-periods/{periodPublicId}/accounts/{accountPublicId}/balance-snapshot/recalculation` | — | A, C |
+| GET | `/trial-balance` | `period` (obligatorio); devuelve también `totals` del período completo | A, C, V |
+| GET | `/audit-trail` | `entry`, `operation`, `from`, `to` (fechas UTC) | A, C, V |
+| GET | `/api/currencies` (catálogo global) | `isActive` | autenticado |
+| GET | `/api/exchange-rates` (catálogo global) | `from`, `to`, `date` | autenticado |
+
+Monedas y tipos de cambio son catálogos globales sin alta por API; las monedas se cargan por migración. Todas las altas de maestros y las operaciones contables quedan registradas en `/audit-trail`.
 
 ## Pruebas
 

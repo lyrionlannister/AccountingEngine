@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import { setUnauthorizedHandler } from '../../lib/http'
 import { login as loginRequest, logout as logoutRequest } from '../utils/auth-api'
 import { clearStoredSession, readStoredSession, writeStoredSession } from '../utils/session-storage'
 import { AuthContext } from '../hooks/use-auth'
@@ -7,6 +8,15 @@ import type { LoginRequest, Session } from '../types/auth'
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [session, setSession] = useState<Session | null>(() => readStoredSession())
+
+  // Un 401 en cualquier petición autenticada cierra la sesión local; ProtectedRoute lleva a /login.
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      clearStoredSession()
+      setSession(null)
+    })
+    return () => setUnauthorizedHandler(null)
+  }, [])
 
   const login = useCallback(async (request: LoginRequest) => {
     const response = await loginRequest(request)

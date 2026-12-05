@@ -128,6 +128,12 @@ internal sealed class FakeAccountRepository : IAccountRepository
 {
     public List<Account> Accounts { get; } = new();
 
+    public Task AddAsync(Account account, CancellationToken cancellationToken)
+    {
+        Accounts.Add(account);
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyList<Account>> FindManyByIdAsync(long companyId, IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Account>>(
             Accounts.Where(a => a.CompanyId == companyId && ids.Contains(a.Id)).ToList());

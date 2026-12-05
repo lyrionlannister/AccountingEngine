@@ -38,6 +38,14 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status409Conflict,
                 "El asiento ya fue revertido",
                 "Este asiento contable ya tiene una reversión registrada; no se puede revertir dos veces."),
+            AccountCodeAlreadyExistsException => (
+                StatusCodes.Status409Conflict,
+                "Código de cuenta duplicado",
+                "Ya existe una cuenta con ese código en la empresa."),
+            ParentAccountNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Cuenta padre no encontrada",
+                "La cuenta padre indicada no existe en la empresa activa."),
             InsufficientRoleException => (
                 StatusCodes.Status403Forbidden,
                 "Rol insuficiente",

@@ -116,3 +116,25 @@ public sealed class JournalEntrySequenceConflictException : Exception
         SequenceNumber = sequenceNumber;
     }
 }
+
+public sealed class AccountCodeAlreadyExistsException : Exception
+{
+    public string Code { get; }
+
+    public AccountCodeAlreadyExistsException(string code)
+        : base($"An account with code '{code}' already exists in the company.")
+    {
+        Code = code;
+    }
+}
+
+public sealed class ParentAccountNotFoundException : Exception
+{
+    public Guid ParentPublicId { get; }
+
+    public ParentAccountNotFoundException(Guid parentPublicId)
+        : base($"Parent account {parentPublicId} was not found in the company.")
+    {
+        ParentPublicId = parentPublicId;
+    }
+}

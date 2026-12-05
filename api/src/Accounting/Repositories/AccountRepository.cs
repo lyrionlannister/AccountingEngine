@@ -4,6 +4,7 @@ using Accounting.Models;
 using Accounting.Persistence;
 using Accounting.Services;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Accounting.Repositories;
 
@@ -15,6 +16,24 @@ public sealed class AccountRepository : IAccountRepository
 
     public async Task<IReadOnlyList<Account>> FindManyByIdAsync(long companyId, IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
         await _context.Accounts.AsNoTracking().Where(a => a.CompanyId == companyId && ids.Contains(a.Id)).ToListAsync(cancellationToken);
+
+    public async Task AddAsync(Account account, CancellationToken cancellationToken)
+    {
+        _context.Accounts.Add(account);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "IX_cuentas_empresa_id_codigo"
+        })
+        {
+            _context.Entry(account).State = EntityState.Detached;
+            throw new AccountCodeAlreadyExistsException(account.Code);
+        }
+    }
 
     public Task<Account?> FindByPublicIdAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
         _context.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.CompanyId == companyId && a.PublicId == publicId, cancellationToken);

@@ -7,6 +7,8 @@ import { useQueryParams } from '../../lib/hooks/use-query-params'
 import { buildPath } from '../../lib/utils/build-path'
 import { Badge } from '../../ui/components/badge'
 import { EmptyState } from '../../ui/components/empty-state'
+import { Field } from '../../ui/components/field'
+import { Select } from '../../ui/components/select'
 import { Pagination } from '../../ui/components/pagination'
 import { BOOK_AMOUNT_CELL, BOOK_AMOUNT_HEAD } from '../constants/book-table-styles'
 import { TRIAL_BALANCE_PAGE_SIZE } from '../constants/page-sizes'
@@ -15,7 +17,7 @@ import type { TrialBalanceResult } from '../types/trial-balance'
 import { formatBalanceCents, formatCents, toCents } from '../utils/formatters'
 
 export const TrialBalancePage = () => {
-  const { current, periods, loading: periodsLoading } = useCurrentPeriod()
+  const { current, periods, setCurrent, loading: periodsLoading } = useCurrentPeriod()
   const { page, setPage } = useQueryParams()
 
   const { data, error, loading, reload } = useApiQuery<TrialBalanceResult>(
@@ -44,6 +46,17 @@ export const TrialBalancePage = () => {
       />
 
       <DataPanel
+        toolbar={
+          <Field id="trial-balance-period" label="Período" className="w-44">
+            <Select id="trial-balance-period" value={current?.publicId ?? ''} onChange={(e) => setCurrent(e.target.value)}>
+              {periods.map((p) => (
+                <option key={p.publicId} value={p.publicId}>
+                  {p.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        }
         footer={
           data && data.totalPages > 1 ? (
             <Pagination page={data.page} pageCount={data.totalPages} totalLabel={`${data.totalItems} cuentas`} onChange={setPage} />
@@ -56,7 +69,7 @@ export const TrialBalancePage = () => {
               <table className="w-full border-collapse font-body text-[12.5px]">
                 <thead>
                   <tr className="font-mono text-[10.5px] tracking-wider text-zone-text uppercase">
-                    <th className={`${BOOK_AMOUNT_HEAD} pl-4.5 text-left`}>Cuenta</th>
+                    <th className="border-y border-line bg-bg px-3 py-2.5 pl-4.5 text-left font-medium">Cuenta</th>
                     <th className={BOOK_AMOUNT_HEAD}>Saldo inicial</th>
                     <th className={BOOK_AMOUNT_HEAD}>Debe</th>
                     <th className={BOOK_AMOUNT_HEAD}>Haber</th>
@@ -96,16 +109,16 @@ export const TrialBalancePage = () => {
                           </Badge>
                         )}
                       </td>
-                      <td data-testid="trial-total-opening" className="border-b-[3px] border-double border-text px-3 py-3 text-right font-mono tabular-nums">
+                      <td data-testid="trial-total-opening" className="border-b-[3px] border-double border-text px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
                         {formatBalanceCents(toCents(totals.openingDebit) - toCents(totals.openingCredit))}
                       </td>
-                      <td data-testid="trial-total-debit" className="border-b-[3px] border-double border-text px-3 py-3 text-right font-mono tabular-nums">
+                      <td data-testid="trial-total-debit" className="border-b-[3px] border-double border-text px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
                         {formatCents(toCents(totals.debitTotal))}
                       </td>
-                      <td data-testid="trial-total-credit" className="border-b-[3px] border-double border-text px-3 py-3 text-right font-mono tabular-nums">
+                      <td data-testid="trial-total-credit" className="border-b-[3px] border-double border-text px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
                         {formatCents(toCents(totals.creditTotal))}
                       </td>
-                      <td className="border-b-[3px] border-double border-text px-3 py-3 pr-4.5 text-right font-mono tabular-nums">
+                      <td className="border-b-[3px] border-double border-text px-3 py-3 pr-4.5 text-right font-mono tabular-nums whitespace-nowrap">
                         {formatBalanceCents(
                           toCents(totals.openingDebit) - toCents(totals.openingCredit) + toCents(totals.debitTotal) - toCents(totals.creditTotal),
                         )}

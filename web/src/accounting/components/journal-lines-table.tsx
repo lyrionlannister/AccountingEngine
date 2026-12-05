@@ -30,10 +30,10 @@ export const JournalLinesTable = ({ lines }: JournalLinesTableProps) => {
               </td>
               <td className="border-b border-line px-3 py-2.5 text-muted">{line.description ?? '—'}</td>
               <td className="border-b border-line px-3 py-2.5 font-mono text-muted">{line.currencyCode}</td>
-              <td className="border-b border-line px-3 py-2.5 text-right font-mono tabular-nums">
+              <td className="border-b border-line px-3 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
                 {line.debitAmount ? formatAmount(line.debitAmount) : ''}
               </td>
-              <td className="border-b border-line px-3 py-2.5 pr-4.5 text-right font-mono tabular-nums">
+              <td className="border-b border-line px-3 py-2.5 pr-4.5 text-right font-mono tabular-nums whitespace-nowrap">
                 {line.creditAmount ? formatAmount(line.creditAmount) : ''}
               </td>
             </tr>
@@ -52,10 +52,10 @@ export const JournalLinesTable = ({ lines }: JournalLinesTableProps) => {
                 </Badge>
               )}
             </td>
-            <td data-testid="total-debit" className="border-b-[3px] border-double border-text px-3 py-3 text-right font-mono tabular-nums">
+            <td data-testid="total-debit" className="border-b-[3px] border-double border-text px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
               {formatCents(debitCents)}
             </td>
-            <td data-testid="total-credit" className="border-b-[3px] border-double border-text px-3 py-3 pr-4.5 text-right font-mono tabular-nums">
+            <td data-testid="total-credit" className="border-b-[3px] border-double border-text px-3 py-3 pr-4.5 text-right font-mono tabular-nums whitespace-nowrap">
               {formatCents(creditCents)}
             </td>
           </tr>

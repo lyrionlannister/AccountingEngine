@@ -26,3 +26,6 @@ export const recalculateBalances = (companyPublicId: string, periodPublicId: str
       ),
     ),
   )
+
+export const closeAccountingPeriod = (companyPublicId: string, periodPublicId: string, accessToken: string) =>
+  postJson(`/companies/${companyPublicId}/accounting-periods/${periodPublicId}/closure`, undefined, accessToken)

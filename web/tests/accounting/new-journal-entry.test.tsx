@@ -92,7 +92,7 @@ describe('Nueva póliza', () => {
     expect(screen.getByLabelText('Descripción')).toHaveValue('Venta de contado')
   })
 
-  it('al contabilizar manda la póliza, recalcula los saldos de sus cuentas y abre el detalle', async () => {
+  it('al contabilizar manda la póliza y abre el detalle, sin pedir recálculos (el API ya los hace)', async () => {
     const fetchMock = api()
     renderAppAt('/polizas/nueva')
     await fillHeader()
@@ -114,8 +114,7 @@ describe('Nueva póliza', () => {
         { accountPublicId: 'a-4105', costCenterPublicId: 'cc-1', partyPublicId: null, currencyCode: 'MXN', debitAmount: 0, creditAmount: 100, description: null },
       ],
     })
-    expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/accounting-periods/p-mar/accounts/a-1105/balance-snapshot/recalculation')
-    expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/accounting-periods/p-mar/accounts/a-4105/balance-snapshot/recalculation')
+    expect(calledUrls(fetchMock).some((u) => u.includes('/recalculation'))).toBe(false)
   })
 })
 

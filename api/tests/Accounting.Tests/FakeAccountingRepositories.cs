@@ -320,9 +320,6 @@ internal sealed class FakeAccountBalanceSnapshotRepository : IAccountBalanceSnap
     public Task<AccountBalanceSnapshot?> FindByIdAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken) =>
         Task.FromResult(Snapshots.FirstOrDefault(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId && s.AccountId == accountId));
 
-    public Task<(decimal DebitTotal, decimal CreditTotal)> SumPostedLinesAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken) =>
-        Task.FromResult(NextSum);
-
     public Task<TrialBalanceTotals> GetTrialBalanceTotalsAsync(long companyId, long accountingPeriodId, CancellationToken cancellationToken) =>
         Task.FromResult(new TrialBalanceTotals(0m, 0m, 0m, 0m));
 
@@ -330,13 +327,23 @@ internal sealed class FakeAccountBalanceSnapshotRepository : IAccountBalanceSnap
         long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken) =>
         Task.FromResult<(IReadOnlyList<TrialBalanceLine>, int)>((Array.Empty<TrialBalanceLine>(), 0));
 
-    public Task AddAsync(AccountBalanceSnapshot snapshot, CancellationToken cancellationToken)
+    public Task<AccountBalanceSnapshot> RecalculateAsync(
+        long companyId, long accountingPeriodId, long accountId, Action<AccountBalanceSnapshot> onRecalculated, CancellationToken cancellationToken)
     {
-        Snapshots.Add(snapshot);
-        return Task.CompletedTask;
+        var now = DateTimeOffset.UtcNow;
+        var snapshot = Snapshots.FirstOrDefault(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId && s.AccountId == accountId);
+        if (snapshot is null)
+        {
+            snapshot = AccountBalanceSnapshot.Create(companyId, accountingPeriodId, accountId, NextSum.DebitTotal, NextSum.CreditTotal, now);
+            Snapshots.Add(snapshot);
+        }
+        else
+        {
+            snapshot.Recalculate(NextSum.DebitTotal, NextSum.CreditTotal, now);
+        }
+        onRecalculated(snapshot);
+        return Task.FromResult(snapshot);
     }
-
-    public Task UpdateAsync(AccountBalanceSnapshot snapshot, CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 internal sealed class FakeAuditTrailRepository : IAuditTrailRepository

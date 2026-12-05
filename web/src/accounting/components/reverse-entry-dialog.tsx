@@ -10,7 +10,7 @@ import { Dialog } from '../../ui/components/dialog'
 import { Field } from '../../ui/components/field'
 import { Input } from '../../ui/components/input'
 import type { ReverseEntryDialogProps } from '../props/reverse-entry-dialog-props'
-import { recalculateBalances, reverseJournalEntry } from '../utils/journal-api'
+import { reverseJournalEntry } from '../utils/journal-api'
 
 /** Reversa: crea una póliza espejo (Debe y Haber intercambiados) en el período de la original. */
 export const ReverseEntryDialog = ({ entry, open, onClose }: ReverseEntryDialogProps) => {
@@ -34,12 +34,6 @@ export const ReverseEntryDialog = ({ entry, open, onClose }: ReverseEntryDialogP
         activeCompany.companyPublicId,
         entry.publicId,
         { entryDate, description: description.trim() },
-        accessToken,
-      )
-      await recalculateBalances(
-        activeCompany.companyPublicId,
-        entry.accountingPeriodPublicId,
-        entry.lines.map((l) => l.accountPublicId),
         accessToken,
       )
       onClose()

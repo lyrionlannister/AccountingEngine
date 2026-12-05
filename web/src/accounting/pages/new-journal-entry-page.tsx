@@ -28,7 +28,7 @@ import type { VoucherType } from '../types/voucher-type'
 import { defaultEntryDate, localToday } from '../utils/default-entry-date'
 import { formatCents } from '../utils/formatters'
 import { amountToCents, draftTotals, isLineComplete } from '../utils/journal-balance'
-import { postJournalEntry, recalculateBalances } from '../utils/journal-api'
+import { postJournalEntry } from '../utils/journal-api'
 import { newDraftLine } from '../utils/new-draft-line'
 
 export const NewJournalEntryPage = () => {
@@ -112,7 +112,6 @@ export const NewJournalEntryPage = () => {
         },
         accessToken,
       )
-      await recalculateBalances(activeCompany.companyPublicId, effectivePeriod.publicId, lines.map((l) => l.accountPublicId), accessToken)
       navigate(`/polizas/${result.publicId}`, { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo contabilizar. Intenta de nuevo.')

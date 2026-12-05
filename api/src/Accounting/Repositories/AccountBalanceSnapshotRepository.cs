@@ -17,19 +17,6 @@ public sealed class AccountBalanceSnapshotRepository : IAccountBalanceSnapshotRe
         _context.AccountBalanceSnapshots
             .FirstOrDefaultAsync(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId && s.AccountId == accountId, cancellationToken);
 
-    public async Task<(decimal DebitTotal, decimal CreditTotal)> SumPostedLinesAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken)
-    {
-        var totals = await _context.JournalEntries
-            .Where(e => e.CompanyId == companyId && e.AccountingPeriodId == accountingPeriodId && e.Status == JournalEntryStatus.Posted)
-            .SelectMany(e => e.Lines)
-            .Where(l => l.AccountId == accountId)
-            .GroupBy(_ => 1)
-            .Select(g => new { Debit = g.Sum(l => l.DebitAmount), Credit = g.Sum(l => l.CreditAmount) })
-            .FirstOrDefaultAsync(cancellationToken);
-
-        return totals is null ? (0m, 0m) : (totals.Debit, totals.Credit);
-    }
-
     public async Task<(IReadOnlyList<TrialBalanceLine> Items, int TotalItems)> ListTrialBalanceAsync(
         long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken)
     {
@@ -82,12 +69,18 @@ public sealed class AccountBalanceSnapshotRepository : IAccountBalanceSnapshotRe
             openings?.Debit ?? 0m, openings?.Credit ?? 0m, movements?.Debit ?? 0m, movements?.Credit ?? 0m);
     }
 
-    public async Task AddAsync(AccountBalanceSnapshot snapshot, CancellationToken cancellationToken)
+    public async Task<AccountBalanceSnapshot> RecalculateAsync(
+        long companyId, long accountingPeriodId, long accountId, Action<AccountBalanceSnapshot> onRecalculated, CancellationToken cancellationToken)
     {
-        _context.AccountBalanceSnapshots.Add(snapshot);
-        await _context.SaveChangesAsync(cancellationToken);
-    }
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await BalanceSnapshotRefresher.LockPeriodAsync(_context, companyId, accountingPeriodId, cancellationToken);
 
-    public async Task UpdateAsync(AccountBalanceSnapshot snapshot, CancellationToken cancellationToken) =>
+        var snapshot = (await BalanceSnapshotRefresher.RefreshAsync(
+            _context, companyId, accountingPeriodId, [accountId], DateTimeOffset.UtcNow, cancellationToken)).Single();
+        onRecalculated(snapshot);
+
         await _context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return snapshot;
+    }
 }

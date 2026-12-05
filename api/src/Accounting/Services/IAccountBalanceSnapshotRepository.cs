@@ -12,9 +12,11 @@ public interface IAccountBalanceSnapshotRepository
 
     Task<TrialBalanceTotals> GetTrialBalanceTotalsAsync(long companyId, long accountingPeriodId, CancellationToken cancellationToken);
 
-    Task<(decimal DebitTotal, decimal CreditTotal)> SumPostedLinesAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken);
-
-    Task AddAsync(AccountBalanceSnapshot snapshot, CancellationToken cancellationToken);
-
-    Task UpdateAsync(AccountBalanceSnapshot snapshot, CancellationToken cancellationToken);
+    /// <summary>
+    /// Recalcula el snapshot de una cuenta con el período bloqueado (el mismo bloqueo que contabilizar), para no
+    /// competir con una contabilización concurrente. <paramref name="onRecalculated"/> corre antes de guardar, para
+    /// registrar la auditoría en la misma transacción.
+    /// </summary>
+    Task<AccountBalanceSnapshot> RecalculateAsync(
+        long companyId, long accountingPeriodId, long accountId, Action<AccountBalanceSnapshot> onRecalculated, CancellationToken cancellationToken);
 }

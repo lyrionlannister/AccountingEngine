@@ -1,4 +1,4 @@
-import { BookText, CalendarRange, LayoutGrid, ListTree, Scale } from 'lucide-react'
+import { BookText, CalendarRange, Database, LayoutGrid, ListTree, Scale } from 'lucide-react'
 import type { NavItem } from '../types/nav-item'
 
 export const NAV_ITEMS: NavItem[] = [
@@ -6,6 +6,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'polizas', label: 'Pólizas', term: 'entries', to: '/polizas', icon: BookText, group: 'Contabilidad', zone: true },
   { key: 'balanza', label: 'Balanza', to: '/balanza', icon: Scale, group: 'Contabilidad', zone: true },
   { key: 'cuentas', label: 'Cuentas', to: '/cuentas', icon: ListTree, group: 'Contabilidad', zone: true },
+  { key: 'maestros', label: 'Maestros', to: '/maestros', icon: Database, group: 'Contabilidad', zone: true },
   { key: 'periodos', label: 'Períodos', to: '/periodos', icon: CalendarRange, group: 'Contabilidad', zone: true },
 ]
 

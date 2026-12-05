@@ -5,6 +5,7 @@ import { AppLayout } from './layout/components/app-layout'
 import { PanelPage } from './accounting/pages/panel-page'
 import { PolizasPage } from './accounting/pages/polizas-page'
 import { AccountsPage } from './accounting/pages/accounts-page'
+import { PeriodsPage } from './accounting/pages/periods-page'
 import { RegisterPage } from './users/pages/register-page'
 import { ActiveCompanyRoute } from './companies/components/active-company-route'
 import { SelectCompanyPage } from './companies/pages/select-company-page'
@@ -23,6 +24,7 @@ export const App = () => {
             <Route path="/panel" element={<PanelPage />} />
             <Route path="/polizas" element={<PolizasPage />} />
             <Route path="/cuentas" element={<AccountsPage />} />
+            <Route path="/periodos" element={<PeriodsPage />} />
           </Route>
         </Route>
       </Route>

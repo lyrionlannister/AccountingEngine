@@ -1,7 +1,7 @@
-import { ArrowLeftRight, Building2, CalendarDays, LogOut, Menu, Plus, Search, UserRound } from 'lucide-react'
+import { ArrowLeftRight, Building2, LogOut, Menu, Plus, Search, UserRound } from 'lucide-react'
+import { PeriodSwitcher } from '../../accounting/components/period-switcher'
 import { useNavigate } from 'react-router'
 import { Button } from '../../ui/components/button'
-import { Badge } from '../../ui/components/badge'
 import { DropdownMenu } from '../../ui/components/dropdown-menu'
 import { useSidebar } from '../../ui/hooks/use-sidebar'
 import { useAuth } from '../../auth/hooks/use-auth'
@@ -49,14 +49,8 @@ export const AppHeader = () => {
       )}
 
       <div className="ml-auto flex items-center gap-2">
-        <span className="hidden lg:inline-flex">
-          <Badge tone="success">Periodo abierto</Badge>
-        </span>
         <span className="hidden md:inline-flex">
-          <Button size="md" variant="secondary">
-            <CalendarDays className="size-3.5" aria-hidden />
-            Octubre 2026
-          </Button>
+          <PeriodSwitcher />
         </span>
         <Button size="md" iconOnly variant="primary" aria-label="Nueva póliza" className="md:hidden">
           <Plus className="size-4" aria-hidden />

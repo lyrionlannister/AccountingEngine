@@ -6,6 +6,7 @@ import { useSidebar } from '../../ui/hooks/use-sidebar'
 import { AppHeader } from './app-header'
 import { AppSidebar } from './app-sidebar'
 import { MobileTabBar } from './mobile-tab-bar'
+import { CurrentPeriodProvider } from '../../accounting/components/current-period-provider'
 
 const LayoutContent = () => {
   const { isMobileOpen, closeMobileSidebar } = useSidebar()
@@ -50,9 +51,14 @@ const LayoutContent = () => {
 }
 
 export const AppLayout = () => {
+  const { activeCompany } = useAuth()
+
   return (
     <SidebarProvider>
-      <LayoutContent />
+      {/* Un proveedor por empresa: al cambiar de empresa no se arrastra el período de la anterior. */}
+      <CurrentPeriodProvider key={activeCompany?.companyPublicId}>
+        <LayoutContent />
+      </CurrentPeriodProvider>
     </SidebarProvider>
   )
 }

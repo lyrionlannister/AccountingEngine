@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { ArrowLeft, Undo2 } from 'lucide-react'
 import { Link, useParams } from 'react-router'
+import { useAuth } from '../../auth/hooks/use-auth'
 import { useActiveCompany } from '../../companies/hooks/use-active-company'
+import { canPostEntries } from '../../companies/utils/role-permissions'
 import { DataPanel } from '../../layout/components/data-panel'
 import { PageTitle } from '../../layout/components/page-title'
 import { QueryBoundary } from '../../layout/components/query-boundary'
@@ -9,6 +12,8 @@ import { Badge } from '../../ui/components/badge'
 import { EmptyState } from '../../ui/components/empty-state'
 import { BUTTON_BASE, BUTTON_SIZE_CLASSES, BUTTON_VARIANT_CLASSES } from '../../ui/constants/button-styles'
 import { JournalLinesTable } from '../components/journal-lines-table'
+import { ReverseEntryDialog } from '../components/reverse-entry-dialog'
+import { Button } from '../../ui/components/button'
 import { JOURNAL_ENTRY_STATUS_LABELS, JOURNAL_ENTRY_STATUS_TONES } from '../constants/journal-entry-labels'
 import type { JournalEntryDetail } from '../types/journal-entry'
 import { formatDate } from '../utils/formatters'
@@ -16,6 +21,8 @@ import { formatDate } from '../utils/formatters'
 export const JournalEntryDetailPage = () => {
   const { publicId } = useParams()
   const { terms } = useActiveCompany()
+  const { activeCompany } = useAuth()
+  const [reversing, setReversing] = useState(false)
   const { data, error, loading, reload } = useApiQuery<JournalEntryDetail>(publicId ? `/journal-entries/${publicId}` : null)
 
   const backLink = (
@@ -44,8 +51,19 @@ export const JournalEntryDetailPage = () => {
             section={terms.entries}
             title={`${terms.entry} ${data.voucherTypeCode} ${data.sequenceNumber ?? ''}`.trim()}
             description={data.description}
-            actions={backLink}
+            actions={
+              <>
+                {data.status === 'Posted' && canPostEntries(activeCompany) && (
+                  <Button size="md" variant="secondary" onClick={() => setReversing(true)}>
+                    <Undo2 className="size-3.5" aria-hidden />
+                    Reversar
+                  </Button>
+                )}
+                {backLink}
+              </>
+            }
           />
+          {reversing && <ReverseEntryDialog entry={data} open onClose={() => setReversing(false)} />}
 
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-md border border-line bg-surface p-4.5 text-[12.5px] shadow-card md:grid-cols-4">
             <div>

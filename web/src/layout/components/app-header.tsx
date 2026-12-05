@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Building2, LogOut, Menu, Plus, Search, UserRound } from 'lucide-react'
+import { ArrowLeftRight, Building2, LogOut, Menu, Plus, UserRound } from 'lucide-react'
 import { PeriodSwitcher } from '../../accounting/components/period-switcher'
 import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { canPostEntries } from '../../companies/utils/role-permissions'
@@ -37,12 +37,6 @@ export const AppHeader = () => {
       <Button size="md" iconOnly variant="ghost" aria-label="Abrir menú" className="md:hidden" onClick={toggleMobileSidebar}>
         <Menu className="size-4.5" aria-hidden />
       </Button>
-
-      <div className="hidden max-w-90 flex-1 items-center gap-2 rounded border border-line bg-bg px-2.5 py-1.75 text-muted md:flex">
-        <Search className="size-3.5" aria-hidden />
-        <span className="text-sm">Buscar póliza, cuenta o RFC</span>
-        <kbd className="ml-auto rounded border border-line px-1.5 py-0.5 font-mono text-[10.5px]">⌘K</kbd>
-      </div>
 
       {activeCompany && (
         <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-text">

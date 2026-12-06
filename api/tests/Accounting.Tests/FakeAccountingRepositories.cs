@@ -316,6 +316,12 @@ internal sealed class FakeAccountBalanceSnapshotRepository : IAccountBalanceSnap
 {
     public List<AccountBalanceSnapshot> Snapshots { get; } = new();
     public (decimal DebitTotal, decimal CreditTotal) NextSum { get; set; }
+    public Dictionary<long, decimal> OpeningNets { get; } = new();
+
+    public Task<IReadOnlyDictionary<long, decimal>> GetOpeningNetsAsync(
+        long companyId, long accountingPeriodId, IReadOnlyCollection<long> accountIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<long, decimal>>(
+            OpeningNets.Where(n => accountIds.Contains(n.Key)).ToDictionary(n => n.Key, n => n.Value));
 
     public Task<AccountBalanceSnapshot?> FindByIdAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken) =>
         Task.FromResult(Snapshots.FirstOrDefault(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId && s.AccountId == accountId));

@@ -160,6 +160,46 @@ public sealed class TrialBalanceEndpointTests : IClassFixture<AccountingApiFacto
     }
 
     [Fact]
+    public async Task GetTrialBalance_OfTheNextPeriod_CarriesForwardTheBalances()
+    {
+        using var client = _factory.CreateClient();
+        var fixture = await SeedAsync(client, "carry");
+
+        Account cash;
+        AccountingPeriod january, february;
+        await using (var context = NewContext(fixture.CompanyId))
+        {
+            cash = Account.Create(fixture.CompanyId, "1000", "Caja", AccountNature.Debit, AccountType.Asset, null, true);
+            january = AccountingPeriod.Create(fixture.CompanyId, "2026-01", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
+            february = AccountingPeriod.Create(fixture.CompanyId, "2026-02", new DateOnly(2026, 2, 1), new DateOnly(2026, 2, 28));
+            context.Accounts.Add(cash);
+            context.AccountingPeriods.AddRange(january, february);
+            await context.SaveChangesAsync();
+            var currency = await context.Currencies.SingleAsync(c => c.Code == "COP");
+            context.OpeningBalances.Add(OpeningBalance.Create(fixture.CompanyId, january.Id, cash.Id, currency.Id, 75m, 0m));
+            context.AccountBalanceSnapshots.Add(
+                AccountBalanceSnapshot.Create(fixture.CompanyId, january.Id, cash.Id, 200m, 25m, DateTimeOffset.UtcNow));
+            await context.SaveChangesAsync();
+        }
+
+        var response = await client.SendAsync(
+            Get($"/api/companies/{fixture.CompanyPublicId}/trial-balance?period={february.PublicId}", fixture.Jwt));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<TrialBalanceResult>();
+        var line = Assert.Single(body!.Items);
+        Assert.Equal(250m, line.OpeningDebit);
+        Assert.Equal(0m, line.DebitTotal);
+        Assert.Equal(new TrialBalanceTotalsDto(250m, 0m, 0m, 0m), body.Totals);
+
+        var snapshot = await client.SendAsync(Get(
+            $"/api/companies/{fixture.CompanyPublicId}/accounting-periods/{february.PublicId}/accounts/{cash.PublicId}/balance-snapshot",
+            fixture.Jwt));
+        var dto = await snapshot.Content.ReadFromJsonAsync<AccountBalanceSnapshotDto>();
+        Assert.Equal(250m, dto!.OpeningDebit);
+    }
+
+    [Fact]
     public async Task GetTrialBalance_WithUnknownPeriod_Returns404()
     {
         using var client = _factory.CreateClient();

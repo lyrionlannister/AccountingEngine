@@ -2,17 +2,17 @@ using Accounting.DTOs;
 
 namespace Accounting.Services;
 
-public sealed class AccountBalanceSnapshotsQueryService(
-    IAccountBalanceSnapshotRepository snapshots, IOpeningBalanceRepository openingBalances)
+public sealed class AccountBalanceSnapshotsQueryService(IAccountBalanceSnapshotRepository snapshots)
 {
     public async Task<AccountBalanceSnapshotDto> GetSnapshotAsync(
         long companyId, long periodId, long accountId, CancellationToken cancellationToken)
     {
         var snapshot = await snapshots.FindByIdAsync(companyId, periodId, accountId, cancellationToken);
-        var opening = await openingBalances.FindAsync(companyId, periodId, accountId, cancellationToken);
+        var openingNets = await snapshots.GetOpeningNetsAsync(companyId, periodId, [accountId], cancellationToken);
+        var openingNet = openingNets.GetValueOrDefault(accountId);
         return new AccountBalanceSnapshotDto(
             snapshot?.DebitTotal ?? 0m, snapshot?.CreditTotal ?? 0m, snapshot?.CalculatedAt,
-            opening?.DebitAmount ?? 0m, opening?.CreditAmount ?? 0m);
+            Math.Max(openingNet, 0m), Math.Max(-openingNet, 0m));
     }
 
     /// <summary>Página de la balanza más los totales del período completo (no solo de la página).</summary>

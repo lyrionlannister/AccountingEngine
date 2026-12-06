@@ -3,8 +3,9 @@ using Accounting.Domain.Enums;
 namespace Accounting.Models;
 
 /// <summary>
-/// Línea de balanza de un período: movimientos desde el snapshot (D-07) y saldo inicial desde
-/// <c>saldos_iniciales</c> en columnas separadas (D-15).
+/// Línea de balanza de un período: movimientos desde el snapshot (D-07) y saldo inicial en columnas separadas
+/// (D-15). El saldo inicial es el arrastrado (apertura más movimientos de períodos anteriores), neto, en el lado
+/// de su signo.
 /// </summary>
 public sealed record TrialBalanceLine(
     Guid AccountPublicId,

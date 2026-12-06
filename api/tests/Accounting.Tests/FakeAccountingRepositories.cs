@@ -383,3 +383,25 @@ internal sealed class FakeOpeningBalanceRepository : IOpeningBalanceRepository
         long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken) =>
         Task.FromResult<(IReadOnlyList<OpeningBalanceListItem>, int)>((Array.Empty<OpeningBalanceListItem>(), 0));
 }
+
+internal sealed class FakeFiscalYearClosingRepository : IFiscalYearClosingRepository
+{
+    public FiscalYearState State { get; set; } = new([], new HashSet<long>(), false, []);
+    public FiscalYearClosePlan? LastPlan { get; private set; }
+    public (long CompanyId, int Year)? LastCall { get; private set; }
+
+    public Task<FiscalYearClosePlan> CloseAsync(
+        long companyId, int year, Func<FiscalYearState, FiscalYearClosePlan> plan, CancellationToken cancellationToken)
+    {
+        LastCall = (companyId, year);
+        var result = plan(State);
+        var sequence = 100L;
+        foreach (var entry in result.Entries)
+            result.OnSequenceReserved(entry, ++sequence);
+        LastPlan = result;
+        return Task.FromResult(result);
+    }
+
+    public Task<IReadOnlyList<FiscalYearClosingListItem>> ListAsync(long companyId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<FiscalYearClosingListItem>>([]);
+}

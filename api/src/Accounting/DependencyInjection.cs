@@ -45,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditTrailWriter, AuditTrailWriter>();
         services.AddScoped<IAuditTrailRepository, AuditTrailRepository>();
         services.AddScoped<IOpeningBalanceRepository, OpeningBalanceRepository>();
+        services.AddScoped<IFiscalYearClosingRepository, FiscalYearClosingRepository>();
 
         services.AddScoped<PostJournalEntryService>();
         services.AddScoped<ReverseJournalEntryService>();
@@ -63,6 +64,7 @@ public static class DependencyInjection
         services.AddScoped<AccountBalanceSnapshotsQueryService>();
         services.AddScoped<AuditTrailQueryService>();
         services.AddScoped<OpeningBalancesService>();
+        services.AddScoped<CloseFiscalYearService>();
 
         return services;
     }

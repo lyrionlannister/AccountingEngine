@@ -1,5 +1,6 @@
 import { postJson } from '../../lib/http'
 import type { JournalEntryWriteResult, PostJournalEntryBody, ReverseJournalEntryBody } from '../types/journal-entry-request'
+import type { CreateOpeningBody, OpeningBalance } from '../types/opening'
 
 export const postJournalEntry = (companyPublicId: string, body: PostJournalEntryBody, accessToken: string) =>
   postJson<JournalEntryWriteResult>(`/companies/${companyPublicId}/journal-entries`, body, accessToken)
@@ -13,3 +14,7 @@ export const reverseJournalEntry = (
 
 export const closeAccountingPeriod = (companyPublicId: string, periodPublicId: string, accessToken: string) =>
   postJson(`/companies/${companyPublicId}/accounting-periods/${periodPublicId}/closure`, undefined, accessToken)
+
+export const postOpening = (companyPublicId: string, body: CreateOpeningBody, accessToken: string) =>
+  postJson<OpeningBalance[]>(`/companies/${companyPublicId}/opening-balances`, body, accessToken)
+

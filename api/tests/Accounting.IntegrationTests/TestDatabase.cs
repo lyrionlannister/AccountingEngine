@@ -1,6 +1,8 @@
 using Accounting.Domain.Enums;
 using Accounting.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 
 namespace Accounting.IntegrationTests;
@@ -21,6 +23,19 @@ internal sealed class TestDatabase : IAsyncDisposable
 
         await using var migrationContext = database.NewContext();
         await migrationContext.Database.MigrateAsync();
+
+        return database;
+    }
+
+    /// <summary>Base migrada solo hasta <paramref name="targetMigration"/>, para probar una migración de datos.</summary>
+    public static async Task<TestDatabase> CreateUpToAsync(string connectionString, string targetMigration)
+    {
+        var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
+        MapAdoEnums(dataSourceBuilder);
+        var database = new TestDatabase(dataSourceBuilder.Build());
+
+        await using var migrationContext = database.NewContext();
+        await migrationContext.GetService<IMigrator>().MigrateAsync(targetMigration);
 
         return database;
     }

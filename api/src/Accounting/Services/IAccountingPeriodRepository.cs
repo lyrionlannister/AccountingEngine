@@ -13,11 +13,18 @@ public interface IAccountingPeriodRepository
     /// <summary>
     /// Persiste un período nuevo. Nombre repetido → <see cref="AccountingPeriodNameAlreadyExistsException"/>;
     /// fechas que se solapan con otro período de la empresa → <see cref="AccountingPeriodOverlapException"/>
-    /// (lo garantiza la restricción de exclusión de la tabla, también bajo concurrencia).
+    /// (lo garantiza la restricción de exclusión de la tabla, también bajo concurrencia); fechas que caen en un
+    /// ejercicio cerrado → <see cref="PeriodInClosedFiscalYearException"/>.
     /// </summary>
     Task AddAsync(AccountingPeriod period, CancellationToken cancellationToken);
 
     Task<AccountingPeriod?> FindByPublicIdAsync(long companyId, Guid publicId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Carga el período con su fila bloqueada (<c>FOR UPDATE</c>). Solo tiene efecto dentro de una transacción ya
+    /// abierta en el mismo contexto; el bloqueo dura hasta su commit.
+    /// </summary>
+    Task<AccountingPeriod> LockByIdAsync(long companyId, long id, CancellationToken cancellationToken);
 
     Task UpdateAsync(AccountingPeriod period, CancellationToken cancellationToken);
 

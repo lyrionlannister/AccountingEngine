@@ -218,10 +218,111 @@ public sealed class OpeningBalancePeriodClosedException : Exception
     }
 }
 
-public sealed class OpeningBalanceAlreadyExistsException : Exception
+/// <summary>La empresa ya tiene apertura: se carga una sola vez y el resto se arrastra de período en período.</summary>
+public sealed class CompanyOpeningAlreadyLoadedException : Exception
 {
-    public OpeningBalanceAlreadyExistsException(long accountingPeriodId, long accountId)
-        : base($"Account {accountId} already has an opening balance in period {accountingPeriodId}.")
+    public CompanyOpeningAlreadyLoadedException(long companyId)
+        : base($"Company {companyId} already has its opening balances loaded.")
     {
+    }
+}
+
+public enum FiscalYearClosingReference
+{
+    RetainedEarningsAccount,
+    VoucherType
+}
+
+public sealed class FiscalYearClosingReferenceNotFoundException : Exception
+{
+    public FiscalYearClosingReference Reference { get; }
+
+    public FiscalYearClosingReferenceNotFoundException(FiscalYearClosingReference reference)
+        : base($"Fiscal year closing reference '{reference}' was not found.")
+    {
+        Reference = reference;
+    }
+}
+
+/// <summary>La cuenta de utilidad acumulada debe ser de capital y admitir movimientos.</summary>
+public sealed class RetainedEarningsAccountInvalidException : Exception
+{
+    public RetainedEarningsAccountInvalidException(long accountId)
+        : base($"Account {accountId} must be an equity account that allows posting to receive the fiscal year result.")
+    {
+    }
+}
+
+/// <summary>Las pólizas de cierre se numeran solas: el tipo de comprobante debe tener numeración automática.</summary>
+public sealed class FiscalYearClosingVoucherTypeNotAutomaticException : Exception
+{
+    public FiscalYearClosingVoucherTypeNotAutomaticException(long voucherTypeId)
+        : base($"Voucher type {voucherTypeId} must use automatic numbering for fiscal year closing entries.")
+    {
+    }
+}
+
+public sealed class FiscalYearAlreadyClosedException : Exception
+{
+    public int Year { get; }
+
+    public FiscalYearAlreadyClosedException(int year)
+        : base($"Fiscal year {year} is already closed.")
+    {
+        Year = year;
+    }
+}
+
+/// <summary>Un período que cruza el cambio de año no pertenece a un solo ejercicio.</summary>
+public sealed class FiscalYearPeriodCrossesYearException : Exception
+{
+    public string PeriodName { get; }
+
+    public FiscalYearPeriodCrossesYearException(string periodName, int year)
+        : base($"Accounting period '{periodName}' crosses the boundary of fiscal year {year}.")
+    {
+        PeriodName = periodName;
+    }
+}
+
+/// <summary>No hay un período que termine el 31 de diciembre para contabilizar las pólizas de cierre.</summary>
+public sealed class FiscalYearWithoutClosingPeriodException : Exception
+{
+    public FiscalYearWithoutClosingPeriodException(int year)
+        : base($"Fiscal year {year} has no accounting period ending on December 31.")
+    {
+    }
+}
+
+/// <summary>El período que termina el 31 de diciembre ya está cerrado: las pólizas de cierre no tienen dónde ir.</summary>
+public sealed class FiscalYearClosingPeriodClosedException : Exception
+{
+    public FiscalYearClosingPeriodClosedException(long accountingPeriodId)
+        : base($"Accounting period {accountingPeriodId}, which ends the fiscal year, is already closed.")
+    {
+    }
+}
+
+/// <summary>Todos los períodos del año, salvo el último, deben estar cerrados antes de cerrar el ejercicio.</summary>
+public sealed class FiscalYearHasOpenPeriodsException : Exception
+{
+    public IReadOnlyList<string> PeriodNames { get; }
+
+    public FiscalYearHasOpenPeriodsException(IReadOnlyList<string> periodNames)
+        : base($"Fiscal year still has open accounting periods: {string.Join(", ", periodNames)}.")
+    {
+        PeriodNames = periodNames;
+    }
+}
+
+/// <summary>El período cae en un ejercicio cerrado: no se reabre ni se crea otro dentro de ese año.</summary>
+public sealed class PeriodInClosedFiscalYearException : Exception
+{
+    public int Year { get; }
+
+    public PeriodInClosedFiscalYearException(int year)
+        : base($"Fiscal year {year} is closed; its periods cannot be reopened or created.")
+    {
+        Year = year;
     }
 }

@@ -27,6 +27,7 @@ public sealed class AppDbContext : DbContext
     public DbSet<AccountBalanceSnapshot> AccountBalanceSnapshots => Set<AccountBalanceSnapshot>();
     public DbSet<OpeningBalance> OpeningBalances => Set<OpeningBalance>();
     public DbSet<PeriodReopenRequest> PeriodReopenRequests => Set<PeriodReopenRequest>();
+    public DbSet<FiscalYearClosing> FiscalYearClosings => Set<FiscalYearClosing>();
     public DbSet<AuditTrailEntry> AuditTrailEntries => Set<AuditTrailEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

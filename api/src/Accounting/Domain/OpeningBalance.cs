@@ -31,4 +31,13 @@ public sealed class OpeningBalance
             CreditAmount = creditAmount
         };
     }
+
+    /// <summary>
+    /// Una apertura es la foto de un balance: la suma de sus débitos debe ser igual a la de sus créditos (§5.1).
+    /// </summary>
+    public static void EnsureBalanced(IReadOnlyCollection<OpeningBalance> opening)
+    {
+        if (opening.Sum(o => o.DebitAmount) != opening.Sum(o => o.CreditAmount))
+            throw new OpeningNotBalancedException();
+    }
 }

@@ -89,19 +89,21 @@ Todas las rutas de empresa (`/api/companies/{companyPublicId}/...`) exigen JWT y
 | GET / POST | `/voucher-types` | GET: `isActive` · POST: `code`, `name`, `numberingMode` (`Automatic`/`Manual`) | GET: A, C, V · POST: A |
 | GET | `/accounting-periods` | `status` | A, C, V |
 | GET | `/accounting-periods/{publicId}` | — | A, C, V |
-| POST | `/accounting-periods` | `name`, `startDate`, `endDate` (no puede solaparse con otro período) | A |
+| POST | `/accounting-periods` | `name`, `startDate`, `endDate` (no puede solaparse con otro período ni caer en un ejercicio cerrado) | A |
 | POST | `/accounting-periods/{publicId}/closure` | — | A |
-| POST | `/accounting-periods/{publicId}/reopen-requests` | `reason` | A, C |
+| POST | `/accounting-periods/{publicId}/reopen-requests` | `reason` (no en un ejercicio cerrado) | A, C |
 | POST | `/period-reopen-requests/{publicId}/resolution` | `approve`, `notes?` (nadie resuelve su propia solicitud) | A |
+| GET | `/fiscal-year-closings` | — (todos los cierres, del más reciente al más antiguo) | A, C, V |
+| POST | `/fiscal-year-closings` | `year`, `retainedEarningsAccountPublicId` (capital, admite movimientos), `voucherTypePublicId` (numeración automática). Lleva ingresos y gastos a cero con una póliza por moneda al 31/12, pasa el resultado a la cuenta de utilidad y cierra el último período; los demás períodos del año deben estar cerrados | A |
 | GET | `/opening-balances` | `period` (obligatorio) | A, C, V |
-| POST | `/opening-balances` | `accountingPeriodPublicId`, `accountPublicId`, `currencyCode`, `debitAmount` o `creditAmount` (solo período abierto, uno por cuenta y período) | A |
+| POST | `/opening-balances` | Apertura en bloque: `accountingPeriodPublicId`, `currencyCode`, `lines[]` con `accountPublicId` y `debitAmount` o `creditAmount`. Debe cuadrar, solo en período abierto, una sola por empresa | A |
 | GET | `/journal-entries` | `period`, `voucherType`, `status`, `from`, `to`, `account`, `q` | A, C, V |
 | GET | `/journal-entries/{publicId}` | — (líneas con código y nombre de cuenta) | A, C, V |
 | POST | `/journal-entries` | cabecera + líneas en **una sola moneda**, débitos = créditos | A, C |
 | POST | `/journal-entries/{publicId}/reversal` | `entryDate`, `description` | A, C |
-| GET | `/accounting-periods/{periodPublicId}/accounts/{accountPublicId}/balance-snapshot` | — (movimientos y saldo inicial por separado) | A, C, V |
+| GET | `/accounting-periods/{periodPublicId}/accounts/{accountPublicId}/balance-snapshot` | — (movimientos y saldo inicial arrastrado, por separado) | A, C, V |
 | POST | `/accounting-periods/{periodPublicId}/accounts/{accountPublicId}/balance-snapshot/recalculation` | — | A, C |
-| GET | `/trial-balance` | `period` (obligatorio); devuelve también `totals` del período completo | A, C, V |
+| GET | `/trial-balance` | `period` (obligatorio); el saldo inicial incluye la apertura y los movimientos de períodos anteriores; devuelve también `totals` del período completo | A, C, V |
 | GET | `/audit-trail` | `entry`, `operation`, `from`, `to` (fechas UTC) | A, C, V |
 | GET | `/api/currencies` (catálogo global) | `isActive` | autenticado |
 | GET | `/api/exchange-rates` (catálogo global) | `from`, `to`, `date` | autenticado |

@@ -1,0 +1,109 @@
+using Accounting.Domain;
+using Accounting.Domain.Enums;
+using Accounting.DTOs;
+using Accounting.Models;
+using Shared;
+
+namespace Accounting.Services;
+
+/// <summary>
+/// Cierre de un ejercicio (año calendario, D-C4). Lleva a cero las cuentas de ingresos y gastos del año con una
+/// póliza por moneda, pasa el resultado a la cuenta de utilidad acumulada y cierra el período que termina el 31 de
+/// diciembre, todo en una transacción (D-C5).
+/// </summary>
+public sealed class CloseFiscalYearService(
+    IFiscalYearClosingRepository closings,
+    IAccountRepository accounts,
+    IVoucherTypeRepository voucherTypes,
+    IAuditTrailWriter auditTrail,
+    ICurrentCompanyContext currentCompany)
+{
+    public async Task<FiscalYearClosingDto> CloseAsync(long companyId, CloseFiscalYearRequest request, CancellationToken cancellationToken)
+    {
+        RoleGuard.Require(currentCompany.Role, "Admin");
+
+        var retained = await accounts.FindByPublicIdAsync(companyId, request.RetainedEarningsAccountPublicId, cancellationToken)
+            ?? throw new FiscalYearClosingReferenceNotFoundException(FiscalYearClosingReference.RetainedEarningsAccount);
+        if (retained.Type != AccountType.Equity || !retained.AllowsPosting)
+            throw new RetainedEarningsAccountInvalidException(retained.Id);
+
+        var voucherType = await voucherTypes.FindByPublicIdAsync(companyId, request.VoucherTypePublicId, cancellationToken)
+            ?? throw new FiscalYearClosingReferenceNotFoundException(FiscalYearClosingReference.VoucherType);
+        if (voucherType.NumberingMode != VoucherNumberingMode.Automatic)
+            throw new FiscalYearClosingVoucherTypeNotAutomaticException(voucherType.Id);
+
+        AccountingPeriod? closingPeriod = null;
+        var plan = await closings.CloseAsync(companyId, request.Year, state =>
+        {
+            closingPeriod = RequireClosingPeriod(state, request.Year);
+            return Plan(companyId, request, retained.Id, voucherType.Id, closingPeriod, state.Balances);
+        }, cancellationToken);
+
+        return new FiscalYearClosingDto(
+            plan.Closing.PublicId, plan.Closing.Year, retained.PublicId, retained.Code, closingPeriod!.PublicId,
+            plan.Closing.ClosedAt, plan.Closing.ClosedBy, plan.Entries.Select(e => e.PublicId).ToList());
+    }
+
+    public async Task<IReadOnlyList<FiscalYearClosingDto>> ListAsync(long companyId, CancellationToken cancellationToken) =>
+        (await closings.ListAsync(companyId, cancellationToken))
+            .Select(i => new FiscalYearClosingDto(
+                i.PublicId, i.Year, i.RetainedEarningsAccountPublicId, i.RetainedEarningsAccountCode,
+                i.AccountingPeriodPublicId, i.ClosedAt, i.ClosedBy, i.JournalEntryPublicIds))
+            .ToList();
+
+    // Condiciones del cierre, verificadas con los períodos del año bloqueados: año sin cerrar, ningún período cruza
+    // el cambio de año, existe el período que termina el 31/12, está abierto y sin borradores, y los demás ya están
+    // cerrados.
+    private static AccountingPeriod RequireClosingPeriod(FiscalYearState state, int year)
+    {
+        if (state.AlreadyClosed)
+            throw new FiscalYearAlreadyClosedException(year);
+
+        var firstDay = new DateOnly(year, 1, 1);
+        var lastDay = new DateOnly(year, 12, 31);
+        var crossing = state.Periods.FirstOrDefault(p => p.StartDate < firstDay || p.EndDate > lastDay);
+        if (crossing is not null)
+            throw new FiscalYearPeriodCrossesYearException(crossing.Name, year);
+
+        var closingPeriod = state.Periods.SingleOrDefault(p => p.EndDate == lastDay)
+            ?? throw new FiscalYearWithoutClosingPeriodException(year);
+        if (closingPeriod.Status != PeriodStatus.Open)
+            throw new FiscalYearClosingPeriodClosedException(closingPeriod.Id);
+
+        var stillOpen = state.Periods
+            .Where(p => p.Id != closingPeriod.Id && p.Status == PeriodStatus.Open)
+            .OrderBy(p => p.StartDate)
+            .Select(p => p.Name)
+            .ToList();
+        if (stillOpen.Count > 0)
+            throw new FiscalYearHasOpenPeriodsException(stillOpen);
+
+        if (state.PeriodIdsWithDrafts.Contains(closingPeriod.Id))
+            throw new AccountingPeriodHasDraftEntriesException(closingPeriod.Id);
+
+        return closingPeriod;
+    }
+
+    private FiscalYearClosePlan Plan(
+        long companyId, CloseFiscalYearRequest request, long retainedAccountId, long voucherTypeId,
+        AccountingPeriod closingPeriod, IReadOnlyList<ProfitAndLossBalance> balances)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var entries = FiscalYearClosingEntries.Build(
+            companyId, request.Year, voucherTypeId, closingPeriod.Id, retainedAccountId, balances);
+        foreach (var entry in entries)
+            auditTrail.Record(AuditOperation.JournalEntryPosted, companyId, request.ClosedBy, entry, now);
+
+        closingPeriod.Close(request.ClosedBy, now);
+        auditTrail.Record(AuditOperation.PeriodClosed, companyId, request.ClosedBy, closingPeriod, now);
+
+        var closing = FiscalYearClosing.Create(companyId, request.Year, retainedAccountId, closingPeriod.Id, request.ClosedBy, now);
+        auditTrail.Record(AuditOperation.FiscalYearClosed, companyId, request.ClosedBy, closing, now);
+
+        return new FiscalYearClosePlan(closing, voucherTypeId, entries, (entry, sequenceNumber) =>
+        {
+            entry.AssignSequenceNumber(sequenceNumber);
+            entry.Post(now, request.ClosedBy);
+        });
+    }
+}

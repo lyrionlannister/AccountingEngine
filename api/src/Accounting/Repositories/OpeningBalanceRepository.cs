@@ -13,32 +13,32 @@ public sealed class OpeningBalanceRepository : IOpeningBalanceRepository
 
     public OpeningBalanceRepository(AppDbContext context) => _context = context;
 
-    public async Task AddAsync(OpeningBalance openingBalance, CancellationToken cancellationToken)
+    public async Task AddOpeningAsync(
+        long companyId, long accountingPeriodId, IReadOnlyList<OpeningBalance> opening, CancellationToken cancellationToken)
     {
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
-        // Mismo bloqueo que el cierre de período: un cierre concurrente espera a esta transacción o la hace esperar.
-        var periodStatus = await _context.AccountingPeriods
-            .FromSqlInterpolated($"SELECT * FROM periodos_contables WHERE id = {openingBalance.AccountingPeriodId} AND empresa_id = {openingBalance.CompanyId} FOR UPDATE")
+        // Se bloquean todos los períodos de la empresa, en orden de id: la apertura es única por empresa, así que
+        // dos aperturas en períodos distintos tienen que esperarse. Contabilizar y cerrar bloquean un solo período,
+        // por eso este orden no forma ciclos con ellos.
+        var periods = await _context.AccountingPeriods
+            .FromSqlInterpolated($"SELECT * FROM periodos_contables WHERE empresa_id = {companyId} ORDER BY id FOR UPDATE")
             .AsNoTracking()
-            .Select(p => (PeriodStatus?)p.Status)
-            .SingleOrDefaultAsync(cancellationToken)
-            ?? throw new InvalidOperationException($"Accounting period {openingBalance.AccountingPeriodId} not found.");
+            .Select(p => new { p.Id, p.Status })
+            .ToListAsync(cancellationToken);
 
-        if (periodStatus != PeriodStatus.Open)
-            throw new OpeningBalancePeriodClosedException(openingBalance.AccountingPeriodId);
+        var period = periods.SingleOrDefault(p => p.Id == accountingPeriodId)
+            ?? throw new InvalidOperationException($"Accounting period {accountingPeriodId} not found.");
+        if (period.Status != PeriodStatus.Open)
+            throw new OpeningBalancePeriodClosedException(accountingPeriodId);
 
-        await MasterDataInsert.AddAsync(_context, openingBalance, constraint =>
-            constraint == "IX_saldos_iniciales_empresa_id_periodo_contable_id_cuenta_id"
-                ? new OpeningBalanceAlreadyExistsException(openingBalance.AccountingPeriodId, openingBalance.AccountId)
-                : null, cancellationToken);
+        if (await _context.OpeningBalances.AnyAsync(o => o.CompanyId == companyId, cancellationToken))
+            throw new CompanyOpeningAlreadyLoadedException(companyId);
 
+        _context.OpeningBalances.AddRange(opening);
+        await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
-
-    public Task<OpeningBalance?> FindAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken) =>
-        _context.OpeningBalances.AsNoTracking().SingleOrDefaultAsync(
-            o => o.CompanyId == companyId && o.AccountingPeriodId == accountingPeriodId && o.AccountId == accountId, cancellationToken);
 
     public async Task<(IReadOnlyList<OpeningBalanceListItem> Items, int TotalItems)> ListByPeriodAsync(
         long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken)

@@ -23,50 +23,109 @@ public sealed class AccountBalanceSnapshotRepository : IAccountBalanceSnapshotRe
         var query = _context.Accounts.AsNoTracking()
             .Where(a => a.CompanyId == companyId)
             .GroupJoin(
-                _context.AccountBalanceSnapshots.AsNoTracking().Where(s => s.AccountingPeriodId == accountingPeriodId),
+                _context.AccountBalanceSnapshots.AsNoTracking()
+                    .Where(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId),
                 a => a.Id, s => s.AccountId,
                 (a, snapshots) => new { a, snapshots })
-            .SelectMany(x => x.snapshots.DefaultIfEmpty(), (x, snapshot) => new { x.a, snapshot })
-            .GroupJoin(
-                _context.OpeningBalances.AsNoTracking().Where(o => o.CompanyId == companyId && o.AccountingPeriodId == accountingPeriodId),
-                x => x.a.Id, o => o.AccountId,
-                (x, openings) => new { x.a, x.snapshot, openings })
-            .SelectMany(x => x.openings.DefaultIfEmpty(), (x, opening) => new { x.a, x.snapshot, opening });
+            .SelectMany(x => x.snapshots.DefaultIfEmpty(), (x, snapshot) => new { x.a, snapshot });
 
         var totalItems = await query.CountAsync(cancellationToken);
-        var items = await query
+        var rows = await query
             .OrderBy(x => x.a.Code)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(x => new TrialBalanceLine(
-                x.a.PublicId, x.a.Code, x.a.Name, x.a.Nature, x.a.Type,
-                x.opening != null ? x.opening.DebitAmount : 0m,
-                x.opening != null ? x.opening.CreditAmount : 0m,
-                x.snapshot != null ? x.snapshot.DebitTotal : 0m,
-                x.snapshot != null ? x.snapshot.CreditTotal : 0m,
-                x.snapshot != null ? (DateTimeOffset?)x.snapshot.CalculatedAt : null))
+            .Select(x => new
+            {
+                x.a.Id,
+                x.a.PublicId,
+                x.a.Code,
+                x.a.Name,
+                x.a.Nature,
+                x.a.Type,
+                DebitTotal = x.snapshot != null ? x.snapshot.DebitTotal : 0m,
+                CreditTotal = x.snapshot != null ? x.snapshot.CreditTotal : 0m,
+                CalculatedAt = x.snapshot != null ? (DateTimeOffset?)x.snapshot.CalculatedAt : null
+            })
             .ToListAsync(cancellationToken);
+
+        var openingNets = await GetOpeningNetsAsync(companyId, accountingPeriodId, rows.Select(r => r.Id).ToList(), cancellationToken);
+
+        var items = rows.Select(r =>
+        {
+            var openingNet = openingNets.GetValueOrDefault(r.Id);
+            return new TrialBalanceLine(
+                r.PublicId, r.Code, r.Name, r.Nature, r.Type,
+                Math.Max(openingNet, 0m), Math.Max(-openingNet, 0m),
+                r.DebitTotal, r.CreditTotal, r.CalculatedAt);
+        }).ToList();
 
         return (items, totalItems);
     }
 
     public async Task<TrialBalanceTotals> GetTrialBalanceTotalsAsync(long companyId, long accountingPeriodId, CancellationToken cancellationToken)
     {
-        // Saldos iniciales y snapshots solo existen en cuentas que admiten movimientos, así que sumarlos por
-        // período no cuenta dos veces una cuenta de agrupación.
+        // Saldos iniciales y snapshots solo existen en cuentas que admiten movimientos, así que sumarlos no cuenta
+        // dos veces una cuenta de agrupación.
         var movements = await _context.AccountBalanceSnapshots.AsNoTracking()
             .Where(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId)
             .GroupBy(_ => 1)
             .Select(g => new { Debit = g.Sum(s => s.DebitTotal), Credit = g.Sum(s => s.CreditTotal) })
             .SingleOrDefaultAsync(cancellationToken);
-        var openings = await _context.OpeningBalances.AsNoTracking()
-            .Where(o => o.CompanyId == companyId && o.AccountingPeriodId == accountingPeriodId)
-            .GroupBy(_ => 1)
-            .Select(g => new { Debit = g.Sum(o => o.DebitAmount), Credit = g.Sum(o => o.CreditAmount) })
-            .SingleOrDefaultAsync(cancellationToken);
 
-        return new TrialBalanceTotals(
-            openings?.Debit ?? 0m, openings?.Credit ?? 0m, movements?.Debit ?? 0m, movements?.Credit ?? 0m);
+        // El saldo inicial se presenta neto por cuenta, así que los totales suman los netos de cada lado.
+        var periodStart = await PeriodStartAsync(companyId, accountingPeriodId, cancellationToken);
+        var nets = OpeningNetsQuery(companyId, periodStart).Select(n => n.Net);
+        var openingDebit = await nets.Where(net => net > 0m).SumAsync(cancellationToken);
+        var openingCredit = -await nets.Where(net => net < 0m).SumAsync(cancellationToken);
+
+        return new TrialBalanceTotals(openingDebit, openingCredit, movements?.Debit ?? 0m, movements?.Credit ?? 0m);
+    }
+
+    public async Task<IReadOnlyDictionary<long, decimal>> GetOpeningNetsAsync(
+        long companyId, long accountingPeriodId, IReadOnlyCollection<long> accountIds, CancellationToken cancellationToken)
+    {
+        if (accountIds.Count == 0)
+            return new Dictionary<long, decimal>();
+
+        var periodStart = await PeriodStartAsync(companyId, accountingPeriodId, cancellationToken);
+        return await OpeningNetsQuery(companyId, periodStart)
+            .Where(n => accountIds.Contains(n.AccountId) && n.Net != 0m)
+            .ToDictionaryAsync(n => n.AccountId, n => n.Net, cancellationToken);
+    }
+
+    private async Task<DateOnly> PeriodStartAsync(long companyId, long accountingPeriodId, CancellationToken cancellationToken) =>
+        await _context.AccountingPeriods.AsNoTracking()
+            .Where(p => p.CompanyId == companyId && p.Id == accountingPeriodId)
+            .Select(p => (DateOnly?)p.StartDate)
+            .SingleOrDefaultAsync(cancellationToken)
+        ?? throw new InvalidOperationException($"Accounting period {accountingPeriodId} not found.");
+
+    // Arrastre calculado (no se guarda copia): apertura de los períodos que empiezan hasta ese día más movimientos
+    // de los períodos que empiezan antes. Se calcula desde los snapshots, que se mantienen en la transacción de
+    // cada asiento y se pueden verificar contra las líneas (§5.7).
+    private IQueryable<OpeningNet> OpeningNetsQuery(long companyId, DateOnly periodStart)
+    {
+        var periods = _context.AccountingPeriods.AsNoTracking().Where(p => p.CompanyId == companyId);
+
+        var openings = _context.OpeningBalances.AsNoTracking()
+            .Where(o => o.CompanyId == companyId)
+            .Join(periods.Where(p => p.StartDate <= periodStart), o => o.AccountingPeriodId, p => p.Id,
+                (o, _) => new { o.AccountId, Net = o.DebitAmount - o.CreditAmount });
+
+        var priorMovements = _context.AccountBalanceSnapshots.AsNoTracking()
+            .Where(s => s.CompanyId == companyId)
+            .Join(periods.Where(p => p.StartDate < periodStart), s => s.AccountingPeriodId, p => p.Id,
+                (s, _) => new { s.AccountId, Net = s.DebitTotal - s.CreditTotal });
+
+        return openings.Concat(priorMovements)
+            .GroupBy(n => n.AccountId)
+            .Select(g => new OpeningNet { AccountId = g.Key, Net = g.Sum(n => n.Net) });
+    }
+
+    private sealed class OpeningNet
+    {
+        public long AccountId { get; init; }
+        public decimal Net { get; init; }
     }
 
     public async Task<AccountBalanceSnapshot> RecalculateAsync(

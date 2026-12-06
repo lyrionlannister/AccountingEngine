@@ -88,16 +88,8 @@ public sealed class JournalEntryRepository : IJournalEntryRepository
 
         await LockAndRequirePeriodOpenAsync(entry.CompanyId, entry.AccountingPeriodId, cancellationToken);
 
-        await _context.VoucherTypes
-            .FromSqlInterpolated($"SELECT * FROM tipos_comprobante WHERE id = {entry.VoucherTypeId} AND empresa_id = {entry.CompanyId} FOR UPDATE")
-            .SingleOrDefaultAsync(cancellationToken);
-
-        var maxSequence = await _context.JournalEntries
-            .Where(e => e.CompanyId == entry.CompanyId && e.VoucherTypeId == entry.VoucherTypeId)
-            .Select(e => e.SequenceNumber)
-            .MaxAsync(cancellationToken);
-
-        onSequenceReserved((maxSequence ?? 0) + 1);
+        var lastSequence = await VoucherSequence.LockAndGetLastAsync(_context, entry.CompanyId, entry.VoucherTypeId, cancellationToken);
+        onSequenceReserved(lastSequence + 1);
 
         _context.JournalEntries.Add(entry);
         await SaveChangesTranslatingConflictsAsync(entry, cancellationToken);

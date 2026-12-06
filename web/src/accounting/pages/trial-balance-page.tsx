@@ -42,7 +42,7 @@ export const TrialBalancePage = () => {
       <PageTitle
         section="Contabilidad"
         title="Balanza de comprobación"
-        description={`${current?.name ?? ''} · saldo inicial y movimientos contabilizados por cuenta.`}
+        description={`${current?.name ?? ''} · saldo inicial y movimientos contabilizados por cuenta. El saldo inicial incluye la apertura y lo que arrastran los períodos anteriores.`}
       />
 
       <DataPanel

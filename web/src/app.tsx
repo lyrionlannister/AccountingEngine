@@ -10,6 +10,7 @@ import { JournalEntryDetailPage } from './accounting/pages/journal-entry-detail-
 import { TrialBalancePage } from './accounting/pages/trial-balance-page'
 import { NewJournalEntryPage } from './accounting/pages/new-journal-entry-page'
 import { MastersPage } from './accounting/pages/masters-page'
+import { OpeningPage } from './accounting/pages/opening-page'
 import { RegisterPage } from './users/pages/register-page'
 import { ActiveCompanyRoute } from './companies/components/active-company-route'
 import { SelectCompanyPage } from './companies/pages/select-company-page'
@@ -31,6 +32,7 @@ export const App = () => {
             <Route path="/polizas/:publicId" element={<JournalEntryDetailPage />} />
             <Route path="/cuentas" element={<AccountsPage />} />
             <Route path="/periodos" element={<PeriodsPage />} />
+            <Route path="/apertura" element={<OpeningPage />} />
             <Route path="/balanza" element={<TrialBalancePage />} />
             <Route path="/maestros" element={<MastersPage />} />
           </Route>

@@ -46,6 +46,7 @@ describe('Balanza de comprobación', () => {
     expect(screen.getByTestId('trial-total-credit')).toHaveTextContent('250.00')
     expect(screen.getByTestId('trial-total-opening')).toHaveTextContent('1,000.00 D')
     expect(screen.getByText('Cuadrada')).toBeInTheDocument()
+    expect(screen.getByText(/El saldo inicial incluye la apertura y lo que arrastran los períodos anteriores/)).toBeInTheDocument()
   })
 
   it('sin períodos explica que no hay balanza', async () => {

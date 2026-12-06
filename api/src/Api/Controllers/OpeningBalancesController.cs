@@ -19,12 +19,18 @@ public sealed class OpeningBalancesController(
     IAccountingPeriodRepository accountingPeriods,
     OpeningBalancesService openingBalances) : ControllerBase
 {
-    public sealed record CreateOpeningBalanceBody(
+    public sealed record CreateOpeningBody(
         [Required(ErrorMessage = "El período contable es obligatorio.")] Guid? AccountingPeriodPublicId,
-        [Required(ErrorMessage = "La cuenta es obligatoria.")] Guid? AccountPublicId,
         [Required(ErrorMessage = "El código de moneda es obligatorio.")]
         [StringLength(3, MinimumLength = 3, ErrorMessage = "El código de moneda debe tener 3 letras.")]
         string CurrencyCode,
+        [Required(ErrorMessage = "Las líneas de la apertura son obligatorias.")]
+        [MinLength(1, ErrorMessage = "La apertura necesita al menos una línea.")]
+        [MaxLength(5000, ErrorMessage = "La apertura admite hasta 5000 líneas.")]
+        IReadOnlyList<OpeningLineBody> Lines);
+
+    public sealed record OpeningLineBody(
+        [Required(ErrorMessage = "La cuenta es obligatoria.")] Guid? AccountPublicId,
         [Range(typeof(decimal), "0", "9999999999999999.99", ErrorMessage = "El débito no puede ser negativo.")] decimal DebitAmount,
         [Range(typeof(decimal), "0", "9999999999999999.99", ErrorMessage = "El crédito no puede ser negativo.")] decimal CreditAmount);
 
@@ -47,20 +53,29 @@ public sealed class OpeningBalancesController(
         return Ok(new PagedResult<OpeningBalanceDto>(items, validatedPage, validatedPageSize, totalItems));
     }
 
-    /// <summary>Alta del saldo inicial de una cuenta en un período abierto. Solo rol Admin.</summary>
+    /// <summary>
+    /// Alta de la apertura de la empresa: todos sus saldos iniciales de una vez, en una moneda. Debe cuadrar y se
+    /// carga una sola vez por empresa. Solo rol Admin.
+    /// </summary>
     [HttpPost]
-    public async Task<ActionResult<OpeningBalanceDto>> Post([FromBody] CreateOpeningBalanceBody body, CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<OpeningBalanceDto>>> Post([FromBody] CreateOpeningBody body, CancellationToken cancellationToken)
     {
-        if ((body.DebitAmount > 0) == (body.CreditAmount > 0))
+        for (var i = 0; i < body.Lines.Count; i++)
         {
-            ModelState.AddModelError(nameof(body.DebitAmount), "Indica un importe mayor que cero en el débito o en el crédito, no en ambos.");
-            return ValidationProblem(ModelState);
+            var line = body.Lines[i];
+            if ((line.DebitAmount > 0) == (line.CreditAmount > 0))
+                ModelState.AddModelError($"lines[{i}]", "Indica un importe mayor que cero en el débito o en el crédito, no en ambos.");
         }
+        if (body.Lines.GroupBy(l => l.AccountPublicId).Any(g => g.Count() > 1))
+            ModelState.AddModelError(nameof(body.Lines), "Cada cuenta puede aparecer una sola vez en la apertura.");
+        if (!ModelState.IsValid)
+            return ValidationProblem(ModelState);
 
-        var dto = await openingBalances.CreateAsync(currentCompany.CompanyId, new CreateOpeningBalanceRequest(
-            body.AccountingPeriodPublicId!.Value, body.AccountPublicId!.Value, body.CurrencyCode,
-            body.DebitAmount, body.CreditAmount, User.FindFirstValue(JwtRegisteredClaimNames.Sub)!), cancellationToken);
+        var created = await openingBalances.CreateAsync(currentCompany.CompanyId, new CreateOpeningRequest(
+            body.AccountingPeriodPublicId!.Value, body.CurrencyCode,
+            body.Lines.Select(l => new OpeningLineRequest(l.AccountPublicId!.Value, l.DebitAmount, l.CreditAmount)).ToList(),
+            User.FindFirstValue(JwtRegisteredClaimNames.Sub)!), cancellationToken);
 
-        return StatusCode(StatusCodes.Status201Created, dto);
+        return StatusCode(StatusCodes.Status201Created, created);
     }
 }

@@ -19,7 +19,8 @@ public class RequestPeriodReopenServiceTests
 
         var reopenRequests = new FakePeriodReopenRequestRepository();
         var auditTrail = new FakeAuditTrailWriter();
-        var service = new RequestPeriodReopenService(periods, reopenRequests, auditTrail, new FakeCurrentCompanyContext());
+        var service = new RequestPeriodReopenService(
+            periods, reopenRequests, auditTrail, new FakeFiscalYearClosingRepository(), new FakeCurrentCompanyContext());
 
         await service.RequestAsync(
             new RequestPeriodReopenRequest(CompanyId, AccountingPeriodId: 0, "Corrección", "requester-1"),
@@ -29,5 +30,24 @@ public class RequestPeriodReopenServiceTests
         Assert.Equal(AuditOperation.PeriodReopenRequested, record.Operation);
         Assert.Equal("requester-1", record.Actor);
         Assert.IsType<PeriodReopenRequest>(record.AuditedEntity);
+    }
+
+    [Fact]
+    public async Task RequestAsync_ForAPeriodOfAClosedFiscalYear_ThrowsAndSavesNothing()
+    {
+        var periods = new FakeAccountingPeriodRepository();
+        var period = AccountingPeriod.Create(CompanyId, "2026-12", new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
+        period.Close("closer", DateTimeOffset.UtcNow);
+        periods.Periods.Add(period);
+        var closings = new FakeFiscalYearClosingRepository();
+        closings.ClosedYears.Add(2026);
+        var reopenRequests = new FakePeriodReopenRequestRepository();
+        var service = new RequestPeriodReopenService(
+            periods, reopenRequests, new FakeAuditTrailWriter(), closings, new FakeCurrentCompanyContext());
+
+        await Assert.ThrowsAsync<PeriodInClosedFiscalYearException>(() => service.RequestAsync(
+            new RequestPeriodReopenRequest(CompanyId, AccountingPeriodId: 0, "Corrección", "requester-1"), CancellationToken.None));
+
+        Assert.Empty(reopenRequests.Requests);
     }
 }

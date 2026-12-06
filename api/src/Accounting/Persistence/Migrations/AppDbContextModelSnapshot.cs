@@ -240,6 +240,10 @@ namespace Accounting.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("centro_costo_id");
 
+                    b.Property<long?>("FiscalYearClosingId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cierre_ejercicio_id");
+
                     b.Property<long?>("JournalEntryId")
                         .HasColumnType("bigint")
                         .HasColumnName("asiento_id");
@@ -291,6 +295,8 @@ namespace Accounting.Persistence.Migrations
 
                     b.HasIndex("CostCenterId");
 
+                    b.HasIndex("FiscalYearClosingId");
+
                     b.HasIndex("JournalEntryId");
 
                     b.HasIndex("OpeningBalanceId");
@@ -309,7 +315,7 @@ namespace Accounting.Persistence.Migrations
 
                     b.ToTable("auditoria_contable", null, t =>
                         {
-                            t.HasCheckConstraint("ck_auditoria_contable_una_referencia", "(CASE WHEN asiento_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN periodo_contable_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN solicitud_reapertura_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN saldo_cuenta_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN cuenta_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN centro_costo_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN tercero_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN tipo_comprobante_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN saldo_inicial_id IS NOT NULL THEN 1 ELSE 0 END) = 1");
+                            t.HasCheckConstraint("ck_auditoria_contable_una_referencia", "(CASE WHEN asiento_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN periodo_contable_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN solicitud_reapertura_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN saldo_cuenta_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN cuenta_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN centro_costo_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN tercero_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN tipo_comprobante_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN saldo_inicial_id IS NOT NULL THEN 1 ELSE 0 END) + (CASE WHEN cierre_ejercicio_id IS NOT NULL THEN 1 ELSE 0 END) = 1");
                         });
                 });
 
@@ -436,6 +442,66 @@ namespace Accounting.Persistence.Migrations
                         .HasDatabaseName("ix_tipos_cambio_par_fecha");
 
                     b.ToTable("tipos_cambio", (string)null);
+                });
+
+            modelBuilder.Entity("Accounting.Domain.FiscalYearClosing", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AccountingPeriodId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("periodo_contable_id");
+
+                    b.Property<DateTimeOffset>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cerrado_en");
+
+                    b.Property<string>("ClosedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("cerrado_por");
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<Guid>("PublicId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id_publico")
+                        .HasDefaultValueSql("uuidv7()");
+
+                    b.Property<long>("RetainedEarningsAccountId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cuenta_utilidad_id");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("anio");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountingPeriodId");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
+
+                    b.HasIndex("RetainedEarningsAccountId");
+
+                    b.HasIndex("CompanyId", "Year")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cierres_ejercicio_empresa_anio");
+
+                    b.ToTable("cierres_ejercicio", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cierres_ejercicio_anio", "anio BETWEEN 1900 AND 9999");
+                        });
                 });
 
             modelBuilder.Entity("Accounting.Domain.JournalEntry", b =>
@@ -876,6 +942,12 @@ namespace Accounting.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_auditoria_contable_centro_costo");
 
+                    b.HasOne("Accounting.Domain.FiscalYearClosing", "FiscalYearClosing")
+                        .WithMany()
+                        .HasForeignKey("FiscalYearClosingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_contable_cierre_ejercicio");
+
                     b.HasOne("Accounting.Domain.JournalEntry", "JournalEntry")
                         .WithMany()
                         .HasForeignKey("JournalEntryId")
@@ -914,6 +986,8 @@ namespace Accounting.Persistence.Migrations
 
                     b.Navigation("CostCenter");
 
+                    b.Navigation("FiscalYearClosing");
+
                     b.Navigation("JournalEntry");
 
                     b.Navigation("OpeningBalance");
@@ -940,6 +1014,23 @@ namespace Accounting.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_tipos_cambio_moneda_destino");
+                });
+
+            modelBuilder.Entity("Accounting.Domain.FiscalYearClosing", b =>
+                {
+                    b.HasOne("Accounting.Domain.AccountingPeriod", null)
+                        .WithMany()
+                        .HasForeignKey("AccountingPeriodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cierres_ejercicio_periodo_contable");
+
+                    b.HasOne("Accounting.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("RetainedEarningsAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cierres_ejercicio_cuenta_utilidad");
                 });
 
             modelBuilder.Entity("Accounting.Domain.JournalEntry", b =>

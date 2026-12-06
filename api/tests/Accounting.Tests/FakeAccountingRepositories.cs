@@ -89,6 +89,10 @@ internal sealed class FakeAccountingPeriodRepository : IAccountingPeriodReposito
 
     public Task UpdateAsync(AccountingPeriod period, CancellationToken cancellationToken) => Task.CompletedTask;
 
+    public Task<AccountingPeriod> LockByIdAsync(long companyId, long id, CancellationToken cancellationToken) =>
+        Task.FromResult(Periods.FirstOrDefault(p => p.CompanyId == companyId && p.Id == id)
+            ?? throw new InvalidOperationException($"Accounting period {id} not found."));
+
     public Task<(IReadOnlyList<AccountingPeriod> Items, int TotalItems)> ListAsync(
         long companyId, PeriodStatus? status, int page, int pageSize, CancellationToken cancellationToken)
     {
@@ -301,7 +305,8 @@ internal sealed class FakePeriodReopenRequestRepository : IPeriodReopenRequestRe
 
     public Task UpdateAsync(PeriodReopenRequest request, CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public Task SaveResolutionAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task SaveResolutionAsync(Func<CancellationToken, Task>? beforeSave, CancellationToken cancellationToken) =>
+        beforeSave?.Invoke(cancellationToken) ?? Task.CompletedTask;
 }
 
 internal sealed class FakeAuditTrailWriter : IAuditTrailWriter
@@ -316,6 +321,12 @@ internal sealed class FakeAccountBalanceSnapshotRepository : IAccountBalanceSnap
 {
     public List<AccountBalanceSnapshot> Snapshots { get; } = new();
     public (decimal DebitTotal, decimal CreditTotal) NextSum { get; set; }
+    public Dictionary<long, decimal> OpeningNets { get; } = new();
+
+    public Task<IReadOnlyDictionary<long, decimal>> GetOpeningNetsAsync(
+        long companyId, long accountingPeriodId, IReadOnlyCollection<long> accountIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<long, decimal>>(
+            OpeningNets.Where(n => accountIds.Contains(n.Key)).ToDictionary(n => n.Key, n => n.Value));
 
     public Task<AccountBalanceSnapshot?> FindByIdAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken) =>
         Task.FromResult(Snapshots.FirstOrDefault(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId && s.AccountId == accountId));
@@ -367,17 +378,40 @@ internal sealed class FakeOpeningBalanceRepository : IOpeningBalanceRepository
 {
     public List<OpeningBalance> OpeningBalances { get; } = new();
 
-    public Task AddAsync(OpeningBalance openingBalance, CancellationToken cancellationToken)
+    public Task AddOpeningAsync(long companyId, long accountingPeriodId, IReadOnlyList<OpeningBalance> opening, CancellationToken cancellationToken)
     {
-        OpeningBalances.Add(openingBalance);
+        OpeningBalances.AddRange(opening);
         return Task.CompletedTask;
     }
-
-    public Task<OpeningBalance?> FindAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken) =>
-        Task.FromResult(OpeningBalances.FirstOrDefault(o =>
-            o.CompanyId == companyId && o.AccountingPeriodId == accountingPeriodId && o.AccountId == accountId));
 
     public Task<(IReadOnlyList<OpeningBalanceListItem> Items, int TotalItems)> ListByPeriodAsync(
         long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken) =>
         Task.FromResult<(IReadOnlyList<OpeningBalanceListItem>, int)>((Array.Empty<OpeningBalanceListItem>(), 0));
+}
+
+internal sealed class FakeFiscalYearClosingRepository : IFiscalYearClosingRepository
+{
+    public FiscalYearState State { get; set; } = new([], new HashSet<long>(), false, []);
+    public FiscalYearClosePlan? LastPlan { get; private set; }
+    public (long CompanyId, int Year)? LastCall { get; private set; }
+
+    public Task<FiscalYearClosePlan> CloseAsync(
+        long companyId, int year, Func<FiscalYearState, FiscalYearClosePlan> plan, CancellationToken cancellationToken)
+    {
+        LastCall = (companyId, year);
+        var result = plan(State);
+        var sequence = 100L;
+        foreach (var entry in result.Entries)
+            result.OnSequenceReserved(entry, ++sequence);
+        LastPlan = result;
+        return Task.FromResult(result);
+    }
+
+    public Task<IReadOnlyList<FiscalYearClosingListItem>> ListAsync(long companyId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<FiscalYearClosingListItem>>([]);
+
+    public HashSet<int> ClosedYears { get; } = new();
+
+    public Task<int?> FindClosedYearAsync(long companyId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        Task.FromResult(ClosedYears.Where(y => y >= from.Year && y <= to.Year).Order().Select(y => (int?)y).FirstOrDefault());
 }

@@ -90,7 +90,7 @@ public sealed class OpeningBalancesEndpointTests : IClassFixture<AccountingApiFa
         return request;
     }
 
-    private sealed record Refs(Guid PeriodPublicId, Guid AccountPublicId, Guid GroupingAccountPublicId);
+    private sealed record Refs(Guid PeriodPublicId, Guid AccountPublicId, Guid CapitalPublicId, Guid GroupingAccountPublicId);
 
     private async Task<Refs> SeedRefsAsync(HttpClient client, Fixture fixture, bool closePeriod = false)
     {
@@ -104,15 +104,9 @@ public sealed class OpeningBalancesEndpointTests : IClassFixture<AccountingApiFa
         var account = await (await client.SendAsync(Post($"{basePath}/accounts", fixture.Jwt,
             new { code = "1105", name = "Caja", nature = "Debit", type = "Asset", parentPublicId = grouping!.PublicId, allowsPosting = true })))
             .Content.ReadFromJsonAsync<AccountDto>();
-
-        await using (var context = NewContext(fixture.CompanyId))
-        {
-            if (!await context.Currencies.AnyAsync(c => c.Code == "COP"))
-            {
-                context.Currencies.Add(Currency.Create("COP", "Peso colombiano", 2));
-                await context.SaveChangesAsync();
-            }
-        }
+        var capital = await (await client.SendAsync(Post($"{basePath}/accounts", fixture.Jwt,
+            new { code = "3105", name = "Capital social", nature = "Credit", type = "Equity", allowsPosting = true })))
+            .Content.ReadFromJsonAsync<AccountDto>();
 
         if (closePeriod)
         {
@@ -120,62 +114,84 @@ public sealed class OpeningBalancesEndpointTests : IClassFixture<AccountingApiFa
             close.EnsureSuccessStatusCode();
         }
 
-        return new Refs(period!.PublicId, account!.PublicId, grouping.PublicId);
+        return new Refs(period!.PublicId, account!.PublicId, capital!.PublicId, grouping.PublicId);
     }
 
-    private static object Body(Guid period, Guid account, decimal debit = 1500.50m, decimal credit = 0m, string currency = "COP") =>
-        new { accountingPeriodPublicId = period, accountPublicId = account, currencyCode = currency, debitAmount = debit, creditAmount = credit };
+    private static object Line(Guid account, decimal debit, decimal credit) =>
+        new { accountPublicId = account, debitAmount = debit, creditAmount = credit };
+
+    private static object Body(Guid period, params object[] lines) =>
+        new { accountingPeriodPublicId = period, currencyCode = "COP", lines };
+
+    private static object Balanced(Refs refs, decimal amount = 1500.50m) =>
+        Body(refs.PeriodPublicId, Line(refs.AccountPublicId, amount, 0m), Line(refs.CapitalPublicId, 0m, amount));
+
+    private static async Task<string?> TitleAsync(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ProblemDetails>())!.Title;
 
     [Fact]
-    public async Task Post_AsAdmin_Returns201ListedByPeriodAndAudited()
+    public async Task Post_BalancedOpening_Returns201ListedAuditedAndInTheBalance()
     {
         using var client = _factory.CreateClient();
         var fixture = await SeedAsync(client, "ok");
         var refs = await SeedRefsAsync(client, fixture);
 
         var response = await client.SendAsync(Post(
-            $"/api/companies/{fixture.CompanyPublicId}/opening-balances", fixture.Jwt, Body(refs.PeriodPublicId, refs.AccountPublicId)));
+            $"/api/companies/{fixture.CompanyPublicId}/opening-balances", fixture.Jwt, Balanced(refs)));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var created = await response.Content.ReadFromJsonAsync<OpeningBalanceDto>();
-        Assert.Equal(1500.50m, created!.DebitAmount);
-        Assert.Equal("1105", created.AccountCode);
+        var created = await response.Content.ReadFromJsonAsync<List<OpeningBalanceDto>>();
+        Assert.Equal(2, created!.Count);
+        Assert.Contains(created, c => c.AccountCode == "1105" && c.DebitAmount == 1500.50m);
 
         var list = await client.SendAsync(Get(
             $"/api/companies/{fixture.CompanyPublicId}/opening-balances?period={refs.PeriodPublicId}", fixture.Jwt));
-        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
         var page = await list.Content.ReadFromJsonAsync<PagedResult<OpeningBalanceDto>>();
-        var item = Assert.Single(page!.Items);
-        Assert.Equal(refs.AccountPublicId, item.AccountPublicId);
-        Assert.Equal("COP", item.CurrencyCode);
+        Assert.Equal(2, page!.TotalItems);
+        Assert.All(page.Items, i => Assert.Equal("COP", i.CurrencyCode));
 
         var audit = await client.SendAsync(Get(
             $"/api/companies/{fixture.CompanyPublicId}/audit-trail?operation=OpeningBalanceCreated", fixture.Jwt));
-        var auditEntry = Assert.Single((await audit.Content.ReadFromJsonAsync<PagedResult<AuditTrailEntryDto>>())!.Items);
-        Assert.Equal(refs.AccountPublicId, auditEntry.AccountPublicId);
-        Assert.Equal(refs.PeriodPublicId, auditEntry.AccountingPeriodPublicId);
+        var auditEntries = (await audit.Content.ReadFromJsonAsync<PagedResult<AuditTrailEntryDto>>())!.Items;
+        Assert.Equal(2, auditEntries.Count);
+        Assert.Contains(auditEntries, a => a.AccountPublicId == refs.AccountPublicId && a.AccountingPeriodPublicId == refs.PeriodPublicId);
 
         var balance = await client.SendAsync(Get(
-            $"/api/companies/{fixture.CompanyPublicId}/accounting-periods/{refs.PeriodPublicId}/accounts/{refs.AccountPublicId}/balance-snapshot",
-            fixture.Jwt));
-        var balanceDto = await balance.Content.ReadFromJsonAsync<AccountBalanceSnapshotDto>();
-        Assert.Equal(1500.50m, balanceDto!.OpeningDebit);
-        Assert.Equal(0m, balanceDto.DebitTotal);
+            $"/api/companies/{fixture.CompanyPublicId}/trial-balance?period={refs.PeriodPublicId}", fixture.Jwt));
+        var trialBalance = await balance.Content.ReadFromJsonAsync<TrialBalanceResult>();
+        Assert.Equal(new TrialBalanceTotalsDto(1500.50m, 1500.50m, 0m, 0m), trialBalance!.Totals);
     }
 
     [Fact]
-    public async Task Post_SecondBalanceForSameAccountAndPeriod_Returns409()
+    public async Task Post_UnbalancedOpening_Returns422AndSavesNothing()
+    {
+        using var client = _factory.CreateClient();
+        var fixture = await SeedAsync(client, "unbalanced");
+        var refs = await SeedRefsAsync(client, fixture);
+
+        var response = await client.SendAsync(Post($"/api/companies/{fixture.CompanyPublicId}/opening-balances", fixture.Jwt,
+            Body(refs.PeriodPublicId, Line(refs.AccountPublicId, 100m, 0m), Line(refs.CapitalPublicId, 0m, 90m))));
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal("Apertura desbalanceada", await TitleAsync(response));
+        var list = await client.SendAsync(Get(
+            $"/api/companies/{fixture.CompanyPublicId}/opening-balances?period={refs.PeriodPublicId}", fixture.Jwt));
+        Assert.Equal(0, (await list.Content.ReadFromJsonAsync<PagedResult<OpeningBalanceDto>>())!.TotalItems);
+    }
+
+    [Fact]
+    public async Task Post_SecondOpening_Returns409()
     {
         using var client = _factory.CreateClient();
         var fixture = await SeedAsync(client, "dup");
         var refs = await SeedRefsAsync(client, fixture);
         var path = $"/api/companies/{fixture.CompanyPublicId}/opening-balances";
 
-        await client.SendAsync(Post(path, fixture.Jwt, Body(refs.PeriodPublicId, refs.AccountPublicId)));
-        var response = await client.SendAsync(Post(path, fixture.Jwt, Body(refs.PeriodPublicId, refs.AccountPublicId, 0m, 10m)));
+        (await client.SendAsync(Post(path, fixture.Jwt, Balanced(refs)))).EnsureSuccessStatusCode();
+        var response = await client.SendAsync(Post(path, fixture.Jwt, Balanced(refs, 10m)));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("Saldo inicial duplicado", (await response.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ProblemDetails>())!.Title);
+        Assert.Equal("Apertura ya cargada", await TitleAsync(response));
     }
 
     [Fact]
@@ -186,10 +202,10 @@ public sealed class OpeningBalancesEndpointTests : IClassFixture<AccountingApiFa
         var refs = await SeedRefsAsync(client, fixture, closePeriod: true);
 
         var response = await client.SendAsync(Post(
-            $"/api/companies/{fixture.CompanyPublicId}/opening-balances", fixture.Jwt, Body(refs.PeriodPublicId, refs.AccountPublicId)));
+            $"/api/companies/{fixture.CompanyPublicId}/opening-balances", fixture.Jwt, Balanced(refs)));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("Período contable cerrado", (await response.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ProblemDetails>())!.Title);
+        Assert.Equal("Período contable cerrado", await TitleAsync(response));
     }
 
     [Fact]
@@ -199,8 +215,8 @@ public sealed class OpeningBalancesEndpointTests : IClassFixture<AccountingApiFa
         var fixture = await SeedAsync(client, "grouping");
         var refs = await SeedRefsAsync(client, fixture);
 
-        var response = await client.SendAsync(Post(
-            $"/api/companies/{fixture.CompanyPublicId}/opening-balances", fixture.Jwt, Body(refs.PeriodPublicId, refs.GroupingAccountPublicId)));
+        var response = await client.SendAsync(Post($"/api/companies/{fixture.CompanyPublicId}/opening-balances", fixture.Jwt,
+            Body(refs.PeriodPublicId, Line(refs.GroupingAccountPublicId, 10m, 0m), Line(refs.CapitalPublicId, 0m, 10m))));
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
     }
@@ -214,22 +230,48 @@ public sealed class OpeningBalancesEndpointTests : IClassFixture<AccountingApiFa
         var ownerRefs = await SeedRefsAsync(client, owner);
         var otherRefs = await SeedRefsAsync(client, other);
 
-        var response = await client.SendAsync(Post(
-            $"/api/companies/{other.CompanyPublicId}/opening-balances", other.Jwt, Body(otherRefs.PeriodPublicId, ownerRefs.AccountPublicId)));
+        var response = await client.SendAsync(Post($"/api/companies/{other.CompanyPublicId}/opening-balances", other.Jwt,
+            Body(otherRefs.PeriodPublicId, Line(ownerRefs.AccountPublicId, 10m, 0m), Line(otherRefs.CapitalPublicId, 0m, 10m))));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("Cuenta no encontrada", (await response.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ProblemDetails>())!.Title);
+        Assert.Equal("Cuenta no encontrada", await TitleAsync(response));
     }
 
     [Fact]
-    public async Task Post_BothDebitAndCredit_Returns400()
+    public async Task Post_LineWithBothDebitAndCredit_Returns400()
     {
         using var client = _factory.CreateClient();
         var fixture = await SeedAsync(client, "both");
         var refs = await SeedRefsAsync(client, fixture);
 
+        var response = await client.SendAsync(Post($"/api/companies/{fixture.CompanyPublicId}/opening-balances", fixture.Jwt,
+            Body(refs.PeriodPublicId, Line(refs.AccountPublicId, 10m, 10m), Line(refs.CapitalPublicId, 0m, 0m))));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Post_RepeatedAccount_Returns400()
+    {
+        using var client = _factory.CreateClient();
+        var fixture = await SeedAsync(client, "repeated");
+        var refs = await SeedRefsAsync(client, fixture);
+
+        var response = await client.SendAsync(Post($"/api/companies/{fixture.CompanyPublicId}/opening-balances", fixture.Jwt,
+            Body(refs.PeriodPublicId, Line(refs.AccountPublicId, 10m, 0m), Line(refs.AccountPublicId, 0m, 10m))));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Post_WithoutLines_Returns400()
+    {
+        using var client = _factory.CreateClient();
+        var fixture = await SeedAsync(client, "nolines");
+        var refs = await SeedRefsAsync(client, fixture);
+
         var response = await client.SendAsync(Post(
-            $"/api/companies/{fixture.CompanyPublicId}/opening-balances", fixture.Jwt, Body(refs.PeriodPublicId, refs.AccountPublicId, 10m, 10m)));
+            $"/api/companies/{fixture.CompanyPublicId}/opening-balances", fixture.Jwt, Body(refs.PeriodPublicId)));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -268,7 +310,7 @@ public sealed class OpeningBalancesEndpointTests : IClassFixture<AccountingApiFa
         var accountantJwt = (await login.Content.ReadFromJsonAsync<AuthController.LoginResponse>())!.AccessToken;
 
         var response = await client.SendAsync(Post(
-            $"/api/companies/{fixture.CompanyPublicId}/opening-balances", accountantJwt, Body(refs.PeriodPublicId, refs.AccountPublicId)));
+            $"/api/companies/{fixture.CompanyPublicId}/opening-balances", accountantJwt, Balanced(refs)));
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }

@@ -30,6 +30,8 @@ public sealed class AuditTrailEntry
     public VoucherType? VoucherType { get; private set; }
     public long? OpeningBalanceId { get; private set; }
     public OpeningBalance? OpeningBalance { get; private set; }
+    public long? FiscalYearClosingId { get; private set; }
+    public FiscalYearClosing? FiscalYearClosing { get; private set; }
 
     private AuditTrailEntry()
     {
@@ -62,6 +64,9 @@ public sealed class AuditTrailEntry
     public static AuditTrailEntry ForOpeningBalance(OpeningBalance openingBalance, AuditOperation operation, long companyId, string actor, DateTimeOffset occurredAt, string? notes = null) =>
         Create(companyId, operation, actor, occurredAt, notes, openingBalance: openingBalance);
 
+    public static AuditTrailEntry ForFiscalYearClosing(FiscalYearClosing fiscalYearClosing, AuditOperation operation, long companyId, string actor, DateTimeOffset occurredAt, string? notes = null) =>
+        Create(companyId, operation, actor, occurredAt, notes, fiscalYearClosing: fiscalYearClosing);
+
     private static AuditTrailEntry Create(
         long companyId,
         AuditOperation operation,
@@ -76,7 +81,8 @@ public sealed class AuditTrailEntry
         CostCenter? costCenter = null,
         Party? party = null,
         VoucherType? voucherType = null,
-        OpeningBalance? openingBalance = null)
+        OpeningBalance? openingBalance = null,
+        FiscalYearClosing? fiscalYearClosing = null)
     {
         if (string.IsNullOrWhiteSpace(actor))
             throw new ArgumentException("Actor is required.", nameof(actor));
@@ -84,7 +90,7 @@ public sealed class AuditTrailEntry
         var referenceCount = new object?[]
             {
                 journalEntry, accountingPeriod, periodReopenRequest, accountBalanceSnapshot,
-                account, costCenter, party, voucherType, openingBalance
+                account, costCenter, party, voucherType, openingBalance, fiscalYearClosing
             }
             .Count(reference => reference is not null);
         if (referenceCount != 1)
@@ -105,7 +111,8 @@ public sealed class AuditTrailEntry
             CostCenter = costCenter,
             Party = party,
             VoucherType = voucherType,
-            OpeningBalance = openingBalance
+            OpeningBalance = openingBalance,
+            FiscalYearClosing = fiscalYearClosing
         };
     }
 }

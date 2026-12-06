@@ -19,7 +19,8 @@ public sealed class AuditTrailEntryConfiguration : IEntityTypeConfiguration<Audi
                 + "(CASE WHEN centro_costo_id IS NOT NULL THEN 1 ELSE 0 END) + "
                 + "(CASE WHEN tercero_id IS NOT NULL THEN 1 ELSE 0 END) + "
                 + "(CASE WHEN tipo_comprobante_id IS NOT NULL THEN 1 ELSE 0 END) + "
-                + "(CASE WHEN saldo_inicial_id IS NOT NULL THEN 1 ELSE 0 END) = 1"));
+                + "(CASE WHEN saldo_inicial_id IS NOT NULL THEN 1 ELSE 0 END) + "
+                + "(CASE WHEN cierre_ejercicio_id IS NOT NULL THEN 1 ELSE 0 END) = 1"));
 
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).HasColumnName("id").UseIdentityAlwaysColumn();
@@ -43,6 +44,7 @@ public sealed class AuditTrailEntryConfiguration : IEntityTypeConfiguration<Audi
         builder.Property(e => e.PartyId).HasColumnName("tercero_id");
         builder.Property(e => e.VoucherTypeId).HasColumnName("tipo_comprobante_id");
         builder.Property(e => e.OpeningBalanceId).HasColumnName("saldo_inicial_id");
+        builder.Property(e => e.FiscalYearClosingId).HasColumnName("cierre_ejercicio_id");
         builder.Property(e => e.Notes).HasColumnName("notas").HasMaxLength(1000);
 
         builder.HasOne(e => e.JournalEntry)
@@ -97,6 +99,12 @@ public sealed class AuditTrailEntryConfiguration : IEntityTypeConfiguration<Audi
             .WithMany()
             .HasForeignKey(e => e.OpeningBalanceId)
             .HasConstraintName("fk_auditoria_contable_saldo_inicial")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(e => e.FiscalYearClosing)
+            .WithMany()
+            .HasForeignKey(e => e.FiscalYearClosingId)
+            .HasConstraintName("fk_auditoria_contable_cierre_ejercicio")
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(e => e.PublicId).IsUnique();

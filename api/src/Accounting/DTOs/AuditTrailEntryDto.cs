@@ -12,4 +12,5 @@ public sealed record AuditTrailEntryDto(
     Guid? AccountPublicId,
     Guid? CostCenterPublicId,
     Guid? PartyPublicId,
-    Guid? VoucherTypePublicId);
+    Guid? VoucherTypePublicId,
+    Guid? FiscalYearClosingPublicId = null);

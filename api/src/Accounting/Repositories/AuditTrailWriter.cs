@@ -24,6 +24,7 @@ public sealed class AuditTrailWriter : IAuditTrailWriter
             Party party => AuditTrailEntry.ForParty(party, operation, companyId, actor, occurredAt, notes),
             VoucherType voucherType => AuditTrailEntry.ForVoucherType(voucherType, operation, companyId, actor, occurredAt, notes),
             OpeningBalance openingBalance => AuditTrailEntry.ForOpeningBalance(openingBalance, operation, companyId, actor, occurredAt, notes),
+            FiscalYearClosing closing => AuditTrailEntry.ForFiscalYearClosing(closing, operation, companyId, actor, occurredAt, notes),
             _ => throw new ArgumentException($"Unsupported audited entity type: {auditedEntity.GetType().Name}.", nameof(auditedEntity))
         };
 

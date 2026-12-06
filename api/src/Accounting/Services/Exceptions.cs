@@ -314,3 +314,15 @@ public sealed class FiscalYearHasOpenPeriodsException : Exception
         PeriodNames = periodNames;
     }
 }
+
+/// <summary>El período cae en un ejercicio cerrado: no se reabre ni se crea otro dentro de ese año.</summary>
+public sealed class PeriodInClosedFiscalYearException : Exception
+{
+    public int Year { get; }
+
+    public PeriodInClosedFiscalYearException(int year)
+        : base($"Fiscal year {year} is closed; its periods cannot be reopened or created.")
+    {
+        Year = year;
+    }
+}

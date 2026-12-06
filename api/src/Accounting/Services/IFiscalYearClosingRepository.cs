@@ -14,4 +14,7 @@ public interface IFiscalYearClosingRepository
         long companyId, int year, Func<FiscalYearState, FiscalYearClosePlan> plan, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<FiscalYearClosingListItem>> ListAsync(long companyId, CancellationToken cancellationToken);
+
+    /// <summary>El primer año cerrado entre los años de <paramref name="from"/> y <paramref name="to"/>, si hay alguno.</summary>
+    Task<int?> FindClosedYearAsync(long companyId, DateOnly from, DateOnly to, CancellationToken cancellationToken);
 }

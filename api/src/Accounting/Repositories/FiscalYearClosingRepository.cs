@@ -21,6 +21,7 @@ public sealed class FiscalYearClosingRepository : IFiscalYearClosingRepository
         var lastDay = new DateOnly(year, 12, 31);
 
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await FiscalYearLock.AcquireAsync(_context, companyId, [year], cancellationToken);
 
         // Los períodos que tocan el año, bloqueados en orden de id (el mismo orden que la apertura): mientras dure el
         // cierre nadie contabiliza, cierra ni reabre un período del año, así que los saldos leídos no cambian.
@@ -83,6 +84,13 @@ public sealed class FiscalYearClosingRepository : IFiscalYearClosingRepository
             c.PublicId, c.Year, c.AccountPublicId, c.Code, c.PeriodPublicId, c.ClosedAt, c.ClosedBy,
             entriesByYear[c.Year.ToString(System.Globalization.CultureInfo.InvariantCulture)].Select(e => e.PublicId).ToList())).ToList();
     }
+
+    public Task<int?> FindClosedYearAsync(long companyId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        _context.FiscalYearClosings.AsNoTracking()
+            .Where(c => c.CompanyId == companyId && c.Year >= from.Year && c.Year <= to.Year)
+            .OrderBy(c => c.Year)
+            .Select(c => (int?)c.Year)
+            .FirstOrDefaultAsync(cancellationToken);
 
     // Neto de cada cuenta de ingresos y gastos en el año, por moneda, centro de costo y tercero: líneas contabilizadas
     // de los períodos del año más la apertura cargada en ellos (que no tiene centro de costo ni tercero).

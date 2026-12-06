@@ -8,7 +8,8 @@ public class ResolvePeriodReopenServiceTests
 {
     private const long CompanyId = 1;
 
-    private static (ResolvePeriodReopenService Service, PeriodReopenRequest ReopenRequest) CreateService(string role = "Admin")
+    private static (ResolvePeriodReopenService Service, PeriodReopenRequest ReopenRequest) CreateService(
+        string role = "Admin", int? closedYear = null)
     {
         var period = AccountingPeriod.Create(CompanyId, "2026-01", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
         period.Close("closer", DateTimeOffset.UtcNow);
@@ -19,7 +20,12 @@ public class ResolvePeriodReopenServiceTests
         var reopenRequests = new FakePeriodReopenRequestRepository();
         reopenRequests.Requests.Add(reopenRequest);
 
-        var service = new ResolvePeriodReopenService(reopenRequests, periods, new FakeAuditTrailWriter(), new FakeCurrentCompanyContext(CompanyId, role));
+        var closings = new FakeFiscalYearClosingRepository();
+        if (closedYear is not null)
+            closings.ClosedYears.Add(closedYear.Value);
+
+        var service = new ResolvePeriodReopenService(
+            reopenRequests, periods, new FakeAuditTrailWriter(), closings, new FakeCurrentCompanyContext(CompanyId, role));
         return (service, reopenRequest);
     }
 
@@ -59,5 +65,27 @@ public class ResolvePeriodReopenServiceTests
             new ResolvePeriodReopenRequest(CompanyId, reopenRequest.Id, Approve: true, "resolver-1"), CancellationToken.None);
 
         Assert.Equal("Approved", result.Status);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_ApprovingAPeriodOfAClosedFiscalYear_ThrowsAndKeepsThePeriodClosed()
+    {
+        var (service, reopenRequest) = CreateService(closedYear: 2026);
+
+        var ex = await Assert.ThrowsAsync<PeriodInClosedFiscalYearException>(() => service.ResolveAsync(
+            new ResolvePeriodReopenRequest(CompanyId, reopenRequest.Id, Approve: true, "resolver-1"), CancellationToken.None));
+
+        Assert.Equal(2026, ex.Year);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_RejectingAPeriodOfAClosedFiscalYear_Succeeds()
+    {
+        var (service, reopenRequest) = CreateService(closedYear: 2026);
+
+        var result = await service.ResolveAsync(
+            new ResolvePeriodReopenRequest(CompanyId, reopenRequest.Id, Approve: false, "resolver-1"), CancellationToken.None);
+
+        Assert.Equal("Rejected", result.Status);
     }
 }

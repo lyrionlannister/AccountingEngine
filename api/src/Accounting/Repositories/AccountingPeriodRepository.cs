@@ -15,13 +15,36 @@ public sealed class AccountingPeriodRepository : IAccountingPeriodRepository
     public Task<AccountingPeriod?> FindByIdAsync(long companyId, long id, CancellationToken cancellationToken) =>
         _context.AccountingPeriods.FirstOrDefaultAsync(p => p.CompanyId == companyId && p.Id == id, cancellationToken);
 
-    public Task AddAsync(AccountingPeriod period, CancellationToken cancellationToken) =>
-        MasterDataInsert.AddAsync<AccountingPeriod>(_context, period, constraint => constraint switch
+    public async Task AddAsync(AccountingPeriod period, CancellationToken cancellationToken)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        // Un período nuevo no puede caer en un ejercicio cerrado. El bloqueo del año lo comparte el cierre del
+        // ejercicio, así que tampoco se cuela en un hueco del año mientras ese año se cierra.
+        await FiscalYearLock.AcquireAsync(
+            _context, period.CompanyId, FiscalYearLock.YearsBetween(period.StartDate, period.EndDate), cancellationToken);
+        var closedYear = await _context.FiscalYearClosings.AsNoTracking()
+            .Where(c => c.CompanyId == period.CompanyId && c.Year >= period.StartDate.Year && c.Year <= period.EndDate.Year)
+            .Select(c => (int?)c.Year)
+            .MinAsync(cancellationToken);
+        if (closedYear is not null)
+            throw new PeriodInClosedFiscalYearException(closedYear.Value);
+
+        await MasterDataInsert.AddAsync<AccountingPeriod>(_context, period, constraint => constraint switch
         {
             "IX_periodos_contables_empresa_id_nombre" => new AccountingPeriodNameAlreadyExistsException(period.Name),
             "ex_periodos_contables_sin_solapamiento" => new AccountingPeriodOverlapException(period.StartDate, period.EndDate),
             _ => null
         }, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task<AccountingPeriod> LockByIdAsync(long companyId, long id, CancellationToken cancellationToken) =>
+        await _context.AccountingPeriods
+            .FromSqlInterpolated($"SELECT * FROM periodos_contables WHERE id = {id} AND empresa_id = {companyId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken)
+        ?? throw new InvalidOperationException($"Accounting period {id} not found.");
 
     public Task<AccountingPeriod?> FindByPublicIdAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
         _context.AccountingPeriods.AsNoTracking().FirstOrDefaultAsync(p => p.CompanyId == companyId && p.PublicId == publicId, cancellationToken);

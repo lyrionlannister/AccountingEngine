@@ -105,6 +105,44 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status403Forbidden,
                 "No puedes resolver tu propia solicitud",
                 "Un usuario no puede aprobar ni rechazar una solicitud de reapertura que él mismo creó."),
+            FiscalYearClosingReferenceNotFoundException notFound => (
+                StatusCodes.Status404NotFound,
+                notFound.Reference == FiscalYearClosingReference.RetainedEarningsAccount
+                    ? "Cuenta no encontrada"
+                    : "Tipo de comprobante no encontrado",
+                "La referencia indicada no existe en la empresa activa."),
+            RetainedEarningsAccountInvalidException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Cuenta de utilidad no válida",
+                "La cuenta que recibe el resultado del ejercicio debe ser de capital y admitir movimientos."),
+            FiscalYearClosingVoucherTypeNotAutomaticException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Tipo de comprobante con numeración manual",
+                "Las pólizas de cierre se numeran solas: elige un tipo de comprobante con numeración automática."),
+            FiscalYearAlreadyClosedException closed => (
+                StatusCodes.Status409Conflict,
+                "Ejercicio ya cerrado",
+                $"El ejercicio {closed.Year} ya está cerrado."),
+            FiscalYearPeriodCrossesYearException crossing => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Período fuera del ejercicio",
+                $"El período {crossing.PeriodName} cruza el cambio de año, así que no pertenece a un solo ejercicio."),
+            FiscalYearWithoutClosingPeriodException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Falta el período de cierre",
+                "No hay un período que termine el 31 de diciembre para registrar las pólizas de cierre."),
+            FiscalYearClosingPeriodClosedException => (
+                StatusCodes.Status409Conflict,
+                "Período de cierre ya cerrado",
+                "El período que termina el 31 de diciembre ya está cerrado. Las pólizas de cierre se registran en él, así que debe estar abierto."),
+            FiscalYearHasOpenPeriodsException open => (
+                StatusCodes.Status409Conflict,
+                "Períodos abiertos en el ejercicio",
+                $"Cierra primero estos períodos: {string.Join(", ", open.PeriodNames)}."),
+            PeriodInClosedFiscalYearException closedYear => (
+                StatusCodes.Status409Conflict,
+                "Ejercicio cerrado",
+                $"El ejercicio {closedYear.Year} está cerrado: sus períodos no se reabren y no se crean períodos nuevos en él."),
             _ => ((int?)null, (string?)null, (string?)null)
         };
 

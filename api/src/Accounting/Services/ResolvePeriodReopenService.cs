@@ -9,14 +9,17 @@ public sealed class ResolvePeriodReopenService
     private readonly IPeriodReopenRequestRepository _reopenRequests;
     private readonly IAccountingPeriodRepository _periods;
     private readonly IAuditTrailWriter _auditTrail;
+    private readonly IFiscalYearClosingRepository _fiscalYearClosings;
     private readonly ICurrentCompanyContext _currentCompany;
 
     public ResolvePeriodReopenService(
-        IPeriodReopenRequestRepository reopenRequests, IAccountingPeriodRepository periods, IAuditTrailWriter auditTrail, ICurrentCompanyContext currentCompany)
+        IPeriodReopenRequestRepository reopenRequests, IAccountingPeriodRepository periods, IAuditTrailWriter auditTrail,
+        IFiscalYearClosingRepository fiscalYearClosings, ICurrentCompanyContext currentCompany)
     {
         _reopenRequests = reopenRequests;
         _periods = periods;
         _auditTrail = auditTrail;
+        _fiscalYearClosings = fiscalYearClosings;
         _currentCompany = currentCompany;
     }
 
@@ -30,13 +33,20 @@ public sealed class ResolvePeriodReopenService
         if (string.Equals(reopenRequest.RequestedBy, request.ResolvedBy, StringComparison.Ordinal))
             throw new SelfApprovalNotAllowedException();
 
+        Func<CancellationToken, Task>? reopenPeriod = null;
         if (request.Approve)
         {
             reopenRequest.Approve(request.ResolvedBy, DateTimeOffset.UtcNow, request.Notes);
 
-            var period = await _periods.FindByIdAsync(request.CompanyId, reopenRequest.AccountingPeriodId, cancellationToken)
-                ?? throw new InvalidOperationException($"Accounting period {reopenRequest.AccountingPeriodId} not found.");
-            period.Reopen();
+            // Con el período bloqueado (el mismo bloqueo que el cierre del ejercicio), un año cerrado no se reabre.
+            reopenPeriod = async ct =>
+            {
+                var period = await _periods.LockByIdAsync(request.CompanyId, reopenRequest.AccountingPeriodId, ct);
+                var closedYear = await _fiscalYearClosings.FindClosedYearAsync(request.CompanyId, period.StartDate, period.EndDate, ct);
+                if (closedYear is not null)
+                    throw new PeriodInClosedFiscalYearException(closedYear.Value);
+                period.Reopen();
+            };
         }
         else
         {
@@ -45,7 +55,7 @@ public sealed class ResolvePeriodReopenService
 
         _auditTrail.Record(AuditOperation.PeriodReopenResolved, request.CompanyId, request.ResolvedBy, reopenRequest, DateTimeOffset.UtcNow, request.Notes);
 
-        await _reopenRequests.SaveResolutionAsync(cancellationToken);
+        await _reopenRequests.SaveResolutionAsync(reopenPeriod, cancellationToken);
 
         return RequestPeriodReopenService.ToResult(reopenRequest);
     }

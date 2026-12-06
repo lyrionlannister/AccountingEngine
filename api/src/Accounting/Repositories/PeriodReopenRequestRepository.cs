@@ -26,9 +26,11 @@ public sealed class PeriodReopenRequestRepository : IPeriodReopenRequestReposito
     public async Task UpdateAsync(PeriodReopenRequest request, CancellationToken cancellationToken) =>
         await _context.SaveChangesAsync(cancellationToken);
 
-    public async Task SaveResolutionAsync(CancellationToken cancellationToken)
+    public async Task SaveResolutionAsync(Func<CancellationToken, Task>? beforeSave, CancellationToken cancellationToken)
     {
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        if (beforeSave is not null)
+            await beforeSave(cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }

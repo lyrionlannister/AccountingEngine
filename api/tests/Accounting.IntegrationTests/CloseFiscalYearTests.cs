@@ -226,6 +226,66 @@ public sealed class CloseFiscalYearTests : IAsyncLifetime
         Assert.Equal(PeriodStatus.Open, (await verify.AccountingPeriods.SingleAsync(p => p.Id == seed.SecondHalf)).Status);
     }
 
+    [Fact]
+    public async Task AddPeriod_InsideAClosedFiscalYear_IsRejected_ButTheNextYearIsAccepted()
+    {
+        await using var database = await TestDatabase.CreateAsync(_postgres);
+        await using (var context = database.NewContext())
+        {
+            var retained = Account.Create(CompanyId, "3605", "Utilidad acumulada", AccountNature.Credit, AccountType.Equity, null, true);
+            var december = AccountingPeriod.Create(CompanyId, "2026-12", new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
+            context.AddRange(retained, december);
+            await context.SaveChangesAsync();
+            context.FiscalYearClosings.Add(FiscalYearClosing.Create(CompanyId, 2026, retained.Id, december.Id, "luis", DateTimeOffset.UtcNow));
+            await context.SaveChangesAsync();
+        }
+
+        await using (var context = database.NewContext())
+        {
+            var ex = await Assert.ThrowsAsync<PeriodInClosedFiscalYearException>(() => new AccountingPeriodRepository(context).AddAsync(
+                AccountingPeriod.Create(CompanyId, "2026-H", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31)), CancellationToken.None));
+            Assert.Equal(2026, ex.Year);
+        }
+
+        await using (var context = database.NewContext())
+            await new AccountingPeriodRepository(context).AddAsync(
+                AccountingPeriod.Create(CompanyId, "2027-01", new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 31)), CancellationToken.None);
+
+        await using var verify = database.NewContext();
+        Assert.Equal(["2026-12", "2027-01"], await verify.AccountingPeriods.OrderBy(p => p.StartDate).Select(p => p.Name).ToListAsync());
+    }
+
+    [Fact]
+    public async Task ApproveReopen_OfAPeriodInAClosedFiscalYear_IsRejectedAndThePeriodStaysClosed()
+    {
+        await using var database = await TestDatabase.CreateAsync(_postgres);
+        var seed = await SeedYearWithProfitAsync(database);
+        await using (var context = database.NewContext())
+            await CloseService(context).CloseAsync(CompanyId, Request(seed), CancellationToken.None);
+
+        long reopenRequestId;
+        await using (var context = database.NewContext())
+        {
+            var reopenRequest = PeriodReopenRequest.Create(CompanyId, seed.FirstHalf, "Ajuste", "ana", DateTimeOffset.UtcNow);
+            context.PeriodReopenRequests.Add(reopenRequest);
+            await context.SaveChangesAsync();
+            reopenRequestId = reopenRequest.Id;
+        }
+
+        await using (var context = database.NewContext())
+        {
+            var resolve = new ResolvePeriodReopenService(
+                new PeriodReopenRequestRepository(context), new AccountingPeriodRepository(context), new AuditTrailWriter(context),
+                new FiscalYearClosingRepository(context), new FixedCurrentCompanyContext(CompanyId));
+            await Assert.ThrowsAsync<PeriodInClosedFiscalYearException>(() => resolve.ResolveAsync(
+                new ResolvePeriodReopenRequest(CompanyId, reopenRequestId, Approve: true, ResolvedBy: "luis"), CancellationToken.None));
+        }
+
+        await using var verify = database.NewContext();
+        Assert.Equal(PeriodStatus.Closed, (await verify.AccountingPeriods.SingleAsync(p => p.Id == seed.FirstHalf)).Status);
+        Assert.Equal(PeriodReopenRequestStatus.Pending, (await verify.PeriodReopenRequests.SingleAsync(r => r.Id == reopenRequestId)).Status);
+    }
+
     private static (decimal Debit, decimal Credit) Opening(IReadOnlyList<Accounting.Models.TrialBalanceLine> items, string code)
     {
         var line = items.Single(i => i.AccountCode == code);

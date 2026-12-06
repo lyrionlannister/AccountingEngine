@@ -89,6 +89,10 @@ internal sealed class FakeAccountingPeriodRepository : IAccountingPeriodReposito
 
     public Task UpdateAsync(AccountingPeriod period, CancellationToken cancellationToken) => Task.CompletedTask;
 
+    public Task<AccountingPeriod> LockByIdAsync(long companyId, long id, CancellationToken cancellationToken) =>
+        Task.FromResult(Periods.FirstOrDefault(p => p.CompanyId == companyId && p.Id == id)
+            ?? throw new InvalidOperationException($"Accounting period {id} not found."));
+
     public Task<(IReadOnlyList<AccountingPeriod> Items, int TotalItems)> ListAsync(
         long companyId, PeriodStatus? status, int page, int pageSize, CancellationToken cancellationToken)
     {
@@ -301,7 +305,8 @@ internal sealed class FakePeriodReopenRequestRepository : IPeriodReopenRequestRe
 
     public Task UpdateAsync(PeriodReopenRequest request, CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public Task SaveResolutionAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task SaveResolutionAsync(Func<CancellationToken, Task>? beforeSave, CancellationToken cancellationToken) =>
+        beforeSave?.Invoke(cancellationToken) ?? Task.CompletedTask;
 }
 
 internal sealed class FakeAuditTrailWriter : IAuditTrailWriter
@@ -404,4 +409,9 @@ internal sealed class FakeFiscalYearClosingRepository : IFiscalYearClosingReposi
 
     public Task<IReadOnlyList<FiscalYearClosingListItem>> ListAsync(long companyId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<FiscalYearClosingListItem>>([]);
+
+    public HashSet<int> ClosedYears { get; } = new();
+
+    public Task<int?> FindClosedYearAsync(long companyId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        Task.FromResult(ClosedYears.Where(y => y >= from.Year && y <= to.Year).Order().Select(y => (int?)y).FirstOrDefault());
 }

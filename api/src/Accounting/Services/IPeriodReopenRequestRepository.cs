@@ -12,5 +12,9 @@ public interface IPeriodReopenRequestRepository
 
     Task UpdateAsync(PeriodReopenRequest request, CancellationToken cancellationToken);
 
-    Task SaveResolutionAsync(CancellationToken cancellationToken);
+    /// <summary>
+    /// Guarda la resolución en una transacción. <paramref name="beforeSave"/> corre dentro de ella antes de guardar,
+    /// para que lo que bloquee y verifique siga valiendo al confirmar.
+    /// </summary>
+    Task SaveResolutionAsync(Func<CancellationToken, Task>? beforeSave, CancellationToken cancellationToken);
 }

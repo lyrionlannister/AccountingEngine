@@ -373,15 +373,11 @@ internal sealed class FakeOpeningBalanceRepository : IOpeningBalanceRepository
 {
     public List<OpeningBalance> OpeningBalances { get; } = new();
 
-    public Task AddAsync(OpeningBalance openingBalance, CancellationToken cancellationToken)
+    public Task AddOpeningAsync(long companyId, long accountingPeriodId, IReadOnlyList<OpeningBalance> opening, CancellationToken cancellationToken)
     {
-        OpeningBalances.Add(openingBalance);
+        OpeningBalances.AddRange(opening);
         return Task.CompletedTask;
     }
-
-    public Task<OpeningBalance?> FindAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken) =>
-        Task.FromResult(OpeningBalances.FirstOrDefault(o =>
-            o.CompanyId == companyId && o.AccountingPeriodId == accountingPeriodId && o.AccountId == accountId));
 
     public Task<(IReadOnlyList<OpeningBalanceListItem> Items, int TotalItems)> ListByPeriodAsync(
         long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken) =>

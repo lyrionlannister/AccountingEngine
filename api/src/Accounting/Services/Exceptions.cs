@@ -218,10 +218,11 @@ public sealed class OpeningBalancePeriodClosedException : Exception
     }
 }
 
-public sealed class OpeningBalanceAlreadyExistsException : Exception
+/// <summary>La empresa ya tiene apertura: se carga una sola vez y el resto se arrastra de período en período.</summary>
+public sealed class CompanyOpeningAlreadyLoadedException : Exception
 {
-    public OpeningBalanceAlreadyExistsException(long accountingPeriodId, long accountId)
-        : base($"Account {accountId} already has an opening balance in period {accountingPeriodId}.")
+    public CompanyOpeningAlreadyLoadedException(long companyId)
+        : base($"Company {companyId} already has its opening balances loaded.")
     {
     }
 }

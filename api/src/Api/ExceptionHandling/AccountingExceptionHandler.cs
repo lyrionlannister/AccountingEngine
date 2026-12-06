@@ -81,10 +81,14 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status409Conflict,
                 "Período contable cerrado",
                 "Solo se pueden registrar saldos iniciales en un período contable abierto."),
-            OpeningBalanceAlreadyExistsException => (
+            CompanyOpeningAlreadyLoadedException => (
                 StatusCodes.Status409Conflict,
-                "Saldo inicial duplicado",
-                "La cuenta ya tiene un saldo inicial en este período."),
+                "Apertura ya cargada",
+                "La empresa ya tiene su apertura. Los saldos de los períodos siguientes se arrastran solos."),
+            OpeningNotBalancedException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Apertura desbalanceada",
+                "La suma de los débitos de la apertura debe ser igual a la suma de sus créditos."),
             JournalEntryNotBalancedException => (
                 StatusCodes.Status422UnprocessableEntity,
                 "Asiento desbalanceado",

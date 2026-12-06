@@ -14,32 +14,51 @@ public sealed class OpeningBalancesService(
     ICurrentCompanyContext currentCompany)
 {
     /// <summary>
-    /// Alta del saldo inicial de una cuenta en un período. Solo <c>Admin</c>. Período y cuenta deben ser de la
-    /// empresa; la cuenta debe admitir movimientos; un solo saldo por cuenta y período (D-08); solo en período
-    /// abierto (P-02, verificado con el período bloqueado en el repositorio). Se audita en la misma transacción.
+    /// Alta de la apertura de la empresa (D-C3): todos sus saldos iniciales en una operación, en una moneda. Solo
+    /// <c>Admin</c>. Período y cuentas deben ser de la empresa; cada cuenta debe admitir movimientos y aparecer una
+    /// sola vez; la apertura debe cuadrar (§5.1). La empresa tiene una sola apertura y el período debe estar
+    /// abierto: ambas cosas se verifican en el repositorio con los períodos bloqueados. Cada saldo se audita en la
+    /// misma transacción.
     /// </summary>
-    public async Task<OpeningBalanceDto> CreateAsync(long companyId, CreateOpeningBalanceRequest request, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<OpeningBalanceDto>> CreateAsync(long companyId, CreateOpeningRequest request, CancellationToken cancellationToken)
     {
         RoleGuard.Require(currentCompany.Role, "Admin");
 
+        if (request.Lines.Count == 0)
+            throw new ArgumentException("An opening needs at least one line.", nameof(request));
+        var accountPublicIds = request.Lines.Select(l => l.AccountPublicId).ToList();
+        if (accountPublicIds.Distinct().Count() != accountPublicIds.Count)
+            throw new ArgumentException("Each account can appear only once in an opening.", nameof(request));
+
         var period = await periods.FindByPublicIdAsync(companyId, request.AccountingPeriodPublicId, cancellationToken)
             ?? throw new OpeningBalanceReferenceNotFoundException(OpeningBalanceReference.AccountingPeriod);
-        var account = await accounts.FindByPublicIdAsync(companyId, request.AccountPublicId, cancellationToken)
-            ?? throw new OpeningBalanceReferenceNotFoundException(OpeningBalanceReference.Account);
         var currency = await currencies.FindByCodeAsync(request.CurrencyCode.Trim().ToUpperInvariant(), cancellationToken)
             ?? throw new OpeningBalanceReferenceNotFoundException(OpeningBalanceReference.Currency);
+        var accountsByPublicId = (await accounts.FindManyByPublicIdAsync(companyId, accountPublicIds, cancellationToken))
+            .ToDictionary(a => a.PublicId);
 
-        if (!account.AllowsPosting)
-            throw new AccountDoesNotAllowPostingException(account.Id);
+        var opening = new List<(OpeningBalance Balance, Account Account)>(request.Lines.Count);
+        foreach (var line in request.Lines)
+        {
+            if (!accountsByPublicId.TryGetValue(line.AccountPublicId, out var account))
+                throw new OpeningBalanceReferenceNotFoundException(OpeningBalanceReference.Account);
+            if (!account.AllowsPosting)
+                throw new AccountDoesNotAllowPostingException(account.Id);
 
-        var openingBalance = OpeningBalance.Create(
-            companyId, period.Id, account.Id, currency.Id, request.DebitAmount, request.CreditAmount);
-        auditTrail.Record(AuditOperation.OpeningBalanceCreated, companyId, request.Actor, openingBalance, DateTimeOffset.UtcNow);
-        await openingBalances.AddAsync(openingBalance, cancellationToken);
+            opening.Add((OpeningBalance.Create(companyId, period.Id, account.Id, currency.Id, line.DebitAmount, line.CreditAmount), account));
+        }
 
-        return new OpeningBalanceDto(
-            period.PublicId, account.PublicId, account.Code, account.Name, currency.Code,
-            openingBalance.DebitAmount, openingBalance.CreditAmount);
+        var balances = opening.Select(o => o.Balance).ToList();
+        OpeningBalance.EnsureBalanced(balances);
+
+        var now = DateTimeOffset.UtcNow;
+        foreach (var balance in balances)
+            auditTrail.Record(AuditOperation.OpeningBalanceCreated, companyId, request.Actor, balance, now);
+        await openingBalances.AddOpeningAsync(companyId, period.Id, balances, cancellationToken);
+
+        return opening.Select(o => new OpeningBalanceDto(
+            period.PublicId, o.Account.PublicId, o.Account.Code, o.Account.Name, currency.Code,
+            o.Balance.DebitAmount, o.Balance.CreditAmount)).ToList();
     }
 
     public async Task<(IReadOnlyList<OpeningBalanceDto> Items, int TotalItems)> ListByPeriodAsync(

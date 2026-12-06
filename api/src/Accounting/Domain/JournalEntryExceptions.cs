@@ -20,3 +20,12 @@ public sealed class JournalEntryMixedCurrenciesException : InvalidOperationExcep
     {
     }
 }
+
+/// <summary>La suma de débitos de la apertura no es igual a la suma de sus créditos (partida doble).</summary>
+public sealed class OpeningNotBalancedException : InvalidOperationException
+{
+    public OpeningNotBalancedException()
+        : base("Opening balances are not balanced.")
+    {
+    }
+}

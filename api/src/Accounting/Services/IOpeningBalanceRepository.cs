@@ -6,13 +6,12 @@ namespace Accounting.Services;
 public interface IOpeningBalanceRepository
 {
     /// <summary>
-    /// Persiste un saldo inicial bloqueando el período (<c>FOR UPDATE</c>) para que un cierre concurrente no se
-    /// cuele entre la verificación y la inserción. Período cerrado → <see cref="OpeningBalancePeriodClosedException"/>;
-    /// segundo saldo para la misma cuenta y período → <see cref="OpeningBalanceAlreadyExistsException"/>.
+    /// Persiste la apertura de la empresa en una sola transacción. Bloquea con <c>FOR UPDATE</c> todos los períodos
+    /// de la empresa, en orden de id, para que dos aperturas concurrentes (o una apertura y un cierre) se
+    /// serialicen. Período cerrado → <see cref="OpeningBalancePeriodClosedException"/>; la empresa ya tiene
+    /// apertura en cualquier período → <see cref="CompanyOpeningAlreadyLoadedException"/>.
     /// </summary>
-    Task AddAsync(OpeningBalance openingBalance, CancellationToken cancellationToken);
-
-    Task<OpeningBalance?> FindAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken);
+    Task AddOpeningAsync(long companyId, long accountingPeriodId, IReadOnlyList<OpeningBalance> opening, CancellationToken cancellationToken);
 
     Task<(IReadOnlyList<OpeningBalanceListItem> Items, int TotalItems)> ListByPeriodAsync(
         long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken);

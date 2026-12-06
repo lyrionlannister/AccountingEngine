@@ -11,42 +11,67 @@ public class OpeningBalancesServiceTests
 
     private sealed record Setup(
         OpeningBalancesService Service, FakeOpeningBalanceRepository OpeningBalances, FakeAuditTrailWriter AuditTrail,
-        AccountingPeriod Period, Account Account);
+        AccountingPeriod Period, Account Cash, Account Capital, Account Grouping);
 
-    private static Setup Build(string role = "Admin", bool accountAllowsPosting = true)
+    private static Setup Build(string role = "Admin")
     {
         var periods = new FakeAccountingPeriodRepository();
-        var period = AccountingPeriod.Create(CompanyId, "Enero 2027", new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 31));
+        var period = AccountingPeriod.Create(CompanyId, "Enero 2027", new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 31)).WithIds(10);
         periods.Periods.Add(period);
         var accounts = new FakeAccountRepository();
-        var account = Account.Create(CompanyId, "1105", "Caja", AccountNature.Debit, AccountType.Asset, null, accountAllowsPosting);
-        accounts.Accounts.Add(account);
+        var cash = Account.Create(CompanyId, "1105", "Caja", AccountNature.Debit, AccountType.Asset, null, true).WithIds(1);
+        var capital = Account.Create(CompanyId, "3105", "Capital", AccountNature.Credit, AccountType.Equity, null, true).WithIds(2);
+        var grouping = Account.Create(CompanyId, "11", "Disponible", AccountNature.Debit, AccountType.Asset, null, false).WithIds(3);
+        accounts.Accounts.AddRange([cash, capital, grouping]);
         var currencies = new FakeCurrencyRepository();
         currencies.Currencies.Add(Currency.Create("MXN", "Peso mexicano", 2));
         var openingBalances = new FakeOpeningBalanceRepository();
         var auditTrail = new FakeAuditTrailWriter();
         var service = new OpeningBalancesService(
             openingBalances, periods, accounts, currencies, auditTrail, new FakeCurrentCompanyContext(CompanyId, role));
-        return new Setup(service, openingBalances, auditTrail, period, account);
+        return new Setup(service, openingBalances, auditTrail, period, cash, capital, grouping);
     }
 
-    private static CreateOpeningBalanceRequest Request(Setup setup, string currencyCode = "MXN", Guid? periodPublicId = null, Guid? accountPublicId = null) =>
-        new(periodPublicId ?? setup.Period.PublicId, accountPublicId ?? setup.Account.PublicId, currencyCode, 1500.50m, 0m, "user-1");
+    private static CreateOpeningRequest Request(
+        Setup setup, IReadOnlyList<OpeningLineRequest>? lines = null, string currencyCode = "MXN", Guid? periodPublicId = null) =>
+        new(periodPublicId ?? setup.Period.PublicId, currencyCode,
+            lines ?? [new(setup.Cash.PublicId, 1500.50m, 0m), new(setup.Capital.PublicId, 0m, 1500.50m)], "user-1");
 
     [Fact]
-    public async Task CreateAsync_AsAdmin_PersistsAndAudits()
+    public async Task CreateAsync_BalancedOpening_PersistsEveryLineAndAuditsEach()
     {
         var setup = Build();
 
-        var dto = await setup.Service.CreateAsync(CompanyId, Request(setup), CancellationToken.None);
+        var created = await setup.Service.CreateAsync(CompanyId, Request(setup), CancellationToken.None);
 
-        var saved = Assert.Single(setup.OpeningBalances.OpeningBalances);
-        Assert.Equal(1500.50m, saved.DebitAmount);
-        Assert.Equal("MXN", dto.CurrencyCode);
-        Assert.Equal("1105", dto.AccountCode);
-        var record = Assert.Single(setup.AuditTrail.Records);
-        Assert.Equal(AuditOperation.OpeningBalanceCreated, record.Operation);
-        Assert.Same(saved, record.AuditedEntity);
+        Assert.Equal(2, setup.OpeningBalances.OpeningBalances.Count);
+        Assert.All(setup.OpeningBalances.OpeningBalances, o => Assert.Equal(setup.Period.Id, o.AccountingPeriodId));
+        Assert.Contains(created, c => c.AccountCode == "1105" && c.DebitAmount == 1500.50m && c.CurrencyCode == "MXN");
+        Assert.Contains(created, c => c.AccountCode == "3105" && c.CreditAmount == 1500.50m);
+        Assert.Equal(2, setup.AuditTrail.Records.Count);
+        Assert.All(setup.AuditTrail.Records, r => Assert.Equal(AuditOperation.OpeningBalanceCreated, r.Operation));
+    }
+
+    [Fact]
+    public async Task CreateAsync_UnbalancedOpening_ThrowsAndSavesNothing()
+    {
+        var setup = Build();
+
+        await Assert.ThrowsAsync<OpeningNotBalancedException>(() => setup.Service.CreateAsync(CompanyId,
+            Request(setup, [new(setup.Cash.PublicId, 100m, 0m), new(setup.Capital.PublicId, 0m, 99.99m)]), CancellationToken.None));
+
+        Assert.Empty(setup.OpeningBalances.OpeningBalances);
+        Assert.Empty(setup.AuditTrail.Records);
+    }
+
+    [Fact]
+    public async Task CreateAsync_RepeatedAccount_ThrowsArgumentException()
+    {
+        var setup = Build();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => setup.Service.CreateAsync(CompanyId,
+            Request(setup, [new(setup.Cash.PublicId, 10m, 0m), new(setup.Cash.PublicId, 0m, 10m)]), CancellationToken.None));
+        Assert.Empty(setup.OpeningBalances.OpeningBalances);
     }
 
     [Fact]
@@ -62,8 +87,8 @@ public class OpeningBalancesServiceTests
     public async Task CreateAsync_UnknownAccount_ThrowsReferenceNotFound()
     {
         var setup = Build();
-        var ex = await Assert.ThrowsAsync<OpeningBalanceReferenceNotFoundException>(() =>
-            setup.Service.CreateAsync(CompanyId, Request(setup, accountPublicId: Guid.NewGuid()), CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<OpeningBalanceReferenceNotFoundException>(() => setup.Service.CreateAsync(CompanyId,
+            Request(setup, [new(Guid.NewGuid(), 10m, 0m), new(setup.Capital.PublicId, 0m, 10m)]), CancellationToken.None));
         Assert.Equal(OpeningBalanceReference.Account, ex.Reference);
     }
 
@@ -79,9 +104,9 @@ public class OpeningBalancesServiceTests
     [Fact]
     public async Task CreateAsync_GroupingAccount_ThrowsAccountDoesNotAllowPosting()
     {
-        var setup = Build(accountAllowsPosting: false);
-        await Assert.ThrowsAsync<AccountDoesNotAllowPostingException>(() =>
-            setup.Service.CreateAsync(CompanyId, Request(setup), CancellationToken.None));
+        var setup = Build();
+        await Assert.ThrowsAsync<AccountDoesNotAllowPostingException>(() => setup.Service.CreateAsync(CompanyId,
+            Request(setup, [new(setup.Grouping.PublicId, 10m, 0m), new(setup.Capital.PublicId, 0m, 10m)]), CancellationToken.None));
         Assert.Empty(setup.OpeningBalances.OpeningBalances);
     }
 

@@ -94,14 +94,14 @@ Todas las rutas de empresa (`/api/companies/{companyPublicId}/...`) exigen JWT y
 | POST | `/accounting-periods/{publicId}/reopen-requests` | `reason` | A, C |
 | POST | `/period-reopen-requests/{publicId}/resolution` | `approve`, `notes?` (nadie resuelve su propia solicitud) | A |
 | GET | `/opening-balances` | `period` (obligatorio) | A, C, V |
-| POST | `/opening-balances` | `accountingPeriodPublicId`, `accountPublicId`, `currencyCode`, `debitAmount` o `creditAmount` (solo período abierto, uno por cuenta y período) | A |
+| POST | `/opening-balances` | Apertura en bloque: `accountingPeriodPublicId`, `currencyCode`, `lines[]` con `accountPublicId` y `debitAmount` o `creditAmount`. Debe cuadrar, solo en período abierto, una sola por empresa | A |
 | GET | `/journal-entries` | `period`, `voucherType`, `status`, `from`, `to`, `account`, `q` | A, C, V |
 | GET | `/journal-entries/{publicId}` | — (líneas con código y nombre de cuenta) | A, C, V |
 | POST | `/journal-entries` | cabecera + líneas en **una sola moneda**, débitos = créditos | A, C |
 | POST | `/journal-entries/{publicId}/reversal` | `entryDate`, `description` | A, C |
-| GET | `/accounting-periods/{periodPublicId}/accounts/{accountPublicId}/balance-snapshot` | — (movimientos y saldo inicial por separado) | A, C, V |
+| GET | `/accounting-periods/{periodPublicId}/accounts/{accountPublicId}/balance-snapshot` | — (movimientos y saldo inicial arrastrado, por separado) | A, C, V |
 | POST | `/accounting-periods/{periodPublicId}/accounts/{accountPublicId}/balance-snapshot/recalculation` | — | A, C |
-| GET | `/trial-balance` | `period` (obligatorio); devuelve también `totals` del período completo | A, C, V |
+| GET | `/trial-balance` | `period` (obligatorio); el saldo inicial incluye la apertura y los movimientos de períodos anteriores; devuelve también `totals` del período completo | A, C, V |
 | GET | `/audit-trail` | `entry`, `operation`, `from`, `to` (fechas UTC) | A, C, V |
 | GET | `/api/currencies` (catálogo global) | `isActive` | autenticado |
 | GET | `/api/exchange-rates` (catálogo global) | `from`, `to`, `date` | autenticado |

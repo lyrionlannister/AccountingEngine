@@ -24,6 +24,7 @@ public static class DependencyInjection
 
         services.AddScoped<LoginService>();
         services.AddScoped<LogoutService>();
+        services.AddScoped<CurrentUserService>();
 
         services.AddHostedService<RedisSessionExpiryListener>();
 

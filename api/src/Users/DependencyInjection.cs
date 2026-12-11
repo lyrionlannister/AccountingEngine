@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<IUserRepositoryFactory, UserRepositoryFactory>();
         services.AddScoped<RegisterUserService>();
         services.AddScoped<FindUserCredentialsService>();
+        services.AddScoped<FindUserEmailService>();
 
         return services;
     }

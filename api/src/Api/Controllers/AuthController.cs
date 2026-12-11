@@ -19,13 +19,20 @@ public sealed class AuthController : ControllerBase
 {
     private readonly LoginService _login;
     private readonly LogoutService _logout;
+    private readonly CurrentUserService _currentUser;
     private readonly JwtTokenIssuer _tokens;
     private readonly LoginAccountRateLimiter _accountRateLimiter;
 
-    public AuthController(LoginService login, LogoutService logout, JwtTokenIssuer tokens, LoginAccountRateLimiter accountRateLimiter)
+    public AuthController(
+        LoginService login,
+        LogoutService logout,
+        CurrentUserService currentUser,
+        JwtTokenIssuer tokens,
+        LoginAccountRateLimiter accountRateLimiter)
     {
         _login = login;
         _logout = logout;
+        _currentUser = currentUser;
         _tokens = tokens;
         _accountRateLimiter = accountRateLimiter;
     }
@@ -61,6 +68,27 @@ public sealed class AuthController : ControllerBase
         AuthCookie.Append(Response, accessToken);
 
         return Ok(new LoginResponse(AuthCookie.IsDesktopClient(Request) ? accessToken : null, result.Memberships));
+    }
+
+    public sealed record MeResponse(
+        long UserId,
+        string Email,
+        IReadOnlyList<MembershipSummary> Memberships,
+        DateTimeOffset ExpiresAt);
+
+    // La web no puede leer la cookie HttpOnly: aquí obtiene quién es y cuándo vence el JWT.
+    [HttpGet("me")]
+    [Authorize]
+    public async Task<ActionResult<MeResponse>> Me(CancellationToken cancellationToken)
+    {
+        var userId = long.Parse(User.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
+        var expiresAt = DateTimeOffset.FromUnixTimeSeconds(long.Parse(User.FindFirstValue(JwtRegisteredClaimNames.Exp)!));
+
+        var user = await _currentUser.FindAsync(userId, cancellationToken);
+        if (user is null)
+            return Unauthorized();
+
+        return Ok(new MeResponse(user.UserId, user.Email, user.Memberships, expiresAt));
     }
 
     [HttpPost("logout")]

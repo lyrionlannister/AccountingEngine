@@ -192,6 +192,35 @@ public sealed class AuthEndpointTests : IClassFixture<AuthApiFactory>
     }
 
     [Fact]
+    public async Task Me_WithSessionCookie_ReturnsEmailMembershipsAndTokenExpiry()
+    {
+        const string email = "me-endpoint@acme.test";
+        await RegisterUserAsync(email, "s3cret-password");
+        using var client = CreateHttpsClient();
+        var before = DateTimeOffset.UtcNow;
+        (await client.SendAsync(LoginRequestFrom(email, "s3cret-password"))).EnsureSuccessStatusCode();
+
+        var response = await client.GetAsync("/api/auth/me");
+
+        response.EnsureSuccessStatusCode();
+        var me = await response.Content.ReadFromJsonAsync<AuthController.MeResponse>();
+        Assert.Equal(email, me!.Email);
+        Assert.True(me.UserId > 0);
+        Assert.Empty(me.Memberships);
+        Assert.InRange(me.ExpiresAt, before.AddMinutes(59), before.AddMinutes(61));
+    }
+
+    [Fact]
+    public async Task Me_WithoutSession_Returns401()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/api/auth/me");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Logout_RevokesSession_SubsequentAuthenticatedRequestReturns401()
     {
         const string email = "logout-revokes@acme.test";

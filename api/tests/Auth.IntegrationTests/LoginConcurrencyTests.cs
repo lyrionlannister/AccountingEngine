@@ -50,7 +50,8 @@ public sealed class LoginConcurrencyTests : IAsyncLifetime
         return new LoginService(
             new FindUserCredentialsService(new UserRepository(database.NewUsersContext())),
             sessionStore,
-            new ListMembershipsForUserService(new MembershipRepository(companiesContext), new CompanyRepository(companiesContext)));
+            new ListMembershipsForUserService(new MembershipRepository(companiesContext), new CompanyRepository(companiesContext)),
+            new SystemAuditWriter(database.NewAuthContext()));
     }
 
     [Fact]

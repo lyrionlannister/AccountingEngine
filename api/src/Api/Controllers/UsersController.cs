@@ -58,7 +58,8 @@ public sealed class UsersController : ControllerBase
     public async Task<ActionResult<RegisterResponse>> Register([FromBody] RegisterBody body, CancellationToken cancellationToken)
     {
         var result = await _register.RegisterAsync(
-            new RegisterTenantWithOwnerRequest(body.Email, body.Password, body.TenantName, body.CompanyName, body.CountryCode),
+            new RegisterTenantWithOwnerRequest(
+                body.Email, body.Password, body.TenantName, body.CompanyName, body.CountryCode, ClientIp.From(HttpContext)),
             cancellationToken);
 
         var accessToken = await TryOpenSessionAsync(body, cancellationToken);

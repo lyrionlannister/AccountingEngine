@@ -1,6 +1,7 @@
 using Companies.Domain;
 using Companies.Domain.Enums;
 using Companies.DTOs;
+using Shared.Auditing;
 using Users.DTOs;
 using Users.Services;
 
@@ -10,11 +11,14 @@ public sealed class RegisterTenantWithOwnerService
 {
     private readonly ITenantRepository _tenants;
     private readonly IUserRepositoryFactory _userRepositoryFactory;
+    private readonly ISystemAuditWriter _audit;
 
-    public RegisterTenantWithOwnerService(ITenantRepository tenants, IUserRepositoryFactory userRepositoryFactory)
+    public RegisterTenantWithOwnerService(
+        ITenantRepository tenants, IUserRepositoryFactory userRepositoryFactory, ISystemAuditWriter audit)
     {
         _tenants = tenants;
         _userRepositoryFactory = userRepositoryFactory;
+        _audit = audit;
     }
 
     public async Task<RegisterTenantWithOwnerResult> RegisterAsync(
@@ -34,7 +38,13 @@ public sealed class RegisterTenantWithOwnerService
             createTenant: () => Tenant.Create(request.TenantName),
             createCompany: tenantId => Company.Create(tenantId, request.CompanyName, request.CountryCode),
             createMembership: companyId => Membership.Create(ownerUserId, companyId, CompanyMembershipRole.Admin, DateTimeOffset.UtcNow),
-            cancellationToken);
+            cancellationToken,
+            // Si la auditoría falla, el alta completa se revierte: no hay cuentas sin su evento de registro.
+            beforeCommit: (connection, transaction, companyId, ct) => _audit.WriteAsync(
+                new SystemAuditEvent(
+                    SystemAuditEventType.UserRegistered, ownerUserId, request.Email, ownerUserId, request.Email, companyId, request.Ip,
+                    new Dictionary<string, string> { ["empresa"] = request.CompanyName, ["grupo"] = request.TenantName }),
+                connection, transaction, ct));
 
         return new RegisterTenantWithOwnerResult(
             result.OwnerPublicId, result.Tenant.PublicId, result.Company.PublicId, result.Membership.PublicId);

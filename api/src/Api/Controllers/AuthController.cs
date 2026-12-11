@@ -94,7 +94,7 @@ public sealed class AuthController : ControllerBase
         var userId = long.Parse(User.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
         var sessionId = Guid.Parse(User.FindFirstValue(SessionClaims.SessionId)!);
 
-        await _logout.LogoutAsync(userId, sessionId, cancellationToken);
+        await _logout.LogoutAsync(userId, sessionId, ClientIp.From(HttpContext), cancellationToken);
         AuthCookie.Clear(Response);
 
         return NoContent();

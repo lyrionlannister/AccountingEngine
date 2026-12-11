@@ -18,5 +18,6 @@ public interface ITenantRepository
         Func<Tenant> createTenant,
         Func<long, Company> createCompany,
         Func<long, Membership> createMembership,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Func<DbConnection, DbTransaction, long, CancellationToken, Task>? beforeCommit = null);
 }

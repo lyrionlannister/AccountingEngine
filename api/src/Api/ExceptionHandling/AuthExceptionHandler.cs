@@ -15,6 +15,10 @@ public sealed class AuthExceptionHandler(ILogger<AuthExceptionHandler> logger) :
                 StatusCodes.Status409Conflict,
                 "Ya existe una sesión activa",
                 "Ya existe una sesión activa. Cierra sesión en tu otro dispositivo para iniciar aquí."),
+            SystemAuditAccessDeniedException => (
+                StatusCodes.Status403Forbidden,
+                "Sin acceso a esta auditoría",
+                "No tienes permiso para consultar esta auditoría del sistema."),
             _ => ((int?)null, (string?)null, (string?)null)
         };
 

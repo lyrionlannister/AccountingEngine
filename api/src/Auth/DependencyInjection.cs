@@ -4,6 +4,7 @@ using Auth.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Shared.Auditing;
 using Shared.Caching;
 
 namespace Auth;
@@ -25,6 +26,10 @@ public static class DependencyInjection
         services.AddScoped<LoginService>();
         services.AddScoped<LogoutService>();
         services.AddScoped<CurrentUserService>();
+
+        services.AddScoped<ISystemAuditWriter, SystemAuditWriter>();
+        services.AddScoped<ISystemAuditReadRepository, SystemAuditReadRepository>();
+        services.AddScoped<SystemAuditQueryService>();
 
         services.AddHostedService<RedisSessionExpiryListener>();
 

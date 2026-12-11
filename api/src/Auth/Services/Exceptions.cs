@@ -19,3 +19,10 @@ public sealed class SessionConflictException : Exception
         RejectedIp = rejectedIp;
     }
 }
+
+public sealed class SystemAuditAccessDeniedException : Exception
+{
+    public SystemAuditAccessDeniedException() : base("Not allowed to read this system audit scope.")
+    {
+    }
+}

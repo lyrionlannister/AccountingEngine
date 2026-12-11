@@ -39,6 +39,19 @@ const unexpectedResponseMessage = (status: number): string =>
     ? `El servidor no está disponible en este momento (código ${status}). Espera unos minutos e intenta de nuevo; si sigue, avisa a soporte.`
     : `El servidor respondió de forma inesperada (código ${status}). Intenta de nuevo en unos minutos; si el problema sigue, avisa a soporte.`
 
+let lastAuthenticatedActivity: number | null = null
+
+/**
+ * Momento (ms) de la última respuesta autenticada que no fue 401. El API desliza la sesión del servidor con cada una,
+ * así que de aquí sale cuánto falta para que venza por inactividad.
+ */
+export const getLastAuthenticatedActivity = (): number | null => lastAuthenticatedActivity
+
+/** Para la sesión nueva (login) o para las pruebas. */
+export const markAuthenticatedActivity = (at: number | null = Date.now()): void => {
+  lastAuthenticatedActivity = at
+}
+
 /**
  * Registra qué hacer cuando una petición autenticada recibe 401 (token vencido o sesión revocada).
  * Una petición sin token (el login) nunca lo dispara: su 401 es "credenciales inválidas".
@@ -93,6 +106,7 @@ const request = async <TResponse>(method: 'GET' | 'POST', path: string, options:
       throw new ApiError(0, NETWORK_ERROR_MESSAGE)
     }
 
+    if (options.accessToken && response.status !== 401) lastAuthenticatedActivity = Date.now()
     if (response.status === 204) return undefined as TResponse
 
     const parsed = parseBody(text)

@@ -3,7 +3,9 @@ import {
   ApiError,
   NETWORK_ERROR_MESSAGE,
   REQUEST_TIMEOUT_MS,
+  SESSION_EXPIRED_MESSAGE,
   TIMEOUT_ERROR_MESSAGE,
+  TOO_MANY_REQUESTS_MESSAGE,
   getJson,
   postJson,
   setUnauthorizedHandler,
@@ -36,7 +38,7 @@ describe('http', () => {
     setUnauthorizedHandler(handler)
 
     await expect(getJson('/companies', 'expired')).rejects.toBeInstanceOf(ApiError)
-    await expect(postJson('/companies/x/accounts', {}, 'expired')).rejects.toMatchObject({ status: 401 })
+    await expect(postJson('/companies/x/accounts', {}, 'expired')).rejects.toMatchObject({ status: 401, message: SESSION_EXPIRED_MESSAGE })
     expect(handler).toHaveBeenCalledTimes(2)
   })
 
@@ -133,5 +135,13 @@ describe('http', () => {
 
     await expect(getJson('/companies', 'token-1')).rejects.toMatchObject({ status: 503, message: expect.stringMatching(/código 503/) })
   })
-})
 
+  it('el 429 vacío del limitador de inicio de sesión pide esperar en vez de "intenta de nuevo"', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 429 })))
+
+    await expect(postJson('/auth/login', { email: 'a@b.mx', password: 'x' })).rejects.toMatchObject({
+      status: 429,
+      message: TOO_MANY_REQUESTS_MESSAGE,
+    })
+  })
+})

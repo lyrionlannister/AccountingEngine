@@ -34,10 +34,17 @@ export const TIMEOUT_ERROR_MESSAGE =
 /** Códigos con los que un proxy o balanceador dice que el API no está disponible. */
 const UNAVAILABLE_STATUSES = new Set([502, 503, 504])
 
-const unexpectedResponseMessage = (status: number): string =>
-  UNAVAILABLE_STATUSES.has(status)
+export const TOO_MANY_REQUESTS_MESSAGE =
+  'Se hicieron demasiados intentos seguidos desde esta conexión. Espera unos minutos antes de volver a intentar (el inicio de sesión se libera a los 15 minutos).'
+
+export const SESSION_EXPIRED_MESSAGE = 'Tu sesión venció y no se guardó nada. Vuelve a entrar y repite la acción.'
+
+const unexpectedResponseMessage = (status: number): string => {
+  if (status === 429) return TOO_MANY_REQUESTS_MESSAGE
+  return UNAVAILABLE_STATUSES.has(status)
     ? `El servidor no está disponible en este momento (código ${status}). Espera unos minutos e intenta de nuevo; si sigue, avisa a soporte.`
     : `El servidor respondió de forma inesperada (código ${status}). Intenta de nuevo en unos minutos; si el problema sigue, avisa a soporte.`
+}
 
 let lastAuthenticatedActivity: number | null = null
 
@@ -112,18 +119,16 @@ const request = async <TResponse>(method: 'GET' | 'POST', path: string, options:
     const parsed = parseBody(text)
 
     if (!response.ok) {
-      if (response.status === 401 && options.accessToken) unauthorizedHandler?.()
+      if (response.status === 401 && options.accessToken) {
+        unauthorizedHandler?.()
+        throw new ApiError(401, SESSION_EXPIRED_MESSAGE)
+      }
       if (!parsed.ok) throw new ApiError(response.status, unexpectedResponseMessage(response.status))
 
       const problem = parsed.data as ProblemDetails | undefined
-      if (!problem?.detail && !problem?.title && response.status >= 500) {
-        throw new ApiError(response.status, unexpectedResponseMessage(response.status))
-      }
-      throw new ApiError(
-        response.status,
-        problem?.detail ?? problem?.title ?? 'Ocurrió un error inesperado. Intenta de nuevo.',
-        problem?.errors ?? {},
-      )
+      // Sin detalle ni título (p. ej. el 429 del limitador, que llega vacío) se explica por el código.
+      if (!problem?.detail && !problem?.title) throw new ApiError(response.status, unexpectedResponseMessage(response.status))
+      throw new ApiError(response.status, problem.detail ?? problem.title ?? '', problem.errors ?? {})
     }
 
     if (!parsed.ok) throw new ApiError(response.status, unexpectedResponseMessage(response.status))

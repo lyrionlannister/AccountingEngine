@@ -13,6 +13,12 @@ import { sessionWarning } from '../utils/session-warning'
 
 const TIME = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit' })
 
+/** La hora en es-MX puede terminar en "a.m.": no se le agrega otro punto. */
+const timeSentence = (at: number) => {
+  const time = TIME.format(at)
+  return time.endsWith('.') ? time : `${time}.`
+}
+
 /**
  * Vigila la sesión sin desmontar la pantalla: avisa antes de que venza (por la hora del token o por inactividad) y,
  * si vence, pide volver a entrar en un diálogo encima de lo que se estaba capturando. Tras volver a entrar, lo
@@ -55,7 +61,7 @@ export const SessionMonitor = () => {
         <div role="status" className="pointer-events-auto w-full max-w-2xl shadow-float">
           <Alert
             tone="warning"
-            title={warning.kind === 'token' ? `Tu sesión vence a las ${TIME.format(warning.at)}.` : `Por inactividad, tu sesión se cerrará a las ${TIME.format(warning.at)}.`}
+            title={warning.kind === 'token' ? `Tu sesión vence a las ${timeSentence(warning.at)}` : `Por inactividad, tu sesión se cerrará a las ${timeSentence(warning.at)}`}
             action={
               warning.kind === 'idle' ? (
                 <Button size="sm" variant="secondary" loading={keepingAlive} onClick={keepAlive}>

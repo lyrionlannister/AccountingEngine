@@ -1,15 +1,19 @@
 import type { Account } from '../types/account'
 import type { DraftLine } from '../types/journal-draft'
-import { toCents } from './formatters'
+import { parseAmount } from './parse-amount'
 
-/** Importe capturado a centavos; vacío o inválido cuenta como 0. Acepta coma de miles ("1,500.50"). */
-export const amountToCents = (text: string): number => {
-  const value = Number(text.replace(/,/g, '').trim())
-  return Number.isFinite(value) && value > 0 ? toCents(value) : 0
-}
+/** Importe capturado a centavos; vacío o inválido cuenta como 0 (el error lo reporta `lineError`). */
+export const amountToCents = (text: string): number => parseAmount(text).cents
+
+/** Por qué no se acepta el importe del debe o del haber, o null si se puede leer. */
+export const amountError = (text: string): string | null => parseAmount(text).error
 
 /** Error de una línea, o null si es válida. Una línea sin cuenta ni importes todavía no se juzga. */
 export const lineError = (line: DraftLine, account: Account | undefined): string | null => {
+  const debitError = amountError(line.debit)
+  if (debitError) return `Debe: ${debitError}`
+  const creditError = amountError(line.credit)
+  if (creditError) return `Haber: ${creditError}`
   const debit = amountToCents(line.debit)
   const credit = amountToCents(line.credit)
   if (!line.accountPublicId && debit === 0 && credit === 0) return null

@@ -20,7 +20,13 @@ public sealed class AuthService : IAuthService
 
     public async Task LoginAsync(string email, string password, CancellationToken cancellationToken)
     {
-        var response = await _http.PostAsJsonAsync("auth/login", new { email, password }, JsonDefaults.Options, cancellationToken);
+        // El API solo devuelve el token en el cuerpo al cliente de escritorio; el navegador lo recibe en cookie HttpOnly.
+        using var request = new HttpRequestMessage(HttpMethod.Post, "auth/login")
+        {
+            Content = JsonContent.Create(new { email, password }, options: JsonDefaults.Options)
+        };
+        request.Headers.Add("X-Client", "desktop");
+        var response = await _http.SendAsync(request, cancellationToken);
         await response.EnsureApiSuccessAsync(cancellationToken);
 
         var session = await response.Content.ReadFromJsonAsync<Session>(JsonDefaults.Options, cancellationToken)

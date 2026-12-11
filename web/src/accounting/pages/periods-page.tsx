@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarCheck, Lock } from 'lucide-react'
+import { CalendarCheck, CalendarPlus, Lock } from 'lucide-react'
 import { useAuth } from '../../auth/hooks/use-auth'
 import { isAdmin } from '../../companies/utils/role-permissions'
 import { DataPanel } from '../../layout/components/data-panel'
@@ -9,6 +9,7 @@ import { Badge } from '../../ui/components/badge'
 import { Button } from '../../ui/components/button'
 import { CloseFiscalYearDialog } from '../components/close-fiscal-year-dialog'
 import { ClosePeriodDialog } from '../components/close-period-dialog'
+import { CreatePeriodDialog } from '../components/create-period-dialog'
 import { Table } from '../../ui/components/table'
 import { PERIOD_STATUS_LABELS, PERIOD_STATUS_TONES } from '../constants/period-labels'
 import { useCurrentPeriod } from '../hooks/use-current-period'
@@ -19,7 +20,8 @@ import { formatDate } from '../utils/formatters'
 import { closableYears } from '../utils/fiscal-years'
 
 export const PeriodsPage = () => {
-  const { periods, loading, error, reload } = useCurrentPeriod()
+  const { periods, loading, error, reload, setCurrent } = useCurrentPeriod()
+  const [creating, setCreating] = useState(false)
   const { activeCompany } = useAuth()
   const [closing, setClosing] = useState<AccountingPeriod | null>(null)
   const [closingYear, setClosingYear] = useState(false)
@@ -36,11 +38,19 @@ export const PeriodsPage = () => {
         title="Períodos contables"
         description="Rango de fechas y estado de cada período."
         actions={
-          admin && years.length > 0 ? (
-            <Button size="md" variant="danger-secondary" onClick={() => setClosingYear(true)}>
-              <CalendarCheck className="size-3.5" aria-hidden />
-              Cerrar ejercicio
-            </Button>
+          admin ? (
+            <>
+              {years.length > 0 && (
+                <Button size="md" variant="danger-secondary" onClick={() => setClosingYear(true)}>
+                  <CalendarCheck className="size-3.5" aria-hidden />
+                  Cerrar ejercicio
+                </Button>
+              )}
+              <Button size="md" variant="primary" onClick={() => setCreating(true)}>
+                <CalendarPlus className="size-3.5" aria-hidden />
+                Nuevo período
+              </Button>
+            </>
           ) : undefined
         }
       />
@@ -102,6 +112,18 @@ export const PeriodsPage = () => {
             rowKey={(c) => c.publicId}
           />
         </DataPanel>
+      )}
+
+      {creating && (
+        <CreatePeriodDialog
+          periods={periods}
+          onClose={() => setCreating(false)}
+          onCreated={(period) => {
+            setCreating(false)
+            setCurrent(period.publicId)
+            reload()
+          }}
+        />
       )}
 
       {closingYear && (

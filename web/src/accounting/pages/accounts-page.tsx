@@ -1,3 +1,7 @@
+import { useState } from 'react'
+import { Plus } from 'lucide-react'
+import { useAuth } from '../../auth/hooks/use-auth'
+import { isAdmin } from '../../companies/utils/role-permissions'
 import { DataPanel } from '../../layout/components/data-panel'
 import { PageTitle } from '../../layout/components/page-title'
 import { QueryBoundary } from '../../layout/components/query-boundary'
@@ -6,10 +10,12 @@ import { useQueryParams } from '../../lib/hooks/use-query-params'
 import type { PagedResult } from '../../lib/types/paged-result'
 import { buildPath } from '../../lib/utils/build-path'
 import { Badge } from '../../ui/components/badge'
+import { Button } from '../../ui/components/button'
 import { Field } from '../../ui/components/field'
 import { Pagination } from '../../ui/components/pagination'
 import { Select } from '../../ui/components/select'
 import { Table } from '../../ui/components/table'
+import { CreateAccountDialog } from '../components/create-account-dialog'
 import { ACCOUNT_NATURE_LABELS, ACCOUNT_TYPE_LABELS } from '../constants/account-labels'
 import { ACCOUNTS_PAGE_SIZE } from '../constants/page-sizes'
 import type { Account } from '../types/account'
@@ -19,6 +25,9 @@ export const AccountsPage = () => {
   const nature = get('nature')
   const type = get('type')
   const isActive = get('isActive')
+  const { activeCompany } = useAuth()
+  const admin = isAdmin(activeCompany)
+  const [creating, setCreating] = useState(false)
 
   const { data, error, loading, reload } = useApiQuery<PagedResult<Account>>(
     buildPath('/accounts', { page, pageSize: ACCOUNTS_PAGE_SIZE, nature, type, isActive }),
@@ -26,7 +35,19 @@ export const AccountsPage = () => {
 
   return (
     <div className="grid content-start gap-5">
-      <PageTitle section="Contabilidad" title="Catálogo de cuentas" description="Cuentas de la empresa, ordenadas por código." />
+      <PageTitle
+        section="Contabilidad"
+        title="Catálogo de cuentas"
+        description="Cuentas de la empresa, ordenadas por código."
+        actions={
+          admin ? (
+            <Button size="md" variant="primary" onClick={() => setCreating(true)}>
+              <Plus className="size-3.5" aria-hidden />
+              Nueva cuenta
+            </Button>
+          ) : undefined
+        }
+      />
 
       <DataPanel
         toolbar={
@@ -86,6 +107,16 @@ export const AccountsPage = () => {
           />
         </QueryBoundary>
       </DataPanel>
+
+      {creating && (
+        <CreateAccountDialog
+          onClose={() => setCreating(false)}
+          onCreated={() => {
+            setCreating(false)
+            reload()
+          }}
+        />
+      )}
     </div>
   )
 }

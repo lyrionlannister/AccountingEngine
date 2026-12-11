@@ -58,6 +58,7 @@ export const NewJournalEntryPage = () => {
   const [today] = useState(localToday)
   const [currencyCode, setCurrencyCode] = useState('')
   const [description, setDescription] = useState('')
+  const [folio, setFolio] = useState('')
   const [lines, setLines] = useState<DraftLine[]>([newDraftLine(1), newDraftLine(2)])
   const [nextKey, setNextKey] = useState(3)
   const [submitting, setSubmitting] = useState(false)
@@ -65,6 +66,8 @@ export const NewJournalEntryPage = () => {
 
   // Valores efectivos: lo elegido por el usuario o un valor por defecto razonable.
   const effectiveVoucherTypeId = voucherTypeId || voucherTypes[0]?.publicId || ''
+  const manualNumbering = voucherTypes.find((v) => v.publicId === effectiveVoucherTypeId)?.numberingMode === 'Manual'
+  const folioValid = !manualNumbering || /^[1-9]\d{0,17}$/.test(folio.trim())
   const effectivePeriod = openPeriods.find((p) => p.publicId === periodId) ?? (current?.status === 'Open' ? current : openPeriods.at(-1))
   const effectiveDate = entryDate || defaultEntryDate(effectivePeriod, today)
   const preferredCurrency = (company && DEFAULT_CURRENCY_BY_COUNTRY[company.countryCode]) || currencies[0]?.code || ''
@@ -79,6 +82,7 @@ export const NewJournalEntryPage = () => {
     !submitting &&
     Boolean(effectiveVoucherTypeId && effectivePeriod && effectiveCurrency && description.trim()) &&
     dateInPeriod &&
+    folioValid &&
     linesComplete &&
     debitCents > 0 &&
     difference === 0
@@ -132,6 +136,7 @@ export const NewJournalEntryPage = () => {
             creditAmount: amountToCents(l.credit) / 100,
             description: l.description.trim() || null,
           })),
+          ...(manualNumbering ? { sequenceNumber: Number(folio.trim()) } : {}),
         },
         accessToken,
       )
@@ -193,7 +198,17 @@ export const NewJournalEntryPage = () => {
             ))}
           </Select>
         </Field>
-        <Field id="entry-description" label="Descripción" className="md:col-span-4">
+        {manualNumbering && (
+          <Field
+            id="entry-folio"
+            label="Folio"
+            tone={folio && !folioValid ? 'error' : 'default'}
+            help={folio && !folioValid ? 'El folio es un número entero mayor que cero.' : 'Este tipo de comprobante se numera a mano.'}
+          >
+            <Input id="entry-folio" inputMode="numeric" mono value={folio} invalid={Boolean(folio) && !folioValid} onChange={(e) => setFolio(e.target.value)} />
+          </Field>
+        )}
+        <Field id="entry-description" label="Descripción" className={manualNumbering ? 'md:col-span-3' : 'md:col-span-4'}>
           <Input id="entry-description" maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
       </section>

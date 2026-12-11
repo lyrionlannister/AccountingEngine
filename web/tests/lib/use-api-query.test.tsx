@@ -84,4 +84,26 @@ describe('useApiQuery', () => {
     expect(errorSpy).not.toHaveBeenCalled()
     errorSpy.mockRestore()
   })
+
+  it('al reintentar, el error anterior desaparece mientras se vuelve a pedir', async () => {
+    let resolveRetry: (r: Response) => void = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementationOnce(async () => json(500, { title: 'Falló' }))
+        .mockImplementationOnce(() => new Promise<Response>((resolve) => (resolveRetry = resolve))),
+    )
+
+    const { result } = renderHook(() => useApiQuery<{ items: number[] }>('/accounts'), { wrapper })
+    await waitFor(() => expect(result.current.error?.message).toBe('Falló'))
+
+    act(() => result.current.reload())
+
+    expect(result.current.error).toBeNull()
+    expect(result.current.loading).toBe(true)
+    await act(async () => resolveRetry(json(200, { items: [2] })))
+    await waitFor(() => expect(result.current.data).toEqual({ items: [2] }))
+  })
 })
+

@@ -23,6 +23,17 @@ type RequestOptions = {
 
 let unauthorizedHandler: (() => void) | null = null
 
+/** Tiempo máximo que se espera una respuesta antes de avisar al usuario, en milisegundos. */
+export const REQUEST_TIMEOUT_MS = 30_000
+
+export const NETWORK_ERROR_MESSAGE = 'No se pudo conectar con el servidor. Revisa tu conexión a internet e intenta de nuevo.'
+
+export const TIMEOUT_ERROR_MESSAGE =
+  'El servidor tardó demasiado en responder. Revisa tu conexión e intenta de nuevo; si ya enviaste un registro, consulta la lista antes de repetirlo.'
+
+const unexpectedResponseMessage = (status: number): string =>
+  `El servidor respondió de forma inesperada (código ${status}). Intenta de nuevo en unos minutos; si el problema sigue, avisa a soporte.`
+
 /**
  * Registra qué hacer cuando una petición autenticada recibe 401 (token vencido o sesión revocada).
  * Una petición sin token (el login) nunca lo dispara: su 401 es "credenciales inválidas".
@@ -31,34 +42,74 @@ export const setUnauthorizedHandler = (handler: (() => void) | null): void => {
   unauthorizedHandler = handler
 }
 
+/** El cuerpo como JSON; `invalid` si no se puede leer así (p. ej. la página HTML de un proxy caído). */
+const parseBody = (text: string): { ok: true; data: unknown } | { ok: false } => {
+  if (!text) return { ok: true, data: undefined }
+  try {
+    return { ok: true, data: JSON.parse(text) }
+  } catch {
+    return { ok: false }
+  }
+}
+
+/**
+ * Llama al API. Siempre falla con ApiError y un mensaje que dice qué pasó y qué hacer: sin conexión, tiempo agotado
+ * (REQUEST_TIMEOUT_MS) o una respuesta que no es JSON. La única excepción es la cancelación pedida por quien llama
+ * (`signal`), que se propaga tal cual para que nadie la muestre como error.
+ */
 const request = async <TResponse>(method: 'GET' | 'POST', path: string, options: RequestOptions): Promise<TResponse> => {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (options.accessToken) headers.Authorization = `Bearer ${options.accessToken}`
 
-  const response = await fetch(`/api${path}`, {
-    method,
-    headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    signal: options.signal,
-  })
+  const controller = new AbortController()
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, REQUEST_TIMEOUT_MS)
+  const onCallerAbort = () => controller.abort()
+  if (options.signal?.aborted) controller.abort()
+  options.signal?.addEventListener('abort', onCallerAbort)
 
-  if (response.status === 204) return undefined as TResponse
+  try {
+    let response: Response
+    let text: string
+    try {
+      response = await fetch(`/api${path}`, {
+        method,
+        headers,
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        signal: controller.signal,
+      })
+      text = response.status === 204 ? '' : await response.text()
+    } catch (err) {
+      if (timedOut) throw new ApiError(0, TIMEOUT_ERROR_MESSAGE)
+      if (options.signal?.aborted) throw err
+      throw new ApiError(0, NETWORK_ERROR_MESSAGE)
+    }
 
-  const text = await response.text()
-  const data = text ? JSON.parse(text) : undefined
+    if (response.status === 204) return undefined as TResponse
 
-  if (!response.ok) {
-    if (response.status === 401 && options.accessToken) unauthorizedHandler?.()
+    const parsed = parseBody(text)
 
-    const problem = data as ProblemDetails | undefined
-    throw new ApiError(
-      response.status,
-      problem?.detail ?? problem?.title ?? 'Ocurrió un error inesperado. Intenta de nuevo.',
-      problem?.errors ?? {},
-    )
+    if (!response.ok) {
+      if (response.status === 401 && options.accessToken) unauthorizedHandler?.()
+      if (!parsed.ok) throw new ApiError(response.status, unexpectedResponseMessage(response.status))
+
+      const problem = parsed.data as ProblemDetails | undefined
+      throw new ApiError(
+        response.status,
+        problem?.detail ?? problem?.title ?? 'Ocurrió un error inesperado. Intenta de nuevo.',
+        problem?.errors ?? {},
+      )
+    }
+
+    if (!parsed.ok) throw new ApiError(response.status, unexpectedResponseMessage(response.status))
+    return parsed.data as TResponse
+  } finally {
+    clearTimeout(timer)
+    options.signal?.removeEventListener('abort', onCallerAbort)
   }
-
-  return data as TResponse
 }
 
 export const getJson = <TResponse>(path: string, accessToken: string, signal?: AbortSignal): Promise<TResponse> =>

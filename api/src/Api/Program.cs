@@ -129,6 +129,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseMiddleware<OriginCheckMiddleware>();
 app.UseRateLimiter();
 
 app.UseAuthentication();

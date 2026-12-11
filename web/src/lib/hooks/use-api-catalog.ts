@@ -5,16 +5,18 @@ import type { ApiCatalogState } from '../types/api-catalog-state'
 import type { ApiQueryOptions } from '../types/api-query-options'
 import type { PagedResult } from '../types/paged-result'
 import { buildPath } from '../utils/build-path'
+import { useRevalidateOnFocus } from './use-revalidate-on-focus'
 
 /** Máximo que el API entrega por página (D-02). */
 export const CATALOG_FETCH_PAGE_SIZE = 100
 
-type CatalogResult<T> = { key: string; items: T[]; error: ApiError | null }
+type CatalogResult<T> = { key: string; reloadToken: number; items: T[]; error: ApiError | null; loadedAt: number }
 
 /**
  * Catálogo completo para un selector de captura: pide la primera página al máximo del contrato y, si hay más, las
  * demás en paralelo. Todo o nada: si una página falla no se ofrece un catálogo incompleto, se devuelve el error
- * para que la pantalla lo avise y ofrezca reintentar. `path` es relativo a la empresa activa salvo con `global`.
+ * para que la pantalla lo avise y ofrezca reintentar. En una recarga se conservan los registros anteriores hasta que
+ * llegan los nuevos. `path` es relativo a la empresa activa salvo con `global`.
  */
 export const useApiCatalog = <T,>(
   path: string | null,
@@ -29,7 +31,7 @@ export const useApiCatalog = <T,>(
   const basePath =
     path === null || !accessToken ? null : options.global ? path : companyPublicId ? `/companies/${companyPublicId}${path}` : null
   const paramsKey = JSON.stringify(params)
-  const key = basePath === null ? null : `${basePath}|${paramsKey}|${reloadToken}`
+  const key = basePath === null ? null : `${basePath}|${paramsKey}`
 
   useEffect(() => {
     if (basePath === null || key === null || !accessToken) return
@@ -49,20 +51,28 @@ export const useApiCatalog = <T,>(
 
     load()
       .then((items) => {
-        if (!controller.signal.aborted) setResult({ key, items, error: null })
+        if (!controller.signal.aborted) setResult({ key, reloadToken, items, error: null, loadedAt: Date.now() })
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return
         const error = err instanceof ApiError ? err : new ApiError(0, NETWORK_ERROR_MESSAGE)
-        setResult({ key, items: [], error })
+        setResult({ key, reloadToken, items: [], error, loadedAt: Date.now() })
       })
 
     return () => controller.abort()
-  }, [basePath, paramsKey, key, accessToken])
+  }, [basePath, paramsKey, key, accessToken, reloadToken])
 
   const reload = useCallback(() => setReloadToken((n) => n + 1), [])
 
   const current = result !== null && result.key === key ? result : null
-  const loading = key !== null && current === null
-  return { items: current?.items ?? [], loading, error: current?.error ?? null, reload }
+  const loading = key !== null && (current === null || current.reloadToken !== reloadToken)
+  useRevalidateOnFocus(reload, current?.loadedAt ?? null, !loading)
+
+  return {
+    items: current?.items ?? [],
+    loading,
+    error: loading ? null : (current?.error ?? null),
+    reload,
+    loadedAt: current?.loadedAt ?? null,
+  }
 }

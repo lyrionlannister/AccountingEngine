@@ -33,3 +33,8 @@ const DATE_TIME_FORMATTER = new Intl.DateTimeFormat('es-MX', { day: '2-digit', m
 
 /** Momento de un evento (ISO con zona) en la hora local de quien consulta. */
 export const formatDateTime = (isoDateTime: string): string => DATE_TIME_FORMATTER.format(new Date(isoDateTime))
+
+const TIME_FORMATTER = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit' })
+
+/** Hora local (HH:MM) de un instante en milisegundos. */
+export const formatTime = (epochMs: number): string => TIME_FORMATTER.format(new Date(epochMs))

@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { setUnauthorizedHandler } from '../../lib/http'
+import { markAuthenticatedActivity, setUnauthorizedHandler } from '../../lib/http'
 import { login as loginRequest, logout as logoutRequest } from '../utils/auth-api'
 import { clearStoredSession, readStoredSession, writeStoredSession } from '../utils/session-storage'
+import { readTokenClaims } from '../utils/token-claims'
 import { AuthContext } from '../hooks/use-auth'
 import type { LoginRequest, Session } from '../types/auth'
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [session, setSession] = useState<Session | null>(() => readStoredSession())
+  const [sessionExpired, setSessionExpired] = useState(false)
 
-  // Un 401 en cualquier petición autenticada cierra la sesión local; ProtectedRoute lleva a /login.
+  // Un 401 en una petición autenticada no desmonta la pantalla: se pide volver a entrar encima de ella, para no perder
+  // lo capturado (SessionMonitor). Salir sí limpia la sesión y ProtectedRoute lleva a /login.
   useEffect(() => {
-    setUnauthorizedHandler(() => {
-      clearStoredSession()
-      setSession(null)
-    })
+    setUnauthorizedHandler(() => setSessionExpired(true))
     return () => setUnauthorizedHandler(null)
   }, [])
 
@@ -26,18 +26,43 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const login = useCallback(
     async (request: LoginRequest) => {
       const response = await loginRequest(request)
+      markAuthenticatedActivity()
+      setSessionExpired(false)
       updateSession({
         accessToken: response.accessToken,
         memberships: response.memberships,
         // Con una sola empresa no hay nada que elegir.
         activeCompanyPublicId: response.memberships.length === 1 ? response.memberships[0].companyPublicId : null,
+        email: request.email,
       })
     },
     [updateSession],
   )
 
+  const reauthenticate = useCallback(
+    async (request: LoginRequest) => {
+      const response = await loginRequest(request)
+      markAuthenticatedActivity()
+      const sameUser = session !== null && readTokenClaims(session.accessToken).sub === readTokenClaims(response.accessToken).sub
+      const keepCompany =
+        sameUser && session?.activeCompanyPublicId && response.memberships.some((m) => m.companyPublicId === session.activeCompanyPublicId)
+      updateSession({
+        accessToken: response.accessToken,
+        memberships: response.memberships,
+        activeCompanyPublicId: keepCompany
+          ? session!.activeCompanyPublicId
+          : response.memberships.length === 1
+            ? response.memberships[0].companyPublicId
+            : null,
+        email: request.email,
+      })
+      setSessionExpired(false)
+    },
+    [session, updateSession],
+  )
+
   const logout = useCallback(async () => {
-    if (session) {
+    if (session && !sessionExpired) {
       try {
         await logoutRequest(session.accessToken)
       } catch {
@@ -45,8 +70,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     }
     clearStoredSession()
+    markAuthenticatedActivity(null)
+    setSessionExpired(false)
     setSession(null)
-  }, [session])
+  }, [session, sessionExpired])
 
   const selectCompany = useCallback(
     (companyPublicId: string) => {
@@ -59,6 +86,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const clearActiveCompany = useCallback(() => {
     if (session) updateSession({ ...session, activeCompanyPublicId: null })
   }, [session, updateSession])
+
+  const expireSession = useCallback(() => setSessionExpired(true), [])
 
   const activeCompany = useMemo(
     () => session?.memberships.find((m) => m.companyPublicId === session.activeCompanyPublicId) ?? null,
@@ -76,6 +105,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         logout,
         selectCompany,
         clearActiveCompany,
+        email: session?.email ?? null,
+        sessionExpired,
+        reauthenticate,
+        expireSession,
       }}
     >
       {children}

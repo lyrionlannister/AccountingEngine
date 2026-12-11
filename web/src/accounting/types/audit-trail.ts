@@ -1,0 +1,47 @@
+export type AuditOperation =
+  | 'JournalEntryPosted'
+  | 'JournalEntryReversed'
+  | 'PeriodClosed'
+  | 'PeriodReopenRequested'
+  | 'PeriodReopenResolved'
+  | 'AccountBalanceRecalculated'
+  | 'AccountCreated'
+  | 'CostCenterCreated'
+  | 'PartyCreated'
+  | 'VoucherTypeCreated'
+  | 'AccountingPeriodCreated'
+  | 'OpeningBalanceCreated'
+  | 'FiscalYearClosed'
+
+export type AuditTrailEntry = {
+  publicId: string
+  operation: AuditOperation
+  actor: string
+  occurredAt: string
+  notes: string | null
+  journalEntryPublicId: string | null
+  accountingPeriodPublicId: string | null
+  periodReopenRequestPublicId: string | null
+  accountPublicId: string | null
+  costCenterPublicId: string | null
+  partyPublicId: string | null
+  voucherTypePublicId: string | null
+  fiscalYearClosingPublicId: string | null
+}
+
+/** Solicitud de reapertura todavía sin resolver, reconstruida desde la auditoría. */
+export type PendingReopenRequest = {
+  publicId: string
+  requestedBy: string
+  requestedAt: string
+}
+
+export type PeriodReopenRequestResult = {
+  publicId: string
+  status: 'Pending' | 'Approved' | 'Rejected'
+  requestedBy: string
+  requestedAt: string
+  resolvedBy: string | null
+  resolvedAt: string | null
+  resolutionNotes: string | null
+}

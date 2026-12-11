@@ -6,4 +6,6 @@ export type ApiQueryResult<T> = {
   reloadToken: number
   data: T | null
   error: ApiError | null
+  /** Cuándo llegó la respuesta (ms desde epoch). */
+  loadedAt: number
 }

@@ -1,4 +1,4 @@
-import { BookText, ListTree, Plus, Scale } from 'lucide-react'
+import { BookText, ListTree, Plus, RefreshCw, Scale } from 'lucide-react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/hooks/use-auth'
 import { useActiveCompany } from '../../companies/hooks/use-active-company'
@@ -6,7 +6,9 @@ import { canPostEntries } from '../../companies/utils/role-permissions'
 import { Card } from '../../layout/components/card'
 import { PageTitle } from '../../layout/components/page-title'
 import { QueryBoundary } from '../../layout/components/query-boundary'
+import { useApiCatalog } from '../../lib/hooks/use-api-catalog'
 import { useApiQuery } from '../../lib/hooks/use-api-query'
+import { Button } from '../../ui/components/button'
 import type { PagedResult } from '../../lib/types/paged-result'
 import { buildPath } from '../../lib/utils/build-path'
 import { Alert } from '../../ui/components/alert'
@@ -14,11 +16,11 @@ import { Badge } from '../../ui/components/badge'
 import { BUTTON_BASE, BUTTON_SIZE_CLASSES, BUTTON_VARIANT_CLASSES } from '../../ui/constants/button-styles'
 import { KpiCard } from '../components/kpi-card'
 import { JOURNAL_ENTRY_STATUS_LABELS, JOURNAL_ENTRY_STATUS_TONES } from '../constants/journal-entry-labels'
-import { RECENT_ENTRIES_COUNT, TRIAL_BALANCE_PAGE_SIZE } from '../constants/page-sizes'
+import { RECENT_ENTRIES_COUNT } from '../constants/page-sizes'
 import { useCurrentPeriod } from '../hooks/use-current-period'
 import type { JournalEntryListItem } from '../types/journal-entry'
-import type { TrialBalanceResult } from '../types/trial-balance'
-import { formatDate } from '../utils/formatters'
+import type { TrialBalanceLine } from '../types/trial-balance'
+import { formatDate, formatTime } from '../utils/formatters'
 import { incomeKpis } from '../utils/income-kpis'
 
 export const PanelPage = () => {
@@ -27,15 +29,22 @@ export const PanelPage = () => {
   const { current } = useCurrentPeriod()
   const period = current?.publicId
 
-  const balance = useApiQuery<TrialBalanceResult>(
-    period ? buildPath('/trial-balance', { period, page: 1, pageSize: TRIAL_BALANCE_PAGE_SIZE }) : null,
-  )
+  // La balanza completa (todas las páginas): con más de 100 cuentas los indicadores no pueden salir de una sola.
+  const balance = useApiCatalog<TrialBalanceLine>(period ? '/trial-balance' : null, { period })
   const recent = useApiQuery<PagedResult<JournalEntryListItem>>(
     period ? buildPath('/journal-entries', { page: 1, pageSize: RECENT_ENTRIES_COUNT, period }) : null,
   )
 
   const quickLink = `${BUTTON_BASE} ${BUTTON_VARIANT_CLASSES.secondary} ${BUTTON_SIZE_CLASSES.md} no-underline`
-  const kpis = balance.data && balance.data.totalPages <= 1 ? incomeKpis(balance.data.items) : null
+  const kpis = balance.loadedAt !== null && !balance.error ? incomeKpis(balance.items) : null
+  const pendingRecalculation = balance.items.some((l) => l.calculatedAt === null && (l.type === 'Revenue' || l.type === 'Expense'))
+  const refreshing = balance.loading || recent.loading
+  const refresh = () => {
+    balance.reload()
+    recent.reload()
+  }
+  const loadedAt = [balance.loadedAt, recent.loadedAt].filter((t): t is number => t !== null)
+  const updatedAt = loadedAt.length === 2 ? Math.min(...loadedAt) : null
 
   return (
     <div className="grid content-start gap-5">
@@ -45,6 +54,15 @@ export const PanelPage = () => {
         description={current ? `${current.name} · ingresos, gastos y ${terms.entries.toLowerCase()} recientes` : 'Sin períodos contables'}
         actions={
           <>
+            {current && (
+              <span className="flex items-center gap-2 text-[11.5px] text-muted">
+                {updatedAt !== null && <span>Actualizado a las {formatTime(updatedAt)}</span>}
+                <Button size="md" variant="ghost" onClick={refresh} loading={refreshing} aria-label="Actualizar panel">
+                  <RefreshCw className="size-3.5" aria-hidden />
+                  Actualizar
+                </Button>
+              </span>
+            )}
             {canPostEntries(activeCompany) && (
               <Link to="/polizas/nueva" className={quickLink}>
                 <Plus className="size-3.5" aria-hidden />
@@ -63,23 +81,28 @@ export const PanelPage = () => {
         }
       />
 
-      {!current && <Alert tone="info">Crea un período contable para empezar a registrar {terms.entries.toLowerCase()}.</Alert>}
+      {!current && (
+        <Alert tone="info" action={<Link to="/periodos" className={quickLink}>Ir a períodos</Link>}>
+          Crea un período contable para empezar a registrar {terms.entries.toLowerCase()}.
+        </Alert>
+      )}
 
       {current && (
-        <QueryBoundary loading={balance.loading && !balance.data} error={balance.error} onRetry={balance.reload}>
-          {kpis ? (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <KpiCard label="Ingresos del período" cents={kpis.revenueCents} testId="kpi-revenue" />
-              <KpiCard label="Gastos del período" cents={kpis.expenseCents} testId="kpi-expense" />
-              <KpiCard label="Utilidad del período" cents={kpis.profitCents} testId="kpi-profit" />
+        <QueryBoundary loading={balance.loading && balance.loadedAt === null} error={balance.error} onRetry={balance.reload}>
+          {kpis && (
+            <div className="grid gap-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <KpiCard label="Ingresos del período" cents={kpis.revenueCents} testId="kpi-revenue" />
+                <KpiCard label="Gastos del período" cents={kpis.expenseCents} testId="kpi-expense" />
+                <KpiCard label="Utilidad del período" cents={kpis.profitCents} testId="kpi-profit" />
+              </div>
+              {pendingRecalculation && (
+                <Alert tone="warning">
+                  Algunas cuentas de ingresos o gastos todavía no tienen su saldo calculado en este período: sus
+                  movimientos aparecen en cero. Consulta la balanza.
+                </Alert>
+              )}
             </div>
-          ) : (
-            balance.data && (
-              <Alert tone="info">
-                La empresa tiene más de 100 cuentas: el panel no calcula los indicadores para no mostrar cifras parciales.
-                Consulta la balanza.
-              </Alert>
-            )
           )}
         </QueryBoundary>
       )}

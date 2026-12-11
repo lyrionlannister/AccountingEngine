@@ -14,6 +14,8 @@ export type PostJournalEntryBody = {
   entryDate: string
   description: string
   lines: PostJournalEntryLineBody[]
+  /** Solo con tipos de comprobante de numeración manual: el folio que captura el usuario. */
+  sequenceNumber?: number
 }
 
 export type ReverseJournalEntryBody = {

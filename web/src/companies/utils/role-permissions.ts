@@ -7,3 +7,6 @@ export const canPostEntries = (membership: MembershipSummary | null): boolean =>
 
 /** Cerrar períodos y dar de alta maestros: solo Admin (D-04). */
 export const isAdmin = (membership: MembershipSummary | null): boolean => membership?.role === CompanyMembershipRole.Admin
+
+/** Solicitar la reapertura de un período cerrado: Admin y Accountant. Resolverla: solo Admin, y no la propia. */
+export const canRequestReopen = canPostEntries

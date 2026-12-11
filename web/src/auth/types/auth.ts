@@ -25,4 +25,6 @@ export type Session = {
   memberships: MembershipSummary[]
   /** Empresa sobre la que opera la sesión; null hasta que el usuario elige (o no tiene empresas). */
   activeCompanyPublicId: string | null
+  /** Correo con el que se entró, para proponerlo si hay que volver a entrar. */
+  email?: string
 }

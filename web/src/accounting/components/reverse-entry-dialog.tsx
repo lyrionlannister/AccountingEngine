@@ -48,8 +48,8 @@ export const ReverseEntryDialog = ({ entry, open, onClose }: ReverseEntryDialogP
           unavailableAccountsMessage(
             unavailable.map((a) => a.label),
             {
-              one: 'La reversa usa las mismas cuentas que la original: reactívala en el catálogo de cuentas para reversar. No se envió nada.',
-              many: 'La reversa usa las mismas cuentas que la original: reactívalas en el catálogo de cuentas para reversar. No se envió nada.',
+              one: 'La reversa usa las mismas cuentas que la original, así que no se puede reversar mientras siga inactiva. No se envió nada.',
+              many: 'La reversa usa las mismas cuentas que la original, así que no se puede reversar mientras sigan inactivas. No se envió nada.',
             },
           ),
         )

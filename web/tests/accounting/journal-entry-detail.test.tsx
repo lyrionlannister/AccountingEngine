@@ -171,7 +171,7 @@ describe('Reversa de póliza: validaciones antes de enviar', () => {
 
     const dialog = await screen.findByRole('dialog')
     await waitFor(() => expect(dialog).toHaveTextContent('La cuenta 1106 · Bancos ya no está activa o no admite movimientos.'))
-    expect(dialog).toHaveTextContent('reactívala en el catálogo de cuentas')
+    expect(dialog).toHaveTextContent('no se puede reversar mientras siga inactiva. No se envió nada.')
     expect(reversalCalls(fetchMock)).toEqual([])
   })
 

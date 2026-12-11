@@ -34,4 +34,15 @@ public sealed class Membership
     }
 
     public void Revoke() => IsActive = false;
+
+    /// <summary>Vuelve a dar acceso a una membresía revocada (la fila es única por usuario y empresa).</summary>
+    public void Reactivate(CompanyMembershipRole role, DateTimeOffset grantedAt)
+    {
+        if (IsActive)
+            throw new InvalidOperationException("Membership is already active.");
+
+        Role = role;
+        IsActive = true;
+        GrantedAt = grantedAt;
+    }
 }

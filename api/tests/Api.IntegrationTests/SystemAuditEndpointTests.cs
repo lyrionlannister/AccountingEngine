@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Users.Services;
 
 namespace Api.IntegrationTests;
 
@@ -22,28 +21,11 @@ public sealed class SystemAuditEndpointTests
 
     public SystemAuditEndpointTests(ApiTestEnvironment environment) => _environment = environment;
 
-    private static HttpClient CreateHttpsClient(WebApplicationFactory<Program> factory) =>
-        factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+    private static Task<(HttpClient Client, UsersController.RegisterResponse Registered)> RegisterAsync(
+        WebApplicationFactory<Program> factory, string email) => TestUsers.RegisterAsync(factory, email);
 
-    /// <summary>Registra (y entra) con un cliente propio: cada cliente guarda su cookie.</summary>
-    private static async Task<(HttpClient Client, UsersController.RegisterResponse Registered)> RegisterAsync(
-        WebApplicationFactory<Program> factory, string email)
-    {
-        var client = CreateHttpsClient(factory);
-        var response = await client.PostAsJsonAsync("/api/users/register",
-            new UsersController.RegisterBody(email, "s3cret-password", "Grupo", $"Empresa {email}", "MX"));
-        response.EnsureSuccessStatusCode();
-        var registered = await response.Content.ReadFromJsonAsync<UsersController.RegisterResponse>();
-        Assert.True(registered!.SessionStarted);
-        return (client, registered);
-    }
-
-    private static async Task<long> UserIdAsync(WebApplicationFactory<Program> factory, string email)
-    {
-        using var scope = factory.Services.CreateScope();
-        var user = await scope.ServiceProvider.GetRequiredService<IUserRepository>().FindByEmailAsync(email, CancellationToken.None);
-        return user!.Id;
-    }
+    private static Task<long> UserIdAsync(WebApplicationFactory<Program> factory, string email) =>
+        TestUsers.UserIdAsync(factory, email);
 
     [Fact]
     public async Task Mine_ListsOnlyTheEventsOfTheSessionUser()

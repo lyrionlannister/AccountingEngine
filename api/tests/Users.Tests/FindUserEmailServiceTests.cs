@@ -18,6 +18,9 @@ public class FindUserEmailServiceTests
         public Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken) => Task.FromResult(_user is not null);
 
         public Task AddAsync(User user, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<IReadOnlyList<User>> ListByIdsAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     [Fact]

@@ -23,3 +23,18 @@ public sealed class NotPlatformAdministratorException : Exception
     {
     }
 }
+
+public sealed class MemberUserNotFoundException : Exception
+{
+    public MemberUserNotFoundException() : base("No active user found with the given email.")
+    {
+    }
+}
+
+public sealed class MembershipAlreadyExistsException : Exception
+{
+    public MembershipAlreadyExistsException(long userId, long companyId)
+        : base($"User {userId} already has an active membership in company {companyId}.")
+    {
+    }
+}

@@ -36,6 +36,7 @@ public static class DependencyInjection
 
         services.AddScoped<CreateTenantWithFirstCompanyService>();
         services.AddScoped<AddMembershipService>();
+        services.AddScoped<CompanyMembersService>();
         services.AddScoped<GrantPlatformAdministratorService>();
         services.AddScoped<ListMembershipsForUserService>();
         services.AddScoped<CompaniesQueryService>();

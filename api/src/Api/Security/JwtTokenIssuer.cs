@@ -8,6 +8,7 @@ public sealed class JwtTokenIssuer
 {
     public const string Issuer = "AccountingEngine.Api";
     public const string Audience = "AccountingEngine.Api";
+    public static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
 
     private readonly SymmetricSecurityKey _signingKey;
 
@@ -31,7 +32,7 @@ public sealed class JwtTokenIssuer
             issuer: Issuer,
             audience: Audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddHours(1),
+            expires: DateTime.UtcNow.Add(Lifetime),
             signingCredentials: new SigningCredentials(_signingKey, SecurityAlgorithms.HmacSha256));
 
         return new JwtSecurityTokenHandler().WriteToken(token);

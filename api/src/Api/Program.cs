@@ -54,9 +54,12 @@ builder.Services
         {
             OnMessageReceived = context =>
             {
-                var accessToken = context.Request.Query["access_token"];
-                if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
-                    context.Token = accessToken;
+                // El header Authorization (escritorio) tiene prioridad; el navegador usa la cookie HttpOnly.
+                // Nunca se acepta el token en la query string: quedaría en logs de proxies.
+                if (string.IsNullOrEmpty(context.Request.Headers.Authorization)
+                    && context.Request.Cookies.TryGetValue(AuthCookie.Name, out var cookieToken)
+                    && !string.IsNullOrEmpty(cookieToken))
+                    context.Token = cookieToken;
 
                 return Task.CompletedTask;
             }

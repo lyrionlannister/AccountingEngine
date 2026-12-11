@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 using Api.RateLimiting;
 using Api.Security;
 using Auth.DTOs;
@@ -33,7 +34,11 @@ public sealed class AuthController : ControllerBase
         [Required(ErrorMessage = "El correo es obligatorio.")] string Email,
         [Required(ErrorMessage = "La contraseña es obligatoria.")] string Password);
 
-    public sealed record LoginResponse(string AccessToken, IReadOnlyList<MembershipSummary> Memberships);
+    // AccessToken solo viaja en el cuerpo para el cliente de escritorio (X-Client: desktop);
+    // el navegador recibe el token únicamente en la cookie HttpOnly.
+    public sealed record LoginResponse(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AccessToken,
+        IReadOnlyList<MembershipSummary> Memberships);
 
     [HttpPost("login")]
     [AllowAnonymous]
@@ -53,7 +58,9 @@ public sealed class AuthController : ControllerBase
         var result = await _login.LoginAsync(new LoginRequest(body.Email, body.Password, ip), cancellationToken);
         var accessToken = _tokens.IssueAccessToken(result.UserId, result.SessionId);
 
-        return Ok(new LoginResponse(accessToken, result.Memberships));
+        AuthCookie.Append(Response, accessToken);
+
+        return Ok(new LoginResponse(AuthCookie.IsDesktopClient(Request) ? accessToken : null, result.Memberships));
     }
 
     [HttpPost("logout")]
@@ -64,6 +71,7 @@ public sealed class AuthController : ControllerBase
         var sessionId = Guid.Parse(User.FindFirstValue(SessionClaims.SessionId)!);
 
         await _logout.LogoutAsync(userId, sessionId, cancellationToken);
+        AuthCookie.Clear(Response);
 
         return NoContent();
     }

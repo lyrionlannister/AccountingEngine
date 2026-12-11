@@ -58,11 +58,7 @@ public sealed class AuthController : ControllerBase
                 title: "Demasiados intentos",
                 detail: "Demasiados intentos de inicio de sesión para esta cuenta. Intenta de nuevo más tarde.");
 
-        var remoteIp = HttpContext.Connection.RemoteIpAddress
-            ?? throw new InvalidOperationException("Request has no RemoteIpAddress.");
-        var ip = (remoteIp.IsIPv4MappedToIPv6 ? remoteIp.MapToIPv4() : remoteIp).ToString();
-
-        var result = await _login.LoginAsync(new LoginRequest(body.Email, body.Password, ip), cancellationToken);
+        var result = await _login.LoginAsync(new LoginRequest(body.Email, body.Password, ClientIp.From(HttpContext)), cancellationToken);
         var accessToken = _tokens.IssueAccessToken(result.UserId, result.SessionId);
 
         AuthCookie.Append(Response, accessToken);

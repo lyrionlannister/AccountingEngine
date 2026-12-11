@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { CheckCircle2, Plus } from 'lucide-react'
 import { useNavigate } from 'react-router'
@@ -8,18 +8,16 @@ import { canPostEntries } from '../../companies/utils/role-permissions'
 import { DataPanel } from '../../layout/components/data-panel'
 import { PageTitle } from '../../layout/components/page-title'
 import { ApiError } from '../../lib/http'
-import { useApiQuery } from '../../lib/hooks/use-api-query'
-import type { PagedResult } from '../../lib/types/paged-result'
-import { buildPath } from '../../lib/utils/build-path'
+import { useApiCatalog } from '../../lib/hooks/use-api-catalog'
 import { Alert } from '../../ui/components/alert'
 import { Badge } from '../../ui/components/badge'
 import { Button } from '../../ui/components/button'
 import { Field } from '../../ui/components/field'
 import { Input } from '../../ui/components/input'
 import { Select } from '../../ui/components/select'
+import { CatalogLoadAlert } from '../components/catalog-load-alert'
 import { JournalLineEditor } from '../components/journal-line-editor'
 import { DEFAULT_CURRENCY_BY_COUNTRY } from '../constants/default-currency'
-import { CATALOG_PAGE_SIZE } from '../constants/page-sizes'
 import { useCurrentPeriod } from '../hooks/use-current-period'
 import type { Account } from '../types/account'
 import type { CostCenter, Currency, Party } from '../types/catalogs'
@@ -27,9 +25,11 @@ import type { DraftLine } from '../types/journal-draft'
 import type { VoucherType } from '../types/voucher-type'
 import { defaultEntryDate, localToday } from '../utils/default-entry-date'
 import { formatCents } from '../utils/formatters'
+import { catalogOptions } from '../utils/catalog-options'
 import { amountToCents, draftTotals, isLineComplete } from '../utils/journal-balance'
-import { postJournalEntry } from '../utils/journal-api'
+import { findUnavailableAccounts, postJournalEntry } from '../utils/journal-api'
 import { newDraftLine } from '../utils/new-draft-line'
+import { unavailableAccountsMessage } from '../utils/unavailable-accounts-message'
 
 export const NewJournalEntryPage = () => {
   const navigate = useNavigate()
@@ -37,16 +37,19 @@ export const NewJournalEntryPage = () => {
   const { company, terms } = useActiveCompany()
   const { periods, current } = useCurrentPeriod()
 
-  const catalog = { pageSize: CATALOG_PAGE_SIZE, isActive: 'true' }
-  const { data: accountsPage } = useApiQuery<PagedResult<Account>>(buildPath('/accounts', catalog))
-  const { data: voucherTypesPage } = useApiQuery<PagedResult<VoucherType>>(buildPath('/voucher-types', catalog))
-  const { data: costCentersPage } = useApiQuery<PagedResult<CostCenter>>(buildPath('/cost-centers', catalog))
-  const { data: partiesPage } = useApiQuery<PagedResult<Party>>(buildPath('/parties', catalog))
-  const { data: currenciesPage } = useApiQuery<PagedResult<Currency>>(buildPath('/currencies', catalog), { global: true })
+  const active = { isActive: 'true' }
+  const accounts = useApiCatalog<Account>('/accounts', active)
+  const voucherTypesCatalog = useApiCatalog<VoucherType>('/voucher-types', active)
+  const costCenters = useApiCatalog<CostCenter>('/cost-centers', active)
+  const parties = useApiCatalog<Party>('/parties', active)
+  const currenciesCatalog = useApiCatalog<Currency>('/currencies', active, { global: true })
 
-  const postingAccounts = (accountsPage?.items ?? []).filter((a) => a.allowsPosting)
-  const voucherTypes = voucherTypesPage?.items ?? []
-  const currencies = currenciesPage?.items ?? []
+  const postingAccounts = useMemo(() => accounts.items.filter((a) => a.allowsPosting), [accounts.items])
+  const accountOptions = useMemo(() => catalogOptions(postingAccounts), [postingAccounts])
+  const costCenterOptions = useMemo(() => catalogOptions(costCenters.items), [costCenters.items])
+  const partyOptions = useMemo(() => catalogOptions(parties.items), [parties.items])
+  const voucherTypes = voucherTypesCatalog.items
+  const currencies = currenciesCatalog.items
   const openPeriods = periods.filter((p) => p.status === 'Open')
 
   const [voucherTypeId, setVoucherTypeId] = useState('')
@@ -93,6 +96,26 @@ export const NewJournalEntryPage = () => {
     setSubmitting(true)
     setError(null)
     try {
+      const unavailable = await findUnavailableAccounts(
+        activeCompany.companyPublicId,
+        lines.map((l) => ({ publicId: l.accountPublicId, label: accountOptions.find((o) => o.value === l.accountPublicId)?.label ?? l.accountPublicId })),
+        accessToken,
+      )
+      if (unavailable.length > 0) {
+        setError(
+          unavailableAccountsMessage(
+            unavailable.map((a) => a.label),
+            { one: 'Elige otra en su línea; no se contabilizó nada.', many: 'Elige otras en sus líneas; no se contabilizó nada.' },
+          ),
+        )
+        const unavailableIds = new Set(unavailable.map((a) => a.publicId))
+        setLines((all) =>
+          all.map((l) => (unavailableIds.has(l.accountPublicId) ? { ...l, accountPublicId: '', costCenterPublicId: '', partyPublicId: '' } : l)),
+        )
+        accounts.reload()
+        setSubmitting(false)
+        return
+      }
       const result = await postJournalEntry(
         activeCompany.companyPublicId,
         {
@@ -128,6 +151,15 @@ export const NewJournalEntryPage = () => {
       <PageTitle section={terms.entries} title={terms.newEntry} description="Captura la cabecera y las líneas; solo se contabiliza si cuadra." />
 
       {error && <Alert tone="error">{error}</Alert>}
+      <CatalogLoadAlert
+        catalogs={[
+          { name: 'cuentas', state: accounts },
+          { name: 'tipos de comprobante', state: voucherTypesCatalog },
+          { name: 'centros de costo', state: costCenters },
+          { name: 'terceros', state: parties },
+          { name: 'monedas', state: currenciesCatalog },
+        ]}
+      />
       {openPeriods.length === 0 && <Alert tone="warning">No hay períodos abiertos: crea o reabre un período para contabilizar.</Alert>}
 
       <section className="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-4.5 shadow-card md:grid-cols-4">
@@ -196,8 +228,9 @@ export const NewJournalEntryPage = () => {
             index={index}
             line={line}
             accounts={postingAccounts}
-            costCenters={costCentersPage?.items ?? []}
-            parties={partiesPage?.items ?? []}
+            accountOptions={accountOptions}
+            costCenterOptions={costCenterOptions}
+            partyOptions={partyOptions}
             canRemove={lines.length > 2}
             onChange={updateLine}
             onRemove={() => setLines((all) => all.filter((l) => l.key !== line.key))}

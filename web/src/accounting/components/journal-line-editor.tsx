@@ -1,12 +1,22 @@
 import { Trash2 } from 'lucide-react'
 import { Button } from '../../ui/components/button'
 import { Input } from '../../ui/components/input'
-import { Select } from '../../ui/components/select'
+import { Combobox } from '../../ui/components/combobox'
 import type { JournalLineEditorProps } from '../props/journal-line-editor-props'
-import { lineError } from '../utils/journal-balance'
+import { amountError, lineError } from '../utils/journal-balance'
 
 /** Una línea de póliza en captura. Centro de costo y tercero aparecen solo si la cuenta los exige. */
-export const JournalLineEditor = ({ index, line, accounts, costCenters, parties, canRemove, onChange, onRemove }: JournalLineEditorProps) => {
+export const JournalLineEditor = ({
+  index,
+  line,
+  accounts,
+  accountOptions,
+  costCenterOptions,
+  partyOptions,
+  canRemove,
+  onChange,
+  onRemove,
+}: JournalLineEditorProps) => {
   const account = accounts.find((a) => a.publicId === line.accountPublicId)
   const error = lineError(line, account)
   const n = index + 1
@@ -14,18 +24,13 @@ export const JournalLineEditor = ({ index, line, accounts, costCenters, parties,
   return (
     <div className="grid gap-2 border-b border-line px-4.5 py-3">
       <div className="grid grid-cols-1 items-center gap-2 md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_8rem_8rem_auto]">
-        <Select
+        <Combobox
           aria-label={`Cuenta de la línea ${n}`}
+          placeholder="Busca la cuenta por código o nombre…"
+          options={accountOptions}
           value={line.accountPublicId}
-          onChange={(e) => onChange({ ...line, accountPublicId: e.target.value, costCenterPublicId: '', partyPublicId: '' })}
-        >
-          <option value="">Cuenta…</option>
-          {accounts.map((a) => (
-            <option key={a.publicId} value={a.publicId}>
-              {a.code} · {a.name}
-            </option>
-          ))}
-        </Select>
+          onChange={(accountPublicId) => onChange({ ...line, accountPublicId, costCenterPublicId: '', partyPublicId: '' })}
+        />
         <Input
           aria-label={`Concepto de la línea ${n}`}
           placeholder="Concepto (opcional)"
@@ -37,6 +42,7 @@ export const JournalLineEditor = ({ index, line, accounts, costCenters, parties,
           inputMode="decimal"
           numeric
           placeholder="Debe"
+          invalid={amountError(line.debit) !== null}
           value={line.debit}
           onChange={(e) => onChange({ ...line, debit: e.target.value })}
         />
@@ -45,6 +51,7 @@ export const JournalLineEditor = ({ index, line, accounts, costCenters, parties,
           inputMode="decimal"
           numeric
           placeholder="Haber"
+          invalid={amountError(line.credit) !== null}
           value={line.credit}
           onChange={(e) => onChange({ ...line, credit: e.target.value })}
         />
@@ -56,28 +63,22 @@ export const JournalLineEditor = ({ index, line, accounts, costCenters, parties,
       {(account?.requiresCostCenter || account?.requiresParty) && (
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
           {account.requiresCostCenter && (
-            <Select
+            <Combobox
               aria-label={`Centro de costo de la línea ${n}`}
+              placeholder="Centro de costo…"
+              options={costCenterOptions}
               value={line.costCenterPublicId}
-              onChange={(e) => onChange({ ...line, costCenterPublicId: e.target.value })}
-            >
-              <option value="">Centro de costo…</option>
-              {costCenters.map((c) => (
-                <option key={c.publicId} value={c.publicId}>
-                  {c.code} · {c.name}
-                </option>
-              ))}
-            </Select>
+              onChange={(costCenterPublicId) => onChange({ ...line, costCenterPublicId })}
+            />
           )}
           {account.requiresParty && (
-            <Select aria-label={`Tercero de la línea ${n}`} value={line.partyPublicId} onChange={(e) => onChange({ ...line, partyPublicId: e.target.value })}>
-              <option value="">Tercero…</option>
-              {parties.map((p) => (
-                <option key={p.publicId} value={p.publicId}>
-                  {p.code} · {p.name}
-                </option>
-              ))}
-            </Select>
+            <Combobox
+              aria-label={`Tercero de la línea ${n}`}
+              placeholder="Tercero…"
+              options={partyOptions}
+              value={line.partyPublicId}
+              onChange={(partyPublicId) => onChange({ ...line, partyPublicId })}
+            />
           )}
         </div>
       )}

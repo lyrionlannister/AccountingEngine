@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import { App } from '../../src/app'
@@ -48,3 +48,15 @@ export const paged = <T,>(items: T[], totalItems = items.length, page = 1, pageS
 })
 
 export const calledUrls = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.map((c) => String(c[0]))
+
+/** Rutas de consulta individual de cuentas (`/accounts/{id}`), que la captura usa para revalidarlas al enviar. */
+export const accountRoutes = (accounts: { publicId: string }[]) =>
+  accounts.map((a) => ({ match: (u: string) => u.endsWith(`/accounts/${a.publicId}`), body: a }))
+
+/** Elige una opción de un selector con búsqueda: escribe `search` y hace clic en la opción `optionName`. */
+export const chooseOption = async (comboboxLabel: string, optionName: string, search = optionName) => {
+  const input = screen.getByRole('combobox', { name: comboboxLabel })
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: search } })
+  fireEvent.click(await screen.findByRole('option', { name: optionName }))
+}

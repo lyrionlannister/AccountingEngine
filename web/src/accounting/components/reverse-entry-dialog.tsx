@@ -10,13 +10,18 @@ import { Dialog } from '../../ui/components/dialog'
 import { Field } from '../../ui/components/field'
 import { Input } from '../../ui/components/input'
 import type { ReverseEntryDialogProps } from '../props/reverse-entry-dialog-props'
-import { reverseJournalEntry } from '../utils/journal-api'
+import { useCurrentPeriod } from '../hooks/use-current-period'
+import { reverseDateError } from '../utils/reverse-date-error'
+import { findUnavailableAccounts, reverseJournalEntry } from '../utils/journal-api'
+import { unavailableAccountsMessage } from '../utils/unavailable-accounts-message'
 
 /** Reversa: crea una póliza espejo (Debe y Haber intercambiados) en el período de la original. */
 export const ReverseEntryDialog = ({ entry, open, onClose }: ReverseEntryDialogProps) => {
   const navigate = useNavigate()
   const { accessToken, activeCompany } = useAuth()
   const { terms } = useActiveCompany()
+  const { periods } = useCurrentPeriod()
+  const period = periods.find((p) => p.publicId === entry.accountingPeriodPublicId)
   const [entryDate, setEntryDate] = useState(entry.entryDate)
   const [description, setDescription] = useState(
     `Reversa de ${terms.entry.toLowerCase()} ${entry.voucherTypeCode} ${entry.sequenceNumber ?? ''}`.trim(),
@@ -24,12 +29,33 @@ export const ReverseEntryDialog = ({ entry, open, onClose }: ReverseEntryDialogP
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const dateError = reverseDateError(entryDate, period)
+  const canSubmit = !submitting && !dateError && Boolean(description.trim())
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!accessToken || !activeCompany || !description.trim()) return
+    if (!canSubmit || !accessToken || !activeCompany) return
     setSubmitting(true)
     setError(null)
     try {
+      const unavailable = await findUnavailableAccounts(
+        activeCompany.companyPublicId,
+        entry.lines.map((l) => ({ publicId: l.accountPublicId, label: `${l.accountCode} · ${l.accountName}` })),
+        accessToken,
+      )
+      if (unavailable.length > 0) {
+        setError(
+          unavailableAccountsMessage(
+            unavailable.map((a) => a.label),
+            {
+              one: 'La reversa usa las mismas cuentas que la original: reactívala en el catálogo de cuentas para reversar. No se envió nada.',
+              many: 'La reversa usa las mismas cuentas que la original: reactívalas en el catálogo de cuentas para reversar. No se envió nada.',
+            },
+          ),
+        )
+        setSubmitting(false)
+        return
+      }
       const result = await reverseJournalEntry(
         activeCompany.companyPublicId,
         entry.publicId,
@@ -55,7 +81,7 @@ export const ReverseEntryDialog = ({ entry, open, onClose }: ReverseEntryDialogP
           <Button size="md" variant="secondary" onClick={onClose}>
             Cancelar
           </Button>
-          <Button size="md" variant="primary" type="submit" form="reverse-entry-form" loading={submitting} disabled={!description.trim()}>
+          <Button size="md" variant="primary" type="submit" form="reverse-entry-form" loading={submitting} disabled={!canSubmit}>
             Confirmar reversa
           </Button>
         </>
@@ -63,8 +89,21 @@ export const ReverseEntryDialog = ({ entry, open, onClose }: ReverseEntryDialogP
     >
       <form id="reverse-entry-form" className="grid gap-3.5" onSubmit={onSubmit} noValidate>
         {error && <Alert tone="error">{error}</Alert>}
-        <Field id="reverse-date" label="Fecha">
-          <Input id="reverse-date" type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} />
+        <Field
+          id="reverse-date"
+          label="Fecha"
+          tone={dateError ? 'error' : 'default'}
+          help={dateError ?? (period ? `Dentro de ${period.name}.` : undefined)}
+        >
+          <Input
+            id="reverse-date"
+            type="date"
+            value={entryDate}
+            min={period?.startDate}
+            max={period?.endDate}
+            invalid={Boolean(dateError)}
+            onChange={(e) => setEntryDate(e.target.value)}
+          />
         </Field>
         <Field id="reverse-description" label="Descripción">
           <Input id="reverse-description" maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />

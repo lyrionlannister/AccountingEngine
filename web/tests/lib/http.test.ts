@@ -119,7 +119,7 @@ describe('http', () => {
 
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ status: 502 })
-    expect((error as ApiError).message).toMatch(/respondió de forma inesperada \(código 502\)\. Intenta de nuevo en unos minutos/)
+    expect((error as ApiError).message).toMatch(/no está disponible en este momento \(código 502\)\. Espera unos minutos e intenta de nuevo/)
   })
 
   it('una respuesta exitosa que no es JSON también se explica', async () => {
@@ -127,4 +127,11 @@ describe('http', () => {
 
     await expect(getJson('/companies', 'token-1')).rejects.toMatchObject({ status: 200, message: expect.stringMatching(/código 200/) })
   })
+
+  it('un 5xx sin cuerpo (el proxy no llega al API) también dice qué pasó', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 503 })))
+
+    await expect(getJson('/companies', 'token-1')).rejects.toMatchObject({ status: 503, message: expect.stringMatching(/código 503/) })
+  })
 })
+

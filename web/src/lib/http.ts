@@ -31,8 +31,13 @@ export const NETWORK_ERROR_MESSAGE = 'No se pudo conectar con el servidor. Revis
 export const TIMEOUT_ERROR_MESSAGE =
   'El servidor tardó demasiado en responder. Revisa tu conexión e intenta de nuevo; si ya enviaste un registro, consulta la lista antes de repetirlo.'
 
+/** Códigos con los que un proxy o balanceador dice que el API no está disponible. */
+const UNAVAILABLE_STATUSES = new Set([502, 503, 504])
+
 const unexpectedResponseMessage = (status: number): string =>
-  `El servidor respondió de forma inesperada (código ${status}). Intenta de nuevo en unos minutos; si el problema sigue, avisa a soporte.`
+  UNAVAILABLE_STATUSES.has(status)
+    ? `El servidor no está disponible en este momento (código ${status}). Espera unos minutos e intenta de nuevo; si sigue, avisa a soporte.`
+    : `El servidor respondió de forma inesperada (código ${status}). Intenta de nuevo en unos minutos; si el problema sigue, avisa a soporte.`
 
 /**
  * Registra qué hacer cuando una petición autenticada recibe 401 (token vencido o sesión revocada).
@@ -97,6 +102,9 @@ const request = async <TResponse>(method: 'GET' | 'POST', path: string, options:
       if (!parsed.ok) throw new ApiError(response.status, unexpectedResponseMessage(response.status))
 
       const problem = parsed.data as ProblemDetails | undefined
+      if (!problem?.detail && !problem?.title && response.status >= 500) {
+        throw new ApiError(response.status, unexpectedResponseMessage(response.status))
+      }
       throw new ApiError(
         response.status,
         problem?.detail ?? problem?.title ?? 'Ocurrió un error inesperado. Intenta de nuevo.',

@@ -37,5 +37,22 @@ export const useQueryParams = () => {
     [setSearchParams],
   )
 
-  return { get, page, setFilter, setPage }
+  /** Quita todos los filtros (y la página), salvo los que se piden conservar (p. ej. la pestaña). */
+  const clearFilters = useCallback(
+    (keep: string[] = []) => {
+      setSearchParams((current) => {
+        const next = new URLSearchParams()
+        for (const key of keep) {
+          const value = current.get(key)
+          if (value) next.set(key, value)
+        }
+        return next
+      })
+    },
+    [setSearchParams],
+  )
+
+  const hasFilters = (ignore: string[] = []) => [...searchParams.keys()].some((k) => k !== 'page' && !ignore.includes(k))
+
+  return { get, page, setFilter, setPage, clearFilters, hasFilters }
 }

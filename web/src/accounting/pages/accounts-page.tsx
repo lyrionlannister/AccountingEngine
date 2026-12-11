@@ -1,17 +1,17 @@
-import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Plus, X } from 'lucide-react'
 import { useAuth } from '../../auth/hooks/use-auth'
 import { isAdmin } from '../../companies/utils/role-permissions'
 import { DataPanel } from '../../layout/components/data-panel'
 import { PageTitle } from '../../layout/components/page-title'
 import { QueryBoundary } from '../../layout/components/query-boundary'
-import { useApiQuery } from '../../lib/hooks/use-api-query'
+import { useApiCatalog } from '../../lib/hooks/use-api-catalog'
 import { useQueryParams } from '../../lib/hooks/use-query-params'
-import type { PagedResult } from '../../lib/types/paged-result'
-import { buildPath } from '../../lib/utils/build-path'
 import { Badge } from '../../ui/components/badge'
 import { Button } from '../../ui/components/button'
 import { Field } from '../../ui/components/field'
+import { Input } from '../../ui/components/input'
+import { matchesSearch } from '../../ui/utils/matches-search'
 import { Pagination } from '../../ui/components/pagination'
 import { Select } from '../../ui/components/select'
 import { Table } from '../../ui/components/table'
@@ -21,7 +21,8 @@ import { ACCOUNTS_PAGE_SIZE } from '../constants/page-sizes'
 import type { Account } from '../types/account'
 
 export const AccountsPage = () => {
-  const { get, page, setFilter, setPage } = useQueryParams()
+  const { get, page, setFilter, setPage, clearFilters, hasFilters } = useQueryParams()
+  const q = get('q')
   const nature = get('nature')
   const type = get('type')
   const isActive = get('isActive')
@@ -29,9 +30,13 @@ export const AccountsPage = () => {
   const admin = isAdmin(activeCompany)
   const [creating, setCreating] = useState(false)
 
-  const { data, error, loading, reload } = useApiQuery<PagedResult<Account>>(
-    buildPath('/accounts', { page, pageSize: ACCOUNTS_PAGE_SIZE, nature, type, isActive }),
-  )
+  // El catálogo completo con los filtros del API; la búsqueda por código o nombre y la paginación son locales, porque
+  // el API no busca por texto.
+  const { items, error, loading, reload, loadedAt } = useApiCatalog<Account>('/accounts', { nature, type, isActive })
+  const filtered = useMemo(() => items.filter((a) => matchesSearch(q, a.code, a.name)), [items, q])
+  const pageCount = Math.max(1, Math.ceil(filtered.length / ACCOUNTS_PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount)
+  const rows = filtered.slice((currentPage - 1) * ACCOUNTS_PAGE_SIZE, currentPage * ACCOUNTS_PAGE_SIZE)
 
   return (
     <div className="grid content-start gap-5">
@@ -52,6 +57,15 @@ export const AccountsPage = () => {
       <DataPanel
         toolbar={
           <>
+            <Field id="accounts-search" label="Buscar" className="min-w-48 flex-1">
+              <Input
+                id="accounts-search"
+                type="search"
+                placeholder="Código o nombre"
+                value={q}
+                onChange={(e) => setFilter('q', e.target.value)}
+              />
+            </Field>
             <Field id="accounts-nature" label="Naturaleza" className="w-40">
               <Select id="accounts-nature" value={nature} onChange={(e) => setFilter('nature', e.target.value)}>
                 <option value="">Todas</option>
@@ -79,15 +93,25 @@ export const AccountsPage = () => {
                 <option value="false">Inactivas</option>
               </Select>
             </Field>
+            {hasFilters() && (
+              <Button size="md" variant="ghost" className="self-end" onClick={() => clearFilters()}>
+                <X className="size-3.5" aria-hidden />
+                Limpiar filtros
+              </Button>
+            )}
           </>
         }
         footer={
-          data && data.totalPages > 1 ? (
-            <Pagination page={data.page} pageCount={data.totalPages} totalLabel={`${data.totalItems} cuentas`} onChange={setPage} />
+          loadedAt !== null && !error ? (
+            pageCount > 1 ? (
+              <Pagination page={currentPage} pageCount={pageCount} totalLabel={`${filtered.length} cuentas`} onChange={setPage} />
+            ) : (
+              <span className="text-[11.5px] text-muted">{filtered.length === 1 ? '1 cuenta' : `${filtered.length} cuentas`}</span>
+            )
           ) : undefined
         }
       >
-        <QueryBoundary loading={loading && !data} error={error} onRetry={reload}>
+        <QueryBoundary loading={loading && loadedAt === null} error={error} onRetry={reload}>
           <Table
             columns={[
               { key: 'code', header: 'Código', render: (a) => <span className="font-mono tabular-nums">{a.code}</span> },
@@ -101,9 +125,9 @@ export const AccountsPage = () => {
                 render: (a) => <Badge tone={a.isActive ? 'success' : 'neutral'}>{a.isActive ? 'Activa' : 'Inactiva'}</Badge>,
               },
             ]}
-            rows={data?.items ?? []}
+            rows={rows}
             rowKey={(a) => a.publicId}
-            empty="No hay cuentas con estos filtros."
+            empty={q ? `Ninguna cuenta coincide con "${q}".` : 'No hay cuentas con estos filtros.'}
           />
         </QueryBoundary>
       </DataPanel>

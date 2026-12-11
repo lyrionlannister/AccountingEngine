@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { COMBOBOX_VISIBLE_OPTIONS } from '../constants/combobox-limits'
 import type { ComboboxProps } from '../props/combobox-props'
-import { normalizeSearch } from '../utils/normalize-search'
+import { matchesSearch } from '../utils/matches-search'
 
 /**
  * Selector con búsqueda para catálogos largos: se escribe parte del código o del nombre y se elige de la lista.
@@ -18,8 +18,7 @@ export const Combobox = ({ id, options, value, onChange, placeholder, invalid = 
   const [activeIndex, setActiveIndex] = useState(0)
 
   const selected = options.find((o) => o.value === value)
-  const words = normalizeSearch(query).split(/\s+/).filter(Boolean)
-  const matches = words.length === 0 ? options : options.filter((o) => words.every((w) => normalizeSearch(o.label).includes(w)))
+  const matches = options.filter((o) => matchesSearch(query, o.label))
   const visible = matches.slice(0, COMBOBOX_VISIBLE_OPTIONS)
   const active = Math.min(activeIndex, Math.max(0, visible.length - 1))
 

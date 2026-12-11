@@ -8,11 +8,11 @@ import { SESSION_STORAGE_KEY } from '../../src/auth/constants/session-storage'
 export const COMPANY_ID = 'c-acme'
 
 /** Sesión con una empresa activa (rol Admin por defecto) y la app montada en `path`. */
-export const renderAppAt = (path: string, role = 0) => {
+export const renderAppAt = (path: string, role = 0, accessToken = 'token-1') => {
   sessionStorage.setItem(
     SESSION_STORAGE_KEY,
     JSON.stringify({
-      accessToken: 'token-1',
+      accessToken,
       memberships: [{ companyPublicId: COMPANY_ID, companyName: 'Acme SA de CV', role }],
       activeCompanyPublicId: COMPANY_ID,
     }),

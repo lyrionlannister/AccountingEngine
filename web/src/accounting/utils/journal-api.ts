@@ -1,5 +1,6 @@
 import { ApiError, getJson, postJson } from '../../lib/http'
 import type { Account } from '../types/account'
+import type { PeriodReopenRequestResult } from '../types/audit-trail'
 import type { JournalEntryWriteResult, PostJournalEntryBody, ReverseJournalEntryBody } from '../types/journal-entry-request'
 import type { CloseFiscalYearBody, FiscalYearClosing } from '../types/fiscal-year-closing'
 import type { CreateOpeningBody, OpeningBalance } from '../types/opening'
@@ -47,3 +48,9 @@ export const findUnavailableAccounts = async (
   )
   return checks.filter((a) => a !== null)
 }
+
+export const requestPeriodReopen = (companyPublicId: string, periodPublicId: string, reason: string, accessToken: string) =>
+  postJson<PeriodReopenRequestResult>(`/companies/${companyPublicId}/accounting-periods/${periodPublicId}/reopen-requests`, { reason }, accessToken)
+
+export const resolvePeriodReopen = (companyPublicId: string, requestPublicId: string, approve: boolean, notes: string | null, accessToken: string) =>
+  postJson<PeriodReopenRequestResult>(`/companies/${companyPublicId}/period-reopen-requests/${requestPublicId}/resolution`, { approve, notes }, accessToken)

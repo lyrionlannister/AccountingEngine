@@ -7,16 +7,23 @@ export const Dialog = ({ open, onClose, title, description, children, footer }: 
   const titleId = useId()
   const bodyRef = useRef<HTMLDivElement>(null)
 
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  // El foco inicial va al primer campo solo al abrir: si el padre se vuelve a pintar (p. ej. una recarga en segundo
+  // plano) no se le quita el foco a quien está escribiendo.
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') onCloseRef.current()
     }
     document.addEventListener('keydown', onKey)
     const firstField = bodyRef.current?.querySelector<HTMLElement>('input, textarea, select, button')
     firstField?.focus({ preventScroll: true })
     return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
 

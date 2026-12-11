@@ -20,6 +20,8 @@ export type AuthContextValue = {
   sessionExpired: boolean
   /** Vuelve a entrar sin desmontar la pantalla; si es otro usuario, empieza una sesión nueva. */
   reauthenticate: (request: LoginRequest) => Promise<void>
+  /** Entra con la sesión que el API ya abrió en la cookie (p. ej. al registrarse); false si no quedó sesión. */
+  enterWithServerSession: () => Promise<boolean>
   /** Marca la sesión como vencida (p. ej. el token pasó su hora de expiración). */
   expireSession: () => void
 }

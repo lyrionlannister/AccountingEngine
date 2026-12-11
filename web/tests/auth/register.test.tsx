@@ -30,20 +30,61 @@ describe('RegisterPage', () => {
     vi.unstubAllGlobals()
   })
 
-  it('registers the tenant owner and redirects to login with a success message', async () => {
+  it('enters the panel right after registering when the API opened the session', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockImplementation(async () =>
-        new Response(
-          JSON.stringify({
-            ownerPublicId: '1', tenantPublicId: '2', companyPublicId: '3', membershipPublicId: '4',
-          }),
-          { status: 201 },
-        ),
+      vi.fn().mockImplementation(async (url: string) => {
+        if (url === '/api/users/register')
+          return new Response(
+            JSON.stringify({
+              ownerPublicId: '1', tenantPublicId: '2', companyPublicId: 'c-1', membershipPublicId: '4',
+              sessionStarted: true,
+            }),
+            { status: 201 },
+          )
+        if (url === '/api/auth/me')
+          return new Response(
+            JSON.stringify({
+              userId: 7,
+              email: 'owner@acme.test',
+              memberships: [{ companyPublicId: 'c-1', companyName: 'Acme MX', role: 0 }],
+              expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+            }),
+            { status: 200 },
+          )
+        return new Response(JSON.stringify({ title: 'no encontrado' }), { status: 404 })
+      }),
+    )
+
+    renderAtRegister()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeInTheDocument())
+    fillForm()
+
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Crea tu cuenta' })).not.toBeInTheDocument())
+    expect(screen.queryByRole('heading', { name: 'Iniciar sesión' })).not.toBeInTheDocument()
+    const stored = JSON.parse(sessionStorage.getItem('ae_session')!)
+    expect(stored.email).toBe('owner@acme.test')
+    expect(stored.activeCompanyPublicId).toBe('c-1')
+  })
+
+  it('sends to login with a notice when the account was created but the session could not be opened', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (url: string) =>
+        url === '/api/users/register'
+          ? new Response(
+              JSON.stringify({
+                ownerPublicId: '1', tenantPublicId: '2', companyPublicId: '3', membershipPublicId: '4',
+                sessionStarted: false,
+              }),
+              { status: 201 },
+            )
+          : new Response(JSON.stringify({ title: 'Sesión no válida' }), { status: 401 }),
       ),
     )
 
     renderAtRegister()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeInTheDocument())
     fillForm()
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument())

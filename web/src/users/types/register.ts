@@ -11,4 +11,6 @@ export type RegisterResponse = {
   tenantPublicId: string
   companyPublicId: string
   membershipPublicId: string
+  /** El API abrió la sesión y puso la cookie: se entra directo sin pasar por el login. */
+  sessionStarted: boolean
 }

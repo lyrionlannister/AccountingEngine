@@ -99,6 +99,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     [updateSession, refreshFromServer],
   )
 
+  // Tras registrarse el API ya puso la cookie: se entra con lo que diga /auth/me. En anónimo, porque un 401 aquí
+  // solo significa "no quedó sesión" (la cuenta sí existe) y no debe abrir "Tu sesión venció".
+  const enterWithServerSession = useCallback(async (): Promise<boolean> => {
+    const entered = await refreshFromServer(true)
+    if (entered) {
+      markAuthenticatedActivity()
+      setSessionExpired(false)
+    }
+    return entered
+  }, [refreshFromServer])
+
   const reauthenticate = useCallback(
     async (request: LoginRequest) => {
       const response = await loginRequest(request)
@@ -167,6 +178,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         email: session?.email ?? null,
         sessionExpired,
         reauthenticate,
+        enterWithServerSession,
         expireSession,
       }}
     >

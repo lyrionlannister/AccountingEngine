@@ -8,10 +8,12 @@ import { Field } from '../../ui/components/field'
 import { Input } from '../../ui/components/input'
 import { Select } from '../../ui/components/select'
 import { ApiError, firstFieldError } from '../../lib/http'
+import { useAuth } from '../../auth/hooks/use-auth'
 import { register } from '../utils/users-api'
 
 export const RegisterPage = () => {
   const navigate = useNavigate()
+  const { enterWithServerSession } = useAuth()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -28,8 +30,10 @@ export const RegisterPage = () => {
     setFieldErrors({})
     setLoading(true)
     try {
-      await register({ email, password, tenantName, companyName, countryCode })
-      navigate('/login', { replace: true, state: { registered: true } })
+      const response = await register({ email, password, tenantName, companyName, countryCode })
+      // Si la sesión no se pudo abrir la cuenta igual existe: se manda al login con el aviso de registro.
+      if (response.sessionStarted && (await enterWithServerSession())) navigate('/', { replace: true })
+      else navigate('/login', { replace: true, state: { registered: true } })
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message)

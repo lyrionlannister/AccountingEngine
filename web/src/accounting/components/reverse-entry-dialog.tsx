@@ -18,7 +18,7 @@ import { unavailableAccountsMessage } from '../utils/unavailable-accounts-messag
 /** Reversa: crea una póliza espejo (Debe y Haber intercambiados) en el período de la original. */
 export const ReverseEntryDialog = ({ entry, open, onClose }: ReverseEntryDialogProps) => {
   const navigate = useNavigate()
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const { terms } = useActiveCompany()
   const { periods } = useCurrentPeriod()
   const period = periods.find((p) => p.publicId === entry.accountingPeriodPublicId)
@@ -34,14 +34,13 @@ export const ReverseEntryDialog = ({ entry, open, onClose }: ReverseEntryDialogP
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!canSubmit || !accessToken || !activeCompany) return
+    if (!canSubmit || !activeCompany) return
     setSubmitting(true)
     setError(null)
     try {
       const unavailable = await findUnavailableAccounts(
         activeCompany.companyPublicId,
         entry.lines.map((l) => ({ publicId: l.accountPublicId, label: `${l.accountCode} · ${l.accountName}` })),
-        accessToken,
       )
       if (unavailable.length > 0) {
         setError(
@@ -60,7 +59,6 @@ export const ReverseEntryDialog = ({ entry, open, onClose }: ReverseEntryDialogP
         activeCompany.companyPublicId,
         entry.publicId,
         { entryDate, description: description.trim() },
-        accessToken,
       )
       onClose()
       navigate(`/polizas/${result.publicId}`)

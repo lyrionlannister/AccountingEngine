@@ -7,7 +7,7 @@ import { SESSION_STORAGE_KEY } from '../../src/auth/constants/session-storage'
 
 describe('Logout', () => {
   beforeEach(() => {
-    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ accessToken: 'token-123', memberships: [{ companyPublicId: 'c-acme', companyName: 'Acme', role: 0 }], activeCompanyPublicId: 'c-acme' }))
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ memberships: [{ companyPublicId: 'c-acme', companyName: 'Acme', role: 0 }], activeCompanyPublicId: 'c-acme' }))
   })
 
   afterEach(() => {
@@ -16,7 +16,7 @@ describe('Logout', () => {
   })
 
   it('clears the session and redirects to login', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(null, { status: 204 })))
 
     render(
       <MemoryRouter initialEntries={['/panel']}>
@@ -30,10 +30,8 @@ describe('Logout', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Cerrar sesión' }))
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument())
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/auth/logout',
-      expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer token-123' }) }),
-    )
+    // La cookie HttpOnly la manda el navegador; el API la borra al cerrar sesión.
+    expect(fetch).toHaveBeenCalledWith('/api/auth/logout', expect.objectContaining({ method: 'POST', credentials: 'same-origin' }))
     expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull()
   })
 })

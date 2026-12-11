@@ -23,7 +23,7 @@ import { CatalogLoadAlert } from './catalog-load-alert'
  * sugiere a partir del tipo, pero se puede cambiar (p. ej. una cuenta complementaria de activo es acreedora).
  */
 export const CreateAccountDialog = ({ onClose, onCreated }: CreateAccountDialogProps) => {
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const { submitting, error, fieldError, run } = useSubmit()
   const accounts = useApiCatalog<Account>('/accounts', { isActive: 'true' })
   const parentOptions = useMemo(() => catalogOptions(accounts.items.filter((a) => !a.allowsPosting)), [accounts.items])
@@ -42,7 +42,7 @@ export const CreateAccountDialog = ({ onClose, onCreated }: CreateAccountDialogP
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!canSubmit || !accessToken || !activeCompany) return
+    if (!canSubmit || !activeCompany) return
     const created = await run(() =>
       createAccount(
         activeCompany.companyPublicId,
@@ -56,7 +56,6 @@ export const CreateAccountDialog = ({ onClose, onCreated }: CreateAccountDialogP
           requiresCostCenter: allowsPosting && requiresCostCenter,
           requiresParty: allowsPosting && requiresParty,
         },
-        accessToken,
       ),
     )
     if (created) onCreated()

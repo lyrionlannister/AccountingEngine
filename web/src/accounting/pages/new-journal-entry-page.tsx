@@ -33,7 +33,7 @@ import { unavailableAccountsMessage } from '../utils/unavailable-accounts-messag
 
 export const NewJournalEntryPage = () => {
   const navigate = useNavigate()
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const { company, terms } = useActiveCompany()
   const { periods, current } = useCurrentPeriod()
 
@@ -96,14 +96,13 @@ export const NewJournalEntryPage = () => {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!canSubmit || !accessToken || !activeCompany || !effectivePeriod) return
+    if (!canSubmit || !activeCompany || !effectivePeriod) return
     setSubmitting(true)
     setError(null)
     try {
       const unavailable = await findUnavailableAccounts(
         activeCompany.companyPublicId,
         lines.map((l) => ({ publicId: l.accountPublicId, label: accountOptions.find((o) => o.value === l.accountPublicId)?.label ?? l.accountPublicId })),
-        accessToken,
       )
       if (unavailable.length > 0) {
         setError(
@@ -138,7 +137,6 @@ export const NewJournalEntryPage = () => {
           })),
           ...(manualNumbering ? { sequenceNumber: Number(folio.trim()) } : {}),
         },
-        accessToken,
       )
       navigate(`/polizas/${result.publicId}`, { replace: true })
     } catch (err) {

@@ -17,7 +17,8 @@ type ProblemDetails = {
 
 type RequestOptions = {
   body?: unknown
-  accessToken?: string
+  /** Petición sin sesión (login, registro, sondeo de arranque): su 401 no significa "sesión vencida". */
+  anonymous?: boolean
   signal?: AbortSignal
 }
 
@@ -61,7 +62,7 @@ export const markAuthenticatedActivity = (at: number | null = Date.now()): void 
 
 /**
  * Registra qué hacer cuando una petición autenticada recibe 401 (token vencido o sesión revocada).
- * Una petición sin token (el login) nunca lo dispara: su 401 es "credenciales inválidas".
+ * Una petición anónima (el login) nunca lo dispara: su 401 es "credenciales inválidas".
  */
 export const setUnauthorizedHandler = (handler: (() => void) | null): void => {
   unauthorizedHandler = handler
@@ -83,8 +84,9 @@ const parseBody = (text: string): { ok: true; data: unknown } | { ok: false } =>
  * (`signal`), que se propaga tal cual para que nadie la muestre como error.
  */
 const request = async <TResponse>(method: 'GET' | 'POST', path: string, options: RequestOptions): Promise<TResponse> => {
+  // El JWT viaja solo en la cookie HttpOnly que puso el login: este código nunca lo ve.
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (options.accessToken) headers.Authorization = `Bearer ${options.accessToken}`
+  const authenticated = !options.anonymous
 
   const controller = new AbortController()
   let timedOut = false
@@ -103,6 +105,7 @@ const request = async <TResponse>(method: 'GET' | 'POST', path: string, options:
       response = await fetch(`/api${path}`, {
         method,
         headers,
+        credentials: 'same-origin',
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
         signal: controller.signal,
       })
@@ -113,13 +116,13 @@ const request = async <TResponse>(method: 'GET' | 'POST', path: string, options:
       throw new ApiError(0, NETWORK_ERROR_MESSAGE)
     }
 
-    if (options.accessToken && response.status !== 401) lastAuthenticatedActivity = Date.now()
+    if (authenticated && response.status !== 401) lastAuthenticatedActivity = Date.now()
     if (response.status === 204) return undefined as TResponse
 
     const parsed = parseBody(text)
 
     if (!response.ok) {
-      if (response.status === 401 && options.accessToken) {
+      if (response.status === 401 && authenticated) {
         unauthorizedHandler?.()
         throw new ApiError(401, SESSION_EXPIRED_MESSAGE)
       }
@@ -139,11 +142,11 @@ const request = async <TResponse>(method: 'GET' | 'POST', path: string, options:
   }
 }
 
-export const getJson = <TResponse>(path: string, accessToken: string, signal?: AbortSignal): Promise<TResponse> =>
-  request<TResponse>('GET', path, { accessToken, signal })
+export const getJson = <TResponse>(path: string, signal?: AbortSignal, options: { anonymous?: boolean } = {}): Promise<TResponse> =>
+  request<TResponse>('GET', path, { signal, anonymous: options.anonymous })
 
-export const postJson = <TResponse>(path: string, body?: unknown, accessToken?: string): Promise<TResponse> =>
-  request<TResponse>('POST', path, { body, accessToken })
+export const postJson = <TResponse>(path: string, body?: unknown, options: { anonymous?: boolean } = {}): Promise<TResponse> =>
+  request<TResponse>('POST', path, { body, anonymous: options.anonymous })
 
 export const firstFieldError = (fieldErrors: Record<string, string[]>, field: string): string | undefined => {
   const key = Object.keys(fieldErrors).find((k) => k.toLowerCase() === field.toLowerCase())

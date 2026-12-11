@@ -9,11 +9,24 @@ const wrapper = ({ children }: { children: ReactNode }) => <AuthProvider>{childr
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 
+/**
+ * Stub de fetch para el hook: el AuthProvider del wrapper consulta `/auth/me` al montar; esa llamada se contesta aparte
+ * (404: se ignora y la sesión guardada sigue igual) y no cuenta en `queryCalls`.
+ */
+const stubQueries = (impl: (url: string, init: RequestInit) => Promise<Response>) => {
+  const queries = vi.fn(impl)
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init: RequestInit) => (url.endsWith('/auth/me') ? Promise.resolve(json(404, { title: 'No encontrado' })) : queries(url, init))),
+  )
+  return queries
+}
+
 describe('useApiQuery', () => {
   beforeEach(() => {
     sessionStorage.setItem(
       SESSION_STORAGE_KEY,
-      JSON.stringify({ accessToken: 'token-1', memberships: [{ companyPublicId: 'c-acme', companyName: 'Acme', role: 0 }], activeCompanyPublicId: 'c-acme' }),
+      JSON.stringify({ memberships: [{ companyPublicId: 'c-acme', companyName: 'Acme', role: 0 }], activeCompanyPublicId: 'c-acme' }),
     )
   })
 
@@ -22,8 +35,8 @@ describe('useApiQuery', () => {
     sessionStorage.clear()
   })
 
-  it('pide la ruta dentro de la empresa activa con el token y devuelve los datos', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => json(200, { items: [1] })))
+  it('pide la ruta dentro de la empresa activa con la cookie de sesión y devuelve los datos', async () => {
+    const queries = stubQueries(async () => json(200, { items: [1] }))
 
     const { result } = renderHook(() => useApiQuery<{ items: number[] }>('/accounts?page=1'), { wrapper })
 
@@ -31,23 +44,20 @@ describe('useApiQuery', () => {
     await waitFor(() => expect(result.current.data).toEqual({ items: [1] }))
     expect(result.current.loading).toBe(false)
     expect(result.current.error).toBeNull()
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/companies/c-acme/accounts?page=1',
-      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer token-1' }) }),
-    )
+    expect(queries).toHaveBeenCalledWith('/api/companies/c-acme/accounts?page=1', expect.objectContaining({ credentials: 'same-origin' }))
   })
 
   it('con ruta null no pide nada', () => {
-    vi.stubGlobal('fetch', vi.fn())
+    const queries = stubQueries(async () => json(200, {}))
 
     const { result } = renderHook(() => useApiQuery(null), { wrapper })
 
-    expect(fetch).not.toHaveBeenCalled()
+    expect(queries).not.toHaveBeenCalled()
     expect(result.current.loading).toBe(false)
   })
 
   it('expone el error del backend', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => json(404, { title: 'Período contable no encontrado' })))
+    stubQueries(async () => json(404, { title: 'Período contable no encontrado' }))
 
     const { result } = renderHook(() => useApiQuery('/trial-balance?period=x'), { wrapper })
 
@@ -56,24 +66,21 @@ describe('useApiQuery', () => {
   })
 
   it('reload vuelve a pedir los datos', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => json(200, { n: 1 })))
+    const queries = stubQueries(async () => json(200, { n: 1 }))
     const { result } = renderHook(() => useApiQuery('/accounts'), { wrapper })
     await waitFor(() => expect(result.current.data).not.toBeNull())
 
     act(() => result.current.reload())
 
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(queries).toHaveBeenCalledTimes(2))
   })
 
   it('aborta la petición al desmontar y no actualiza el estado después', async () => {
     let signal: AbortSignal | undefined
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation((_url: string, init: RequestInit) => {
-        signal = init.signal ?? undefined
-        return new Promise(() => undefined)
-      }),
-    )
+    stubQueries((_url, init) => {
+      signal = init.signal ?? undefined
+      return new Promise(() => undefined)
+    })
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     const { unmount } = renderHook(() => useApiQuery('/accounts'), { wrapper })
@@ -87,13 +94,11 @@ describe('useApiQuery', () => {
 
   it('al reintentar, el error anterior desaparece mientras se vuelve a pedir', async () => {
     let resolveRetry: (r: Response) => void = () => {}
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockImplementationOnce(async () => json(500, { title: 'Falló' }))
-        .mockImplementationOnce(() => new Promise<Response>((resolve) => (resolveRetry = resolve))),
-    )
+    let attempt = 0
+    stubQueries(() => {
+      attempt += 1
+      return attempt === 1 ? Promise.resolve(json(500, { title: 'Falló' })) : new Promise<Response>((resolve) => (resolveRetry = resolve))
+    })
 
     const { result } = renderHook(() => useApiQuery<{ items: number[] }>('/accounts'), { wrapper })
     await waitFor(() => expect(result.current.error?.message).toBe('Falló'))

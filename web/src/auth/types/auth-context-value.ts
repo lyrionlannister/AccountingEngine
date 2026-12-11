@@ -2,7 +2,12 @@ import type { LoginRequest, MembershipSummary } from './auth'
 
 export type AuthContextValue = {
   isAuthenticated: boolean
-  accessToken: string | null
+  /** true mientras se pregunta al API si la cookie de esta pestaña ya trae una sesión (no hay nada guardado). */
+  checking: boolean
+  /** Id del usuario de la sesión, como texto (así vienen los actores de la auditoría); null hasta conocerlo. */
+  userId: string | null
+  /** Vencimiento del JWT de la cookie, en milisegundos; null hasta conocerlo. */
+  expiresAt: number | null
   memberships: MembershipSummary[]
   activeCompany: MembershipSummary | null
   login: (request: LoginRequest) => Promise<void>
@@ -11,7 +16,7 @@ export type AuthContextValue = {
   clearActiveCompany: () => void
   /** Correo de la sesión, si se conoce. */
   email: string | null
-  /** true cuando el API rechazó el token (o venció): la página sigue montada hasta volver a entrar o salir. */
+  /** true cuando el API rechazó la sesión (o venció): la página sigue montada hasta volver a entrar o salir. */
   sessionExpired: boolean
   /** Vuelve a entrar sin desmontar la pantalla; si es otro usuario, empieza una sesión nueva. */
   reauthenticate: (request: LoginRequest) => Promise<void>

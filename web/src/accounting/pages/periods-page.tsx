@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { CalendarCheck, CalendarPlus, Lock, RotateCcw } from 'lucide-react'
 import { useAuth } from '../../auth/hooks/use-auth'
 import { canRequestReopen, isAdmin } from '../../companies/utils/role-permissions'
-import { readTokenClaims } from '../../auth/utils/token-claims'
 import { useApiCatalog } from '../../lib/hooks/use-api-catalog'
 import { Card } from '../../layout/components/card'
 import { DataPanel } from '../../layout/components/data-panel'
@@ -30,8 +29,8 @@ import { closableYears } from '../utils/fiscal-years'
 export const PeriodsPage = () => {
   const { periods, loading, error, reload, setCurrent } = useCurrentPeriod()
   const [creating, setCreating] = useState(false)
-  const { activeCompany, accessToken } = useAuth()
-  const currentUser = readTokenClaims(accessToken).sub
+  const { activeCompany } = useAuth()
+  const { userId: currentUser } = useAuth()
   const [reopening, setReopening] = useState<AccountingPeriod | null>(null)
   const [resolving, setResolving] = useState<{ request: PendingReopenRequest; approve: boolean } | null>(null)
   const requested = useApiCatalog<AuditTrailEntry>('/audit-trail', { operation: 'PeriodReopenRequested' })

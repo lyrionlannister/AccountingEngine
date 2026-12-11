@@ -16,15 +16,30 @@ export type LoginRequest = {
 }
 
 export type LoginResponse = {
-  accessToken: string
   memberships: MembershipSummary[]
 }
 
+/** Respuesta de `GET /auth/me`: quién es el usuario de la cookie de sesión y cuándo vence su JWT. */
+export type MeResponse = {
+  userId: number
+  email: string
+  memberships: MembershipSummary[]
+  /** Fecha ISO en que vence el JWT. */
+  expiresAt: string
+}
+
+/**
+ * Lo que la web recuerda de la sesión en `sessionStorage`. No contiene el token (vive en una cookie HttpOnly):
+ * solo datos para pintar sin esperar, que `/auth/me` refresca al arrancar.
+ */
 export type Session = {
-  accessToken: string
   memberships: MembershipSummary[]
   /** Empresa sobre la que opera la sesión; null hasta que el usuario elige (o no tiene empresas). */
   activeCompanyPublicId: string | null
   /** Correo con el que se entró, para proponerlo si hay que volver a entrar. */
   email?: string
+  /** Id del usuario (como texto, igual que los actores de la auditoría); se conoce tras `/auth/me`. */
+  userId?: string | null
+  /** Vencimiento del JWT en milisegundos; se conoce tras `/auth/me`. */
+  expiresAt?: number | null
 }

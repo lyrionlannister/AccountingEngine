@@ -23,27 +23,28 @@ export const useApiCatalog = <T,>(
   params: Record<string, string | number | null | undefined> = {},
   options: ApiQueryOptions = {},
 ): ApiCatalogState<T> => {
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany, sessionExpired } = useAuth()
   const [result, setResult] = useState<CatalogResult<T> | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
 
   const companyPublicId = activeCompany?.companyPublicId
   const basePath =
-    path === null || !accessToken ? null : options.global ? path : companyPublicId ? `/companies/${companyPublicId}${path}` : null
+    path === null ? null : options.global ? path : companyPublicId ? `/companies/${companyPublicId}${path}` : null
   const paramsKey = JSON.stringify(params)
   const key = basePath === null ? null : `${basePath}|${paramsKey}`
 
   useEffect(() => {
-    if (basePath === null || key === null || !accessToken) return
+    // Con la sesión vencida no se consulta; al volver a entrar se repite la consulta.
+    if (basePath === null || key === null || sessionExpired) return
     const controller = new AbortController()
     const query = JSON.parse(paramsKey) as Record<string, string | number | null | undefined>
     const pageUrl = (page: number) => buildPath(basePath, { ...query, page, pageSize: CATALOG_FETCH_PAGE_SIZE })
 
     const load = async (): Promise<T[]> => {
-      const first = await getJson<PagedResult<T>>(pageUrl(1), accessToken, controller.signal)
+      const first = await getJson<PagedResult<T>>(pageUrl(1), controller.signal)
       const rest = await Promise.all(
         Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, i) =>
-          getJson<PagedResult<T>>(pageUrl(i + 2), accessToken, controller.signal),
+          getJson<PagedResult<T>>(pageUrl(i + 2), controller.signal),
         ),
       )
       return [first, ...rest].flatMap((p) => p.items)
@@ -60,7 +61,7 @@ export const useApiCatalog = <T,>(
       })
 
     return () => controller.abort()
-  }, [basePath, paramsKey, key, accessToken, reloadToken])
+  }, [basePath, paramsKey, key, sessionExpired, reloadToken])
 
   const reload = useCallback(() => setReloadToken((n) => n + 1), [])
 

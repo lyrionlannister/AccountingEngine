@@ -33,7 +33,7 @@ describe('RegisterPage', () => {
   it('registers the tenant owner and redirects to login with a success message', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(
+      vi.fn().mockImplementation(async () =>
         new Response(
           JSON.stringify({
             ownerPublicId: '1', tenantPublicId: '2', companyPublicId: '3', membershipPublicId: '4',
@@ -54,7 +54,7 @@ describe('RegisterPage', () => {
   it('shows the duplicate email error without navigating away', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(
+      vi.fn().mockImplementation(async () =>
         new Response(
           JSON.stringify({ title: 'Correo ya registrado', detail: 'Ya existe una cuenta registrada con ese correo.' }),
           { status: 409 },

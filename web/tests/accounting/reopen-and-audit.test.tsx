@@ -1,7 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { pendingReopenRequests } from '../../src/accounting/utils/pending-reopen-requests'
-import { readTokenClaims } from '../../src/auth/utils/token-claims'
 import { calledUrls, mockApi, paged, postedBody, renderAppAt } from '../helpers/render-app'
 
 const enero = { publicId: 'p-ene', name: 'Enero 2027', startDate: '2027-01-01', endDate: '2027-01-31', status: 'Closed', closedAt: '2027-02-02T15:00:00Z', closedBy: '7' }
@@ -14,10 +13,8 @@ const event = (operation: string, actor: string, extra: Record<string, unknown> 
   voucherTypePublicId: null, fiscalYearClosingPublicId: null, ...extra,
 })
 
-/** JWT de prueba (sin firma válida: la web solo lee el payload). */
-const tokenFor = (sub: string) => `x.${btoa(JSON.stringify({ sub, exp: 4102444800 })).replace(/=+$/, '')}.y`
-
-const renderAs = (path: string, sub: string, role = 0) => renderAppAt(path, role, tokenFor(sub))
+/** La sesión conoce al usuario por su id (lo da `/auth/me`); "Tú" sale de compararlo con el actor. */
+const renderAs = (path: string, userId: string, role = 0) => renderAppAt(path, role, userId)
 
 describe('Reapertura de períodos', () => {
   afterEach(() => {
@@ -32,11 +29,6 @@ describe('Reapertura de períodos', () => {
       event('PeriodReopenResolved', '9', { periodReopenRequestPublicId: 'rr-1' }),
     ]
     expect(pendingReopenRequests(events as never).map((r) => r.publicId)).toEqual(['rr-2'])
-  })
-
-  it('lee sub y exp del token; un token ilegible no rompe', () => {
-    expect(readTokenClaims(tokenFor('42'))).toEqual({ sub: '42', exp: 4102444800 })
-    expect(readTokenClaims('basura')).toEqual({ sub: null, exp: null })
   })
 
   it('un Contador solicita la reapertura de un período cerrado con su motivo; un ejercicio cerrado no la ofrece', async () => {

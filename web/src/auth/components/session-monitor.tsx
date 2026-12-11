@@ -8,7 +8,6 @@ import { Field } from '../../ui/components/field'
 import { Input } from '../../ui/components/input'
 import { SESSION_CHECK_INTERVAL_MS } from '../constants/session-timing'
 import { useAuth } from '../hooks/use-auth'
-import { readTokenClaims } from '../utils/token-claims'
 import { sessionWarning } from '../utils/session-warning'
 
 const TIME = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit' })
@@ -25,7 +24,7 @@ const timeSentence = (at: number) => {
  * capturado sigue ahí y basta con repetir la acción.
  */
 export const SessionMonitor = () => {
-  const { accessToken, email, sessionExpired, reauthenticate, expireSession, logout } = useAuth()
+  const { expiresAt, email, sessionExpired, reauthenticate, expireSession, logout } = useAuth()
   const [now, setNow] = useState(() => Date.now())
   const [keepingAlive, setKeepingAlive] = useState(false)
 
@@ -34,17 +33,16 @@ export const SessionMonitor = () => {
     return () => clearInterval(timer)
   }, [])
 
-  const warning = sessionWarning(now, readTokenClaims(accessToken).exp, getLastAuthenticatedActivity())
+  const warning = sessionWarning(now, expiresAt === null ? null : Math.floor(expiresAt / 1000), getLastAuthenticatedActivity())
 
   useEffect(() => {
     if (warning.kind === 'expired' && !sessionExpired) expireSession()
   }, [warning.kind, sessionExpired, expireSession])
 
   const keepAlive = async () => {
-    if (!accessToken) return
     setKeepingAlive(true)
     try {
-      await getJson('/companies?pageSize=1', accessToken)
+      await getJson('/companies?pageSize=1')
     } catch {
       // un 401 ya marca la sesión como vencida; cualquier otro error se verá al seguir trabajando
     } finally {

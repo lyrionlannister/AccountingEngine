@@ -15,7 +15,7 @@ import { createMasterData } from '../utils/masters-api'
 
 /** Alta de un centro de costo, tercero o tipo de comprobante: código y nombre (y numeración, en los tipos). */
 export const CreateMasterDataDialog = ({ kind, onClose, onCreated }: CreateMasterDataDialogProps) => {
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const { submitting, error, fieldError, run } = useSubmit()
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
@@ -25,9 +25,9 @@ export const CreateMasterDataDialog = ({ kind, onClose, onCreated }: CreateMaste
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!canSubmit || !accessToken || !activeCompany) return
+    if (!canSubmit || !activeCompany) return
     const body = { code: code.trim(), name: name.trim(), ...(isVoucherType ? { numberingMode } : {}) }
-    const created = await run(() => createMasterData(activeCompany.companyPublicId, kind, body, accessToken))
+    const created = await run(() => createMasterData(activeCompany.companyPublicId, kind, body))
     if (created) onCreated()
   }
 

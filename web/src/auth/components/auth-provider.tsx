@@ -1,14 +1,37 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { markAuthenticatedActivity, setUnauthorizedHandler } from '../../lib/http'
-import { login as loginRequest, logout as logoutRequest } from '../utils/auth-api'
+import { fetchMe, login as loginRequest, logout as logoutRequest } from '../utils/auth-api'
 import { clearStoredSession, readStoredSession, writeStoredSession } from '../utils/session-storage'
-import { readTokenClaims } from '../utils/token-claims'
 import { AuthContext } from '../hooks/use-auth'
-import type { LoginRequest, Session } from '../types/auth'
+import type { LoginRequest, MeResponse, MembershipSummary, Session } from '../types/auth'
+
+/** Empresa activa tras recibir membresías nuevas: se conserva si sigue entre ellas; con una sola no hay nada que elegir. */
+const resolveActiveCompany = (current: string | null, memberships: MembershipSummary[]): string | null => {
+  if (current && memberships.some((m) => m.companyPublicId === current)) return current
+  return memberships.length === 1 ? memberships[0].companyPublicId : null
+}
+
+/** `/auth/me` puede responder algo que no es un usuario (p. ej. un proxy): entonces no se toma en cuenta. */
+const isMe = (value: unknown): value is MeResponse =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as MeResponse).email === 'string' &&
+  Array.isArray((value as MeResponse).memberships) &&
+  typeof (value as MeResponse).expiresAt === 'string'
+
+const sessionFromMe = (me: MeResponse, activeCompanyPublicId: string | null): Session => ({
+  memberships: me.memberships,
+  activeCompanyPublicId: resolveActiveCompany(activeCompanyPublicId, me.memberships),
+  email: me.email,
+  userId: String(me.userId),
+  expiresAt: Date.parse(me.expiresAt),
+})
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [session, setSession] = useState<Session | null>(() => readStoredSession())
+  // Sin nada guardado en esta pestaña puede haber igual una cookie de sesión válida (otra pestaña entró): se pregunta.
+  const [checking, setChecking] = useState(() => session === null)
   const [sessionExpired, setSessionExpired] = useState(false)
 
   // Un 401 en una petición autenticada no desmonta la pantalla: se pide volver a entrar encima de ella, para no perder
@@ -23,48 +46,82 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setSession(next)
   }, [])
 
+  /** Trae del API quién es el usuario de la cookie; un fallo deja la sesión como estaba (el 401 ya avisa por su lado). */
+  const refreshFromServer = useCallback(
+    async (anonymous: boolean): Promise<boolean> => {
+      try {
+        const me = await fetchMe({ anonymous })
+        if (!isMe(me)) return false
+        const stored = readStoredSession()
+        updateSession(sessionFromMe(me, stored?.activeCompanyPublicId ?? null))
+        return true
+      } catch {
+        return false
+      }
+    },
+    [updateSession],
+  )
+
+  // Al montar: con algo guardado se pinta ya y se refresca por detrás (un 401 abre "Tu sesión venció"); sin nada, se
+  // sondea en anónimo (un 401 solo significa "no hay sesión"). Después, login/reauthenticate refrescan por su cuenta.
+  const [hadStoredSession] = useState(() => session !== null)
+  useEffect(() => {
+    let cancelled = false
+    fetchMe({ anonymous: !hadStoredSession })
+      .then((me) => {
+        if (cancelled || !isMe(me)) return
+        updateSession(sessionFromMe(me, readStoredSession()?.activeCompanyPublicId ?? null))
+        if (!hadStoredSession) markAuthenticatedActivity()
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setChecking(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [hadStoredSession, updateSession])
+
   const login = useCallback(
     async (request: LoginRequest) => {
       const response = await loginRequest(request)
       markAuthenticatedActivity()
       setSessionExpired(false)
       updateSession({
-        accessToken: response.accessToken,
         memberships: response.memberships,
-        // Con una sola empresa no hay nada que elegir.
-        activeCompanyPublicId: response.memberships.length === 1 ? response.memberships[0].companyPublicId : null,
+        activeCompanyPublicId: resolveActiveCompany(null, response.memberships),
         email: request.email,
+        userId: null,
+        expiresAt: null,
       })
+      void refreshFromServer(false)
     },
-    [updateSession],
+    [updateSession, refreshFromServer],
   )
 
   const reauthenticate = useCallback(
     async (request: LoginRequest) => {
       const response = await loginRequest(request)
       markAuthenticatedActivity()
-      const sameUser = session !== null && readTokenClaims(session.accessToken).sub === readTokenClaims(response.accessToken).sub
-      const keepCompany =
-        sameUser && session?.activeCompanyPublicId && response.memberships.some((m) => m.companyPublicId === session.activeCompanyPublicId)
+      // El correo identifica a la cuenta: si es otro usuario, empieza de cero (sin la empresa del anterior).
+      const sameUser = session?.email !== undefined && session.email.toLowerCase() === request.email.toLowerCase()
       updateSession({
-        accessToken: response.accessToken,
         memberships: response.memberships,
-        activeCompanyPublicId: keepCompany
-          ? session!.activeCompanyPublicId
-          : response.memberships.length === 1
-            ? response.memberships[0].companyPublicId
-            : null,
+        activeCompanyPublicId: resolveActiveCompany(sameUser ? session!.activeCompanyPublicId : null, response.memberships),
         email: request.email,
+        userId: sameUser ? (session!.userId ?? null) : null,
+        expiresAt: null,
       })
       setSessionExpired(false)
+      void refreshFromServer(false)
     },
-    [session, updateSession],
+    [session, updateSession, refreshFromServer],
   )
 
   const logout = useCallback(async () => {
     if (session && !sessionExpired) {
       try {
-        await logoutRequest(session.accessToken)
+        await logoutRequest()
       } catch {
         // la sesión local se limpia de todas formas
       }
@@ -98,7 +155,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     <AuthContext.Provider
       value={{
         isAuthenticated: session !== null,
-        accessToken: session?.accessToken ?? null,
+        checking,
+        userId: session?.userId ?? null,
+        expiresAt: session?.expiresAt ?? null,
         memberships: session?.memberships ?? [],
         activeCompany,
         login,

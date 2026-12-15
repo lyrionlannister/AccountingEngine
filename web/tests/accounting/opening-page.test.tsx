@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mockApi, paged, renderAppAt } from '../helpers/render-app'
+import { accountRoutes, chooseOption, mockApi, paged, renderAppAt } from '../helpers/render-app'
 
 const mx = { publicId: 'c-acme', name: 'Acme', countryCode: 'MX', isActive: true }
 const enero = { publicId: 'p-ene', name: 'Enero 2027', startDate: '2027-01-01', endDate: '2027-01-31', status: 'Open', closedAt: null, closedBy: null }
@@ -11,15 +11,19 @@ const savedLine = (accountPublicId: string, accountCode: string, accountName: st
   accountingPeriodPublicId: 'p-ene', accountPublicId, accountCode, accountName, currencyCode: 'MXN', debitAmount, creditAmount,
 })
 
+const caja = account('a-1105', '1105', 'Caja')
+const capital = account('a-3105', '3105', 'Capital', 'Equity')
+
 const baseRoutes = [
   { match: (u: string) => u.endsWith('/api/companies/c-acme'), body: mx },
   { match: (u: string) => u.includes('/accounting-periods'), body: paged([enero]) },
-  { match: (u: string) => u.includes('/accounts?'), body: paged([account('a-1105', '1105', 'Caja'), account('a-3105', '3105', 'Capital', 'Equity')]) },
+  { match: (u: string) => u.includes('/accounts?'), body: paged([caja, capital]) },
+  ...accountRoutes([caja, capital]),
   { match: (u: string) => u.includes('/api/currencies'), body: paged([{ code: 'MXN', name: 'Peso mexicano', decimalPlaces: 2, isActive: true }]) },
 ]
 
-const setLine = (index: number, accountPublicId: string, debit: string, credit: string) => {
-  fireEvent.change(screen.getByLabelText(`Cuenta de la línea ${index}`), { target: { value: accountPublicId } })
+const setLine = async (index: number, accountLabel: string, debit: string, credit: string) => {
+  await chooseOption(`Cuenta de la línea ${index}`, accountLabel)
   fireEvent.change(screen.getByLabelText(`Debe de la línea ${index}`), { target: { value: debit } })
   fireEvent.change(screen.getByLabelText(`Haber de la línea ${index}`), { target: { value: credit } })
 }
@@ -34,16 +38,15 @@ describe('Apertura', () => {
     mockApi([...baseRoutes, { match: (u) => u.includes('/opening-balances'), body: paged([]) }])
     renderAppAt('/apertura')
 
-    await waitFor(() => expect(screen.getAllByRole('option', { name: '1105 · Caja' }).length).toBeGreaterThan(0))
     const save = screen.getByRole('button', { name: 'Guardar apertura' })
     expect(save).toBeDisabled()
 
-    setLine(1, 'a-1105', '1500', '')
-    setLine(2, 'a-3105', '', '1000')
+    await setLine(1, '1105 · Caja', '1500', '')
+    await setLine(2, '3105 · Capital', '', '1000')
     expect(screen.getByText('Diferencia: 500.00')).toBeInTheDocument()
     expect(save).toBeDisabled()
 
-    setLine(2, 'a-3105', '', '1500')
+    await setLine(2, '3105 · Capital', '', '1500')
     expect(screen.getByText('Cuadrada')).toBeInTheDocument()
     expect(save).toBeEnabled()
   })
@@ -65,9 +68,8 @@ describe('Apertura', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderAppAt('/apertura')
 
-    await waitFor(() => expect(screen.getAllByRole('option', { name: '1105 · Caja' }).length).toBeGreaterThan(0))
-    setLine(1, 'a-1105', '1,500.00', '')
-    setLine(2, 'a-3105', '', '1500')
+    await setLine(1, '1105 · Caja', '1,500.00', '')
+    await setLine(2, '3105 · Capital', '', '1500')
     fireEvent.click(screen.getByRole('button', { name: 'Guardar apertura' }))
 
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
@@ -96,9 +98,8 @@ describe('Apertura', () => {
     ])
     renderAppAt('/apertura')
 
-    await waitFor(() => expect(screen.getAllByRole('option', { name: '1105 · Caja' }).length).toBeGreaterThan(0))
-    setLine(1, 'a-1105', '10', '')
-    setLine(2, 'a-3105', '', '10')
+    await setLine(1, '1105 · Caja', '10', '')
+    await setLine(2, '3105 · Capital', '', '10')
     fireEvent.click(screen.getByRole('button', { name: 'Guardar apertura' }))
 
     await waitFor(() => expect(screen.getByText(/se arrastran solos/)).toBeInTheDocument())

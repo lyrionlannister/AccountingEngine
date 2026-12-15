@@ -28,3 +28,13 @@ export const formatBalanceCents = (netDebitCents: number): string => {
   if (netDebitCents === 0) return formatCents(0)
   return `${formatCents(Math.abs(netDebitCents))} ${netDebitCents > 0 ? 'D' : 'A'}`
 }
+
+const DATE_TIME_FORMATTER = new Intl.DateTimeFormat('es-MX', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+/** Momento de un evento (ISO con zona) en la hora local de quien consulta. */
+export const formatDateTime = (isoDateTime: string): string => DATE_TIME_FORMATTER.format(new Date(isoDateTime))
+
+const TIME_FORMATTER = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit' })
+
+/** Hora local (HH:MM) de un instante en milisegundos. */
+export const formatTime = (epochMs: number): string => TIME_FORMATTER.format(new Date(epochMs))

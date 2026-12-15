@@ -1,11 +1,15 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { X } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { DataPanel } from '../../layout/components/data-panel'
 import { PageTitle } from '../../layout/components/page-title'
 import { QueryBoundary } from '../../layout/components/query-boundary'
+import { useApiCatalog } from '../../lib/hooks/use-api-catalog'
 import { useApiQuery } from '../../lib/hooks/use-api-query'
+import { Button } from '../../ui/components/button'
+import { Combobox } from '../../ui/components/combobox'
 import { useQueryParams } from '../../lib/hooks/use-query-params'
 import type { PagedResult } from '../../lib/types/paged-result'
 import { buildPath } from '../../lib/utils/build-path'
@@ -16,32 +20,48 @@ import { Pagination } from '../../ui/components/pagination'
 import { Select } from '../../ui/components/select'
 import { Table } from '../../ui/components/table'
 import { JOURNAL_ENTRY_STATUS_LABELS, JOURNAL_ENTRY_STATUS_TONES } from '../constants/journal-entry-labels'
-import { CATALOG_PAGE_SIZE, JOURNAL_ENTRIES_PAGE_SIZE } from '../constants/page-sizes'
+import { JOURNAL_ENTRIES_PAGE_SIZE } from '../constants/page-sizes'
 import { useCurrentPeriod } from '../hooks/use-current-period'
 import type { JournalEntryListItem } from '../types/journal-entry'
+import type { Account } from '../types/account'
 import type { VoucherType } from '../types/voucher-type'
+import { catalogOptions } from '../utils/catalog-options'
 import { formatDate } from '../utils/formatters'
 
 export const PolizasPage = () => {
   const navigate = useNavigate()
   const { terms } = useActiveCompany()
   const { periods, current, loading: periodsLoading } = useCurrentPeriod()
-  const { get, page, setFilter, setPage } = useQueryParams()
+  const { get, page, setFilter, setPage, clearFilters, hasFilters } = useQueryParams()
   const status = get('status')
   const voucherType = get('voucherType')
+  const account = get('account')
+  const from = get('from')
+  const to = get('to')
   const q = get('q')
   const [search, setSearch] = useState(q)
+  const rangeInvalid = Boolean(from && to && from > to)
 
   // Por defecto, el período en curso del header; la URL puede fijar otro.
   const period = get('period') || current?.publicId || ''
   const waitingForPeriods = periodsLoading && periods.length === 0
 
   const { data, error, loading, reload } = useApiQuery<PagedResult<JournalEntryListItem>>(
-    waitingForPeriods
+    waitingForPeriods || rangeInvalid
       ? null
-      : buildPath('/journal-entries', { page, pageSize: JOURNAL_ENTRIES_PAGE_SIZE, period, status, voucherType, q }),
+      : buildPath('/journal-entries', { page, pageSize: JOURNAL_ENTRIES_PAGE_SIZE, period, status, voucherType, account, from, to, q }),
   )
-  const { data: voucherTypes } = useApiQuery<PagedResult<VoucherType>>(buildPath('/voucher-types', { pageSize: CATALOG_PAGE_SIZE }))
+  const voucherTypes = useApiCatalog<VoucherType>('/voucher-types')
+  const accounts = useApiCatalog<Account>('/accounts')
+  const accountOptions = useMemo(
+    () => [{ value: '', label: 'Todas las cuentas' }, ...catalogOptions(accounts.items.filter((a) => a.allowsPosting))],
+    [accounts.items],
+  )
+
+  const onClear = () => {
+    setSearch('')
+    clearFilters(['period'])
+  }
 
   const onSearch = (e: FormEvent) => {
     e.preventDefault()
@@ -80,12 +100,34 @@ export const PolizasPage = () => {
             <Field id="entries-voucher-type" label="Tipo" className="w-40">
               <Select id="entries-voucher-type" value={voucherType} onChange={(e) => setFilter('voucherType', e.target.value)}>
                 <option value="">Todos</option>
-                {(voucherTypes?.items ?? []).map((v) => (
+                {voucherTypes.items.map((v) => (
                   <option key={v.publicId} value={v.publicId}>
                     {v.code} · {v.name}
                   </option>
                 ))}
               </Select>
+            </Field>
+            <Field id="entries-account" label="Cuenta" className="w-60">
+              <Combobox
+                id="entries-account"
+                aria-label="Cuenta"
+                placeholder="Todas las cuentas"
+                options={accountOptions}
+                value={account}
+                onChange={(value) => setFilter('account', value)}
+              />
+            </Field>
+            <Field id="entries-from" label="Desde" className="w-40">
+              <Input id="entries-from" type="date" value={from} onChange={(e) => setFilter('from', e.target.value)} />
+            </Field>
+            <Field
+              id="entries-to"
+              label="Hasta"
+              className="w-40"
+              tone={rangeInvalid ? 'error' : 'default'}
+              help={rangeInvalid ? '"Hasta" es anterior a "Desde".' : undefined}
+            >
+              <Input id="entries-to" type="date" value={to} invalid={rangeInvalid} onChange={(e) => setFilter('to', e.target.value)} />
             </Field>
             <form role="search" onSubmit={onSearch} className="min-w-48 flex-1">
               <Field id="entries-search" label="Buscar">
@@ -98,11 +140,21 @@ export const PolizasPage = () => {
                 />
               </Field>
             </form>
+            {hasFilters(['period']) && (
+              <Button size="md" variant="ghost" className="self-end" onClick={onClear}>
+                <X className="size-3.5" aria-hidden />
+                Limpiar filtros
+              </Button>
+            )}
           </>
         }
         footer={
-          data && data.totalPages > 1 ? (
-            <Pagination page={data.page} pageCount={data.totalPages} totalLabel={`${data.totalItems} ${entries}`} onChange={setPage} />
+          data ? (
+            data.totalPages > 1 ? (
+              <Pagination page={data.page} pageCount={data.totalPages} totalLabel={`${data.totalItems} ${entries}`} onChange={setPage} />
+            ) : (
+              <span className="text-[11.5px] text-muted">{`${data.totalItems} ${data.totalItems === 1 ? terms.entry.toLowerCase() : entries}`}</span>
+            )
           ) : undefined
         }
       >

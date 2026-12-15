@@ -1,31 +1,31 @@
 import { Trash2 } from 'lucide-react'
 import { Button } from '../../ui/components/button'
 import { Input } from '../../ui/components/input'
-import { Select } from '../../ui/components/select'
+import { Combobox } from '../../ui/components/combobox'
 import type { OpeningLineEditorProps } from '../props/opening-line-editor-props'
-import { lineError } from '../utils/journal-balance'
+import { amountError, lineError } from '../utils/journal-balance'
 
 /** Una línea de la apertura: cuenta y su saldo en el debe o en el haber. Sin centro de costo, tercero ni concepto. */
-export const OpeningLineEditor = ({ index, line, accounts, canRemove, onChange, onRemove }: OpeningLineEditorProps) => {
+export const OpeningLineEditor = ({ index, line, accountOptions, canRemove, onChange, onRemove }: OpeningLineEditorProps) => {
   const error = lineError(line, undefined)
   const n = index + 1
 
   return (
     <div className="grid gap-2 border-b border-line px-4.5 py-3">
       <div className="grid grid-cols-1 items-center gap-2 md:grid-cols-[minmax(0,2fr)_8rem_8rem_auto]">
-        <Select aria-label={`Cuenta de la línea ${n}`} value={line.accountPublicId} onChange={(e) => onChange({ ...line, accountPublicId: e.target.value })}>
-          <option value="">Cuenta…</option>
-          {accounts.map((a) => (
-            <option key={a.publicId} value={a.publicId}>
-              {a.code} · {a.name}
-            </option>
-          ))}
-        </Select>
+        <Combobox
+          aria-label={`Cuenta de la línea ${n}`}
+          placeholder="Busca la cuenta por código o nombre…"
+          options={accountOptions}
+          value={line.accountPublicId}
+          onChange={(accountPublicId) => onChange({ ...line, accountPublicId })}
+        />
         <Input
           aria-label={`Debe de la línea ${n}`}
           inputMode="decimal"
           numeric
           placeholder="Debe"
+          invalid={amountError(line.debit) !== null}
           value={line.debit}
           onChange={(e) => onChange({ ...line, debit: e.target.value })}
         />
@@ -34,6 +34,7 @@ export const OpeningLineEditor = ({ index, line, accounts, canRemove, onChange, 
           inputMode="decimal"
           numeric
           placeholder="Haber"
+          invalid={amountError(line.credit) !== null}
           value={line.credit}
           onChange={(e) => onChange({ ...line, credit: e.target.value })}
         />

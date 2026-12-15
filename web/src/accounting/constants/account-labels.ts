@@ -12,3 +12,12 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   Revenue: 'Ingresos',
   Expense: 'Gastos',
 }
+
+/** Naturaleza habitual de cada tipo: activos y gastos son deudores; pasivo, capital e ingresos, acreedores. */
+export const DEFAULT_NATURE_BY_TYPE: Record<AccountType, AccountNature> = {
+  Asset: 'Debit',
+  Liability: 'Credit',
+  Equity: 'Credit',
+  Revenue: 'Credit',
+  Expense: 'Debit',
+}

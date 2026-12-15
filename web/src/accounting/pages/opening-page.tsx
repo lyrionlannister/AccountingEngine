@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { CheckCircle2, Plus } from 'lucide-react'
 import { useAuth } from '../../auth/hooks/use-auth'
@@ -8,27 +8,27 @@ import { DataPanel } from '../../layout/components/data-panel'
 import { PageTitle } from '../../layout/components/page-title'
 import { QueryBoundary } from '../../layout/components/query-boundary'
 import { ApiError } from '../../lib/http'
-import { useApiQuery } from '../../lib/hooks/use-api-query'
-import type { PagedResult } from '../../lib/types/paged-result'
-import { buildPath } from '../../lib/utils/build-path'
+import { useApiCatalog } from '../../lib/hooks/use-api-catalog'
 import { Alert } from '../../ui/components/alert'
 import { Badge } from '../../ui/components/badge'
 import { Button } from '../../ui/components/button'
 import { Field } from '../../ui/components/field'
 import { Select } from '../../ui/components/select'
 import { Table } from '../../ui/components/table'
+import { CatalogLoadAlert } from '../components/catalog-load-alert'
 import { OpeningLineEditor } from '../components/opening-line-editor'
 import { DEFAULT_CURRENCY_BY_COUNTRY } from '../constants/default-currency'
-import { CATALOG_PAGE_SIZE } from '../constants/page-sizes'
 import { useCurrentPeriod } from '../hooks/use-current-period'
 import type { Account } from '../types/account'
 import type { Currency } from '../types/catalogs'
 import type { DraftLine } from '../types/journal-draft'
 import type { OpeningBalance } from '../types/opening'
 import { formatCents, toCents } from '../utils/formatters'
+import { catalogOptions } from '../utils/catalog-options'
 import { amountToCents, draftTotals, isLineComplete } from '../utils/journal-balance'
-import { postOpening } from '../utils/journal-api'
+import { findUnavailableAccounts, postOpening } from '../utils/journal-api'
 import { newDraftLine } from '../utils/new-draft-line'
+import { unavailableAccountsMessage } from '../utils/unavailable-accounts-message'
 
 /**
  * Apertura de la empresa: sus saldos iniciales, todos de una vez y en una moneda. Se carga una sola vez; los períodos
@@ -49,18 +49,16 @@ export const OpeningPage = () => {
   const [error, setError] = useState<string | null>(null)
 
   const effectivePeriod = openPeriods.find((p) => p.publicId === periodId) ?? openPeriods[0]
-  const catalog = { pageSize: CATALOG_PAGE_SIZE, isActive: 'true' }
-  const { data: accountsPage } = useApiQuery<PagedResult<Account>>(buildPath('/accounts', catalog))
-  const { data: currenciesPage } = useApiQuery<PagedResult<Currency>>(buildPath('/currencies', catalog), { global: true })
-  const saved = useApiQuery<PagedResult<OpeningBalance>>(
-    effectivePeriod ? buildPath('/opening-balances', { period: effectivePeriod.publicId, pageSize: CATALOG_PAGE_SIZE }) : null,
-  )
+  const active = { isActive: 'true' }
+  const accounts = useApiCatalog<Account>('/accounts', active)
+  const currenciesCatalog = useApiCatalog<Currency>('/currencies', active, { global: true })
+  const saved = useApiCatalog<OpeningBalance>(effectivePeriod ? '/opening-balances' : null, { period: effectivePeriod?.publicId })
 
-  const postingAccounts = (accountsPage?.items ?? []).filter((a) => a.allowsPosting)
-  const currencies = currenciesPage?.items ?? []
+  const accountOptions = useMemo(() => catalogOptions(accounts.items.filter((a) => a.allowsPosting)), [accounts.items])
+  const currencies = currenciesCatalog.items
   const preferredCurrency = (company && DEFAULT_CURRENCY_BY_COUNTRY[company.countryCode]) || ''
   const effectiveCurrency = currencyCode || (currencies.some((c) => c.code === preferredCurrency) ? preferredCurrency : currencies[0]?.code || '')
-  const savedLines = saved.data?.items ?? []
+  const savedLines = saved.items
 
   const { debitCents, creditCents } = draftTotals(lines)
   const difference = debitCents - creditCents
@@ -88,6 +86,24 @@ export const OpeningPage = () => {
     setSubmitting(true)
     setError(null)
     try {
+      const unavailable = await findUnavailableAccounts(
+        activeCompany.companyPublicId,
+        lines.map((l) => ({ publicId: l.accountPublicId, label: accountOptions.find((o) => o.value === l.accountPublicId)?.label ?? l.accountPublicId })),
+        accessToken,
+      )
+      if (unavailable.length > 0) {
+        setError(
+          unavailableAccountsMessage(
+            unavailable.map((a) => a.label),
+            { one: 'Elige otra en su línea; no se guardó nada.', many: 'Elige otras en sus líneas; no se guardó nada.' },
+          ),
+        )
+        const unavailableIds = new Set(unavailable.map((a) => a.publicId))
+        setLines((all) => all.map((l) => (unavailableIds.has(l.accountPublicId) ? { ...l, accountPublicId: '' } : l)))
+        accounts.reload()
+        setSubmitting(false)
+        return
+      }
       await postOpening(
         activeCompany.companyPublicId,
         {
@@ -150,7 +166,7 @@ export const OpeningPage = () => {
     return (
       <div className="grid content-start gap-5">
         {header}
-        <QueryBoundary loading={saved.loading && !saved.data} error={saved.error} onRetry={saved.reload}>
+        <QueryBoundary loading={saved.loading} error={saved.error} onRetry={saved.reload}>
           <Alert tone="info">Solo un administrador puede cargar la apertura.</Alert>
         </QueryBoundary>
       </div>
@@ -162,6 +178,13 @@ export const OpeningPage = () => {
       {header}
 
       {error && <Alert tone="error">{error}</Alert>}
+      <CatalogLoadAlert
+        catalogs={[
+          { name: 'cuentas', state: accounts },
+          { name: 'monedas', state: currenciesCatalog },
+          { name: 'saldos de apertura guardados', state: saved },
+        ]}
+      />
       {!periodsLoading && openPeriods.length === 0 && <Alert tone="warning">No hay períodos abiertos: crea uno para cargar la apertura.</Alert>}
       {repeatedAccount && <Alert tone="warning">Cada cuenta puede aparecer una sola vez en la apertura.</Alert>}
 
@@ -215,7 +238,7 @@ export const OpeningPage = () => {
             key={line.key}
             index={index}
             line={line}
-            accounts={postingAccounts}
+            accountOptions={accountOptions}
             canRemove={lines.length > 2}
             onChange={updateLine}
             onRemove={() => setLines((all) => all.filter((l) => l.key !== line.key))}

@@ -19,6 +19,8 @@ export const Pagination = ({ page, pageCount, totalLabel, onChange }: Pagination
             {i > 0 && pages[i - 1] !== p - 1 && <span className="px-1">…</span>}
             <button
               type="button"
+              aria-label={`Página ${p}`}
+              aria-current={p === page ? 'page' : undefined}
               onClick={() => onChange(p)}
               className={
                 'min-w-7 rounded border px-2 py-1 font-body text-xs font-medium ' +

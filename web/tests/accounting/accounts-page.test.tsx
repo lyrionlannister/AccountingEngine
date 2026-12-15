@@ -22,19 +22,42 @@ describe('Catálogo de cuentas', () => {
     expect(screen.getByText('1105')).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'Deudora' })).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'Activo' })).toBeInTheDocument()
-    expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/accounts?page=1&pageSize=50')
+    expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/accounts?page=1&pageSize=100')
   })
 
-  it('un filtro pide al API con ese filtro y vuelve a la página 1', async () => {
+  it('un filtro de naturaleza pide al API con ese filtro y vuelve a la página 1', async () => {
     const fetchMock = mockApi([{ match: (u) => u.includes('/accounts'), body: paged([caja]) }])
     renderAppAt('/cuentas?page=3')
-    await waitFor(() => expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/accounts?page=3&pageSize=50'))
+    await screen.findByText('Caja')
 
     fireEvent.change(screen.getByLabelText('Naturaleza'), { target: { value: 'Credit' } })
 
-    await waitFor(() =>
-      expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/accounts?page=1&pageSize=50&nature=Credit'),
-    )
+    await waitFor(() => expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/accounts?nature=Credit&page=1&pageSize=100'))
+  })
+
+  it('busca por código o nombre sin acentos, pagina localmente y limpia los filtros', async () => {
+    const many = Array.from({ length: 120 }, (_, i) => ({ ...caja, publicId: `a-${i}`, code: String(6000 + i), name: i === 110 ? 'Depósitos en garantía' : `Gasto ${i}` }))
+    mockApi([
+      { match: (u) => u.includes('/accounts') && u.includes('page=1&'), body: paged(many.slice(0, 100), 120, 1, 100) },
+      { match: (u) => u.includes('/accounts') && u.includes('page=2&'), body: paged(many.slice(100), 120, 2, 100) },
+    ])
+    renderAppAt('/cuentas')
+
+    await screen.findByText('Gasto 0')
+    expect(screen.getByText('120 cuentas')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Página 3' })).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'depositos' } })
+    await waitFor(() => expect(screen.getByText('Depósitos en garantía')).toBeInTheDocument())
+    expect(screen.queryByText('Gasto 0')).not.toBeInTheDocument()
+    expect(screen.getByText('1 cuenta')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'zzz' } })
+    expect(await screen.findByText('Ninguna cuenta coincide con "zzz".')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+    await screen.findByText('Gasto 0')
+    expect(screen.getByLabelText('Buscar')).toHaveValue('')
   })
 
   it('sin cuentas muestra un estado vacío, no una tabla muda', async () => {

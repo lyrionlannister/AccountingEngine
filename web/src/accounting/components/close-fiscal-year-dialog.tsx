@@ -1,15 +1,13 @@
 import { useState } from 'react'
 import { useAuth } from '../../auth/hooks/use-auth'
 import { ApiError } from '../../lib/http'
-import { useApiQuery } from '../../lib/hooks/use-api-query'
-import type { PagedResult } from '../../lib/types/paged-result'
-import { buildPath } from '../../lib/utils/build-path'
+import { useApiCatalog } from '../../lib/hooks/use-api-catalog'
 import { Alert } from '../../ui/components/alert'
 import { Button } from '../../ui/components/button'
 import { Dialog } from '../../ui/components/dialog'
 import { Field } from '../../ui/components/field'
 import { Select } from '../../ui/components/select'
-import { CATALOG_PAGE_SIZE } from '../constants/page-sizes'
+import { CatalogLoadAlert } from './catalog-load-alert'
 import type { CloseFiscalYearDialogProps } from '../props/close-fiscal-year-dialog-props'
 import type { Account } from '../types/account'
 import type { VoucherType } from '../types/voucher-type'
@@ -21,12 +19,12 @@ import { closeFiscalYear } from '../utils/journal-api'
  */
 export const CloseFiscalYearDialog = ({ years, onClose, onClosed }: CloseFiscalYearDialogProps) => {
   const { accessToken, activeCompany } = useAuth()
-  const catalog = { pageSize: CATALOG_PAGE_SIZE, isActive: 'true' }
-  const { data: accountsPage } = useApiQuery<PagedResult<Account>>(buildPath('/accounts', catalog))
-  const { data: voucherTypesPage } = useApiQuery<PagedResult<VoucherType>>(buildPath('/voucher-types', catalog))
+  const active = { isActive: 'true' }
+  const accounts = useApiCatalog<Account>('/accounts', active)
+  const voucherTypes = useApiCatalog<VoucherType>('/voucher-types', active)
 
-  const equityAccounts = (accountsPage?.items ?? []).filter((a) => a.type === 'Equity' && a.allowsPosting)
-  const automaticTypes = (voucherTypesPage?.items ?? []).filter((v) => v.numberingMode === 'Automatic')
+  const equityAccounts = accounts.items.filter((a) => a.type === 'Equity' && a.allowsPosting)
+  const automaticTypes = voucherTypes.items.filter((v) => v.numberingMode === 'Automatic')
 
   const [year, setYear] = useState('')
   const [accountId, setAccountId] = useState('')
@@ -74,6 +72,12 @@ export const CloseFiscalYearDialog = ({ years, onClose, onClosed }: CloseFiscalY
       }
     >
       {error && <Alert tone="error">{error}</Alert>}
+      <CatalogLoadAlert
+        catalogs={[
+          { name: 'cuentas', state: accounts },
+          { name: 'tipos de comprobante', state: voucherTypes },
+        ]}
+      />
       <Field id="fiscal-year" label="Ejercicio">
         <Select id="fiscal-year" value={effectiveYear} onChange={(e) => setYear(e.target.value)}>
           {years.map((y) => (

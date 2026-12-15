@@ -8,6 +8,13 @@ import { DataPanel } from '../../layout/components/data-panel'
 import { PageTitle } from '../../layout/components/page-title'
 import { QueryBoundary } from '../../layout/components/query-boundary'
 import { useApiQuery } from '../../lib/hooks/use-api-query'
+import type { PagedResult } from '../../lib/types/paged-result'
+import { buildPath } from '../../lib/utils/build-path'
+import { readTokenClaims } from '../../auth/utils/token-claims'
+import { Card } from '../../layout/components/card'
+import { AUDIT_OPERATION_LABELS } from '../constants/audit-labels'
+import type { AuditTrailEntry } from '../types/audit-trail'
+import { actorLabel } from '../utils/actor-label'
 import { Badge } from '../../ui/components/badge'
 import { EmptyState } from '../../ui/components/empty-state'
 import { BUTTON_BASE, BUTTON_SIZE_CLASSES, BUTTON_VARIANT_CLASSES } from '../../ui/constants/button-styles'
@@ -16,14 +23,17 @@ import { ReverseEntryDialog } from '../components/reverse-entry-dialog'
 import { Button } from '../../ui/components/button'
 import { JOURNAL_ENTRY_STATUS_LABELS, JOURNAL_ENTRY_STATUS_TONES } from '../constants/journal-entry-labels'
 import type { JournalEntryDetail } from '../types/journal-entry'
-import { formatDate } from '../utils/formatters'
+import { formatDate, formatDateTime } from '../utils/formatters'
 
 export const JournalEntryDetailPage = () => {
   const { publicId } = useParams()
   const { terms } = useActiveCompany()
-  const { activeCompany } = useAuth()
+  const { activeCompany, accessToken } = useAuth()
+  const currentUser = readTokenClaims(accessToken).sub
   const [reversing, setReversing] = useState(false)
   const { data, error, loading, reload } = useApiQuery<JournalEntryDetail>(publicId ? `/journal-entries/${encodeURIComponent(publicId)}` : null)
+  // Si el historial falla, la póliza se sigue mostrando: es información complementaria.
+  const history = useApiQuery<PagedResult<AuditTrailEntry>>(publicId ? buildPath('/audit-trail', { entry: publicId, pageSize: 50 }) : null)
 
   const backLink = (
     <Link to="/polizas" className={`${BUTTON_BASE} ${BUTTON_VARIANT_CLASSES.secondary} ${BUTTON_SIZE_CLASSES.md} no-underline`}>
@@ -105,6 +115,20 @@ export const JournalEntryDetailPage = () => {
           <DataPanel>
             <JournalLinesTable lines={data.lines} />
           </DataPanel>
+
+          {(history.data?.items ?? []).length > 0 && (
+            <Card title="Historial" description="Operaciones registradas en la auditoría para esta póliza.">
+              <ul className="grid divide-y divide-line text-[12.5px]">
+                {history.data!.items.map((h) => (
+                  <li key={h.publicId} className="flex flex-wrap gap-3 py-2">
+                    <span className="tabular-nums text-muted">{formatDateTime(h.occurredAt)}</span>
+                    <span className="text-text">{AUDIT_OPERATION_LABELS[h.operation] ?? h.operation}</span>
+                    <span className="text-muted">por {actorLabel(h.actor, currentUser).replace(/^Tú$/, 'ti')}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
         </div>
       )}
     </QueryBoundary>

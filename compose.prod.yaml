@@ -1,0 +1,75 @@
+# Producción: usar SIEMPRE junto al base:
+#   docker compose -f compose.yaml -f compose.prod.yaml up -d
+# Requiere en .env: ALLOWED_HOSTS (dominio real), TLS_CERT_DIR con
+# fullchain.pem y privkey.pem, y las claves de .env.example.
+# Postgres/Redis/API/web no publican puertos: solo el nginx de borde
+# (80 -> redirección a 443, 443 TLS). Ver docs/despliegue-produccion.md.
+services:
+  postgres:
+    ports: !override []
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp, /var/run/postgresql]
+    deploy:
+      resources:
+        limits: { memory: 1g, cpus: "1.0" }
+
+  redis:
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    deploy:
+      resources:
+        limits: { memory: 256m, cpus: "0.5" }
+
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      AllowedHosts: ${ALLOWED_HOSTS:?Define ALLOWED_HOSTS con el dominio real}
+      Mfa__RequireForAdmins: "true"
+      Session__BindIp: "true"
+      Registration__RequireEmailVerification: "true"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    deploy:
+      resources:
+        limits: { memory: 1g, cpus: "1.0" }
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: accounting-engine-web
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp, /var/cache/nginx, /var/run]
+    networks:
+      - accounting-engine-net
+    deploy:
+      resources:
+        limits: { memory: 128m, cpus: "0.25" }
+
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile.prod
+    ports: !override
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - ${TLS_CERT_DIR:?Define TLS_CERT_DIR con fullchain.pem y privkey.pem}:/etc/nginx/certs:ro
+    depends_on:
+      - api
+      - web
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp, /var/cache/nginx, /var/run]
+    deploy:
+      resources:
+        limits: { memory: 128m, cpus: "0.25" }

@@ -14,6 +14,10 @@ public sealed class UsersExceptionHandler(ILogger<UsersExceptionHandler> logger)
                 (int?)StatusCodes.Status409Conflict,
                 "Correo ya registrado",
                 (string?)"Ya existe una cuenta registrada con ese correo."),
+            WeakPasswordException weak => (
+                (int?)StatusCodes.Status400BadRequest,
+                "Contraseña débil",
+                (string?)weak.Message),
             ArgumentException => (
                 (int?)StatusCodes.Status400BadRequest,
                 "Datos inválidos",

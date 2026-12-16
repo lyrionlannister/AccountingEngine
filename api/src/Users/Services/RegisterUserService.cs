@@ -11,6 +11,8 @@ public sealed class RegisterUserService
 
     public async Task<RegisterUserResult> RegisterAsync(RegisterUserRequest request, CancellationToken cancellationToken)
     {
+        PasswordPolicy.Validate(request.Password, request.Email);
+
         if (await _users.ExistsByEmailAsync(request.Email, cancellationToken))
             throw new DuplicateEmailException(request.Email);
 

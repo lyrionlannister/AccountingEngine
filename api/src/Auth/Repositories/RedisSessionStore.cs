@@ -95,6 +95,27 @@ return { 'ok' }
         await db.HashDeleteAsync(UserSessionsIndexKey(userId), sessionId.ToString());
     }
 
+    public async Task RevokeAllAsync(long userId, CancellationToken cancellationToken)
+    {
+        var db = _connection.GetDatabase();
+        var entries = await db.HashGetAllAsync(UserSessionsIndexKey(userId));
+        foreach (var entry in entries)
+        {
+            if (Guid.TryParse(entry.Name.ToString(), out var sessionId))
+                await RevokeAsync(userId, sessionId, cancellationToken);
+        }
+    }
+
+    internal async Task<IReadOnlyList<Guid>> ListSessionIdsAsync(long userId)
+    {
+        var db = _connection.GetDatabase();
+        var entries = await db.HashGetAllAsync(UserSessionsIndexKey(userId));
+        return entries
+            .Select(e => Guid.TryParse(e.Name.ToString(), out var id) ? id : Guid.Empty)
+            .Where(id => id != Guid.Empty)
+            .ToList();
+    }
+
     private static async Task WriteSessionAsync(IDatabase db, UserSession session)
     {
         var sessionKey = SessionKey(session.UserId, session.SessionId);

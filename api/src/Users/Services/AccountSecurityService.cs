@@ -38,19 +38,29 @@ public sealed class AccountSecurityService
             cancellationToken);
     }
 
-    public async Task<bool> VerifyEmailAsync(string token, CancellationToken cancellationToken)
+    /// <returns>El userId verificado, o null si el token no vale.</returns>
+    public async Task<long?> VerifyEmailAsync(string token, CancellationToken cancellationToken)
     {
         var userId = await _tokens.ConsumeAsync(token, UserSecurityToken.EmailVerificationPurpose, cancellationToken);
         if (userId is null)
-            return false;
+            return null;
 
         var user = await _users.FindByIdAsync(userId.Value, cancellationToken);
         if (user is null)
-            return false;
+            return null;
 
         user.MarkEmailVerified(DateTimeOffset.UtcNow);
         await _users.UpdateAsync(user, cancellationToken);
-        return true;
+        return user.Id;
+    }
+
+    public async Task ResendEmailVerificationAsync(string email, CancellationToken cancellationToken)
+    {
+        var user = await _users.FindByEmailAsync(email, cancellationToken);
+        if (user is null || !user.IsActive || user.IsEmailVerified)
+            return;
+
+        await SendEmailVerificationAsync(user.Id, user.Email, cancellationToken);
     }
 
     public async Task RequestPasswordResetAsync(string email, CancellationToken cancellationToken)

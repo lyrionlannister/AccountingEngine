@@ -32,6 +32,8 @@ builder.Services.AddAuthModule(builder.Configuration);
 
 builder.Services.AddSingleton<JwtTokenIssuer>();
 builder.Services.AddSingleton<Api.RateLimiting.LoginAccountRateLimiter>();
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<TurnstileVerifier>();
 builder.Services.AddScoped<ISessionExpiryNotifier, SignalRSessionExpiryNotifier>();
 
 builder.Services
@@ -86,6 +88,15 @@ builder.Services.AddRateLimiter(options =>
         {
             Window = TimeSpan.FromMinutes(15),
             PermitLimit = 10,
+            QueueLimit = 0
+        }));
+
+    options.AddPolicy("account-recovery", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromHours(1),
+            PermitLimit = 5,
             QueueLimit = 0
         }));
 

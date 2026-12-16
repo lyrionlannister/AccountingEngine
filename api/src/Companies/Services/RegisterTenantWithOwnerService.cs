@@ -1,6 +1,7 @@
 using Companies.Domain;
 using Companies.Domain.Enums;
 using Companies.DTOs;
+using Microsoft.Extensions.Configuration;
 using Users.DTOs;
 using Users.Services;
 
@@ -10,16 +11,27 @@ public sealed class RegisterTenantWithOwnerService
 {
     private readonly ITenantRepository _tenants;
     private readonly IUserRepositoryFactory _userRepositoryFactory;
+    private readonly AccountSecurityService? _accountSecurity;
+    private readonly IConfiguration? _configuration;
 
-    public RegisterTenantWithOwnerService(ITenantRepository tenants, IUserRepositoryFactory userRepositoryFactory)
+    public RegisterTenantWithOwnerService(
+        ITenantRepository tenants,
+        IUserRepositoryFactory userRepositoryFactory,
+        AccountSecurityService? accountSecurity = null,
+        IConfiguration? configuration = null)
     {
         _tenants = tenants;
         _userRepositoryFactory = userRepositoryFactory;
+        _accountSecurity = accountSecurity;
+        _configuration = configuration;
     }
 
     public async Task<RegisterTenantWithOwnerResult> RegisterAsync(
         RegisterTenantWithOwnerRequest request, CancellationToken cancellationToken)
     {
+        // Con verificación obligatoria, empresa y membresía nacen inactivas:
+        // el tenant no opera hasta que el dueño confirma su correo.
+        var requireVerification = SecurityOptions.RequireEmailVerification(_configuration);
         var ownerUserId = 0L;
 
         var result = await _tenants.CreateWithOwnerAsync(
@@ -32,9 +44,16 @@ public sealed class RegisterTenantWithOwnerService
                 return (registered.Id, registered.PublicId);
             },
             createTenant: () => Tenant.Create(request.TenantName),
-            createCompany: tenantId => Company.Create(tenantId, request.CompanyName, request.CountryCode),
-            createMembership: companyId => Membership.Create(ownerUserId, companyId, CompanyMembershipRole.Admin, DateTimeOffset.UtcNow),
+            createCompany: tenantId => Company.Create(
+                tenantId, request.CompanyName, request.CountryCode, isActive: !requireVerification),
+            createMembership: companyId => Membership.Create(
+                ownerUserId, companyId, CompanyMembershipRole.Admin, DateTimeOffset.UtcNow,
+                isActive: !requireVerification),
             cancellationToken);
+
+        // Post-commit: nunca enviar el correo dentro de la transacción.
+        if (_accountSecurity is not null)
+            await _accountSecurity.SendEmailVerificationAsync(ownerUserId, request.Email, cancellationToken);
 
         return new RegisterTenantWithOwnerResult(
             result.OwnerPublicId, result.Tenant.PublicId, result.Company.PublicId, result.Membership.PublicId);

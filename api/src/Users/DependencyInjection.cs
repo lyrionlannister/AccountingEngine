@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Users.Persistence;
+using Users.Mail;
 using Users.Repositories;
 using Users.Services;
 
@@ -11,7 +12,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddUsersModule(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("Default")
+        var connectionString = configuration.GetConnectionString("Users") ?? configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("Missing connection string 'Default'.");
 
         services.AddDbContext<UsersDbContext>(options => options.UseNpgsql(connectionString));
@@ -20,6 +21,11 @@ public static class DependencyInjection
         services.AddScoped<IUserRepositoryFactory, UserRepositoryFactory>();
         services.AddScoped<RegisterUserService>();
         services.AddScoped<FindUserCredentialsService>();
+        services.AddScoped<SecurityTokenService>();
+        services.AddScoped<AccountSecurityService>();
+        services.AddScoped<MfaService>();
+        services.AddSingleton<MfaSecretProtector>();
+        services.AddScoped<IEmailSender, SmtpEmailSender>();
 
         return services;
     }

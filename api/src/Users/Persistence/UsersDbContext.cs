@@ -11,6 +11,10 @@ public sealed class UsersDbContext : DbContext
 
     public DbSet<User> Users => Set<User>();
 
+    public DbSet<UserSecurityToken> SecurityTokens => Set<UserSecurityToken>();
+
+    public DbSet<UserRecoveryCode> RecoveryCodes => Set<UserRecoveryCode>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(UsersDbContext).Assembly);

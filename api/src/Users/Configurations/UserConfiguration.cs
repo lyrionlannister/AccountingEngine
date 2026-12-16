@@ -22,6 +22,9 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(e => e.Email).HasColumnName("correo").HasMaxLength(320).IsRequired();
         builder.Property(e => e.PasswordHash).HasColumnName("contrasena_hash").IsRequired();
         builder.Property(e => e.IsActive).HasColumnName("activo").IsRequired();
+        builder.Property(e => e.EmailVerifiedAt).HasColumnName("correo_verificado_en");
+        builder.Property(e => e.MfaSecretProtected).HasColumnName("mfa_secreto_cifrado");
+        builder.Property(e => e.MfaEnabledAt).HasColumnName("mfa_activado_en");
 
         builder.Property<string>("NormalizedEmail")
             .HasColumnName("correo_normalizado")

@@ -13,3 +13,17 @@ public sealed class WeakPasswordException : Exception
     {
     }
 }
+
+public sealed class InvalidMfaCodeException : Exception
+{
+    public InvalidMfaCodeException() : base("El código de verificación no es válido.")
+    {
+    }
+}
+
+public sealed class EmailNotVerifiedException : Exception
+{
+    public EmailNotVerifiedException() : base("El correo aún no está verificado.")
+    {
+    }
+}

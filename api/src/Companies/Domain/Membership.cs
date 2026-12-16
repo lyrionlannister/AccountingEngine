@@ -16,7 +16,7 @@ public sealed class Membership
     {
     }
 
-    public static Membership Create(long userId, long companyId, CompanyMembershipRole role, DateTimeOffset grantedAt)
+    public static Membership Create(long userId, long companyId, CompanyMembershipRole role, DateTimeOffset grantedAt, bool isActive = true)
     {
         if (userId <= 0)
             throw new ArgumentOutOfRangeException(nameof(userId), "UserId must be positive.");
@@ -28,10 +28,14 @@ public sealed class Membership
             UserId = userId,
             CompanyId = companyId,
             Role = role,
-            IsActive = true,
+            IsActive = isActive,
             GrantedAt = grantedAt
         };
     }
 
     public void Revoke() => IsActive = false;
+
+    public void Activate() => IsActive = true;
+
+    public void ChangeRole(CompanyMembershipRole role) => Role = role;
 }

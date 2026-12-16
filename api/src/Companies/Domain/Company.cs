@@ -13,7 +13,7 @@ public sealed class Company
     {
     }
 
-    public static Company Create(long tenantId, string name, string countryCode)
+    public static Company Create(long tenantId, string name, string countryCode, bool isActive = true)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Name is required.", nameof(name));
@@ -25,7 +25,7 @@ public sealed class Company
             TenantId = tenantId,
             Name = name,
             CountryCode = countryCode,
-            IsActive = true
+            IsActive = isActive
         };
     }
 

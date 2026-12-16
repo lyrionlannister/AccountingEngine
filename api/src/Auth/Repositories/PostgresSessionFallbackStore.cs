@@ -75,4 +75,17 @@ public sealed class PostgresSessionFallbackStore : ISessionStore
         _context.Sessions.Remove(session);
         await _context.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task RevokeAllAsync(long userId, CancellationToken cancellationToken)
+    {
+        var sessions = await _context.Sessions.Where(s => s.UserId == userId).ToListAsync(cancellationToken);
+        _context.Sessions.RemoveRange(sessions);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    internal async Task<IReadOnlyList<Guid>> ListSessionIdsAsync(long userId, CancellationToken cancellationToken) =>
+        await _context.Sessions
+            .Where(s => s.UserId == userId)
+            .Select(s => s.SessionId)
+            .ToListAsync(cancellationToken);
 }

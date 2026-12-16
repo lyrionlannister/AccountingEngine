@@ -23,4 +23,19 @@ public sealed class MembershipRepository : IMembershipRepository
         _context.Memberships.Add(membership);
         await _context.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<Membership>> ListByUserAsync(long userId, CancellationToken cancellationToken) =>
+        await _context.Memberships.Where(m => m.UserId == userId).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Membership>> ListByCompanyAsync(long companyId, CancellationToken cancellationToken) =>
+        await _context.Memberships.Where(m => m.CompanyId == companyId).ToListAsync(cancellationToken);
+
+    public Task<Membership?> FindByPublicIdAsync(Guid publicId, CancellationToken cancellationToken) =>
+        _context.Memberships.FirstOrDefaultAsync(m => m.PublicId == publicId, cancellationToken);
+
+    public async Task SaveAsync(Membership membership, CancellationToken cancellationToken)
+    {
+        _context.Memberships.Update(membership);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
 }

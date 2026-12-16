@@ -1,4 +1,5 @@
 using Auth.Services;
+using Users.Services;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,6 +16,14 @@ public sealed class AuthExceptionHandler(ILogger<AuthExceptionHandler> logger) :
                 StatusCodes.Status409Conflict,
                 "Ya existe una sesión activa",
                 "Ya existe una sesión activa. Cierra sesión en tu otro dispositivo para iniciar aquí."),
+            EmailNotVerifiedException => (
+                StatusCodes.Status403Forbidden,
+                "Correo sin verificar",
+                (string?)"Verifica tu correo con el enlace que te enviamos antes de iniciar sesión."),
+            InvalidMfaCodeException => (
+                StatusCodes.Status401Unauthorized,
+                "Código no válido",
+                (string?)"El código de verificación no es válido."),
             _ => ((int?)null, (string?)null, (string?)null)
         };
 

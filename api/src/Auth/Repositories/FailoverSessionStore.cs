@@ -78,6 +78,20 @@ public sealed class FailoverSessionStore : ISessionStore
         }
     }
 
+    public async Task RevokeAllAsync(long userId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _primary.RevokeAllAsync(userId, cancellationToken);
+            await MirrorWithRetryAsync(() => _fallback.RevokeAllAsync(userId, cancellationToken));
+        }
+        catch (RedisException ex)
+        {
+            LogRedisDown(ex);
+            await _fallback.RevokeAllAsync(userId, cancellationToken);
+        }
+    }
+
     private async Task MirrorBestEffortAsync(Func<Task> mirror)
     {
         try

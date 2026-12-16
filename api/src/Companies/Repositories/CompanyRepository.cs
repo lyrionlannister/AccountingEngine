@@ -19,4 +19,10 @@ public sealed class CompanyRepository : ICompanyRepository
 
     public async Task<IReadOnlyList<Company>> FindByIdsAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
         await _context.Companies.AsNoTracking().Where(c => ids.Contains(c.Id)).ToListAsync(cancellationToken);
+
+    public async Task SaveAsync(Company company, CancellationToken cancellationToken)
+    {
+        _context.Companies.Update(company);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
 }

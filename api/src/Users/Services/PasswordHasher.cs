@@ -10,6 +10,11 @@ internal static class PasswordHasher
     private const int Iterations = 600_000;
     private static readonly HashAlgorithmName Algorithm = HashAlgorithmName.SHA256;
 
+    // Hash señuelo con las mismas iteraciones: verificar contra él cuando la
+    // cuenta no existe iguala el tiempo de respuesta (anti-enumeración).
+    internal const string DummyHash =
+        "600000.AAECAwQFBgcICQoLDA0ODw==.ML3lnDqzE/ILlL+uXIYaIs3A1KPXz/Hn47p5w77FZ9k=";
+
     public static string Hash(string password)
     {
         if (string.IsNullOrWhiteSpace(password))

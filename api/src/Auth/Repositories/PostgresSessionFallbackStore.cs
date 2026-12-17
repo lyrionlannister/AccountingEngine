@@ -36,6 +36,9 @@ public sealed class PostgresSessionFallbackStore : ISessionStore
 
     public async Task CreateMirrorAsync(UserSession session, CancellationToken cancellationToken)
     {
+        if (await IsRevokedAsync(session.SessionId, cancellationToken))
+            return;
+
         var existing = await _context.Sessions.FirstOrDefaultAsync(s => s.SessionId == session.SessionId, cancellationToken);
         if (existing is null)
             _context.Sessions.Add(session);
@@ -47,6 +50,9 @@ public sealed class PostgresSessionFallbackStore : ISessionStore
 
     public async Task<UserSession?> FindAsync(long userId, Guid sessionId, CancellationToken cancellationToken)
     {
+        if (await IsRevokedAsync(sessionId, cancellationToken))
+            return null;
+
         var session = await _context.Sessions
             .FirstOrDefaultAsync(s => s.SessionId == sessionId && s.UserId == userId, cancellationToken);
 
@@ -68,19 +74,33 @@ public sealed class PostgresSessionFallbackStore : ISessionStore
 
     public async Task RevokeAsync(long userId, Guid sessionId, CancellationToken cancellationToken)
     {
-        var session = await FindAsync(userId, sessionId, cancellationToken);
-        if (session is null)
-            return;
+        await AddTombstoneAsync(userId, sessionId, cancellationToken);
 
-        _context.Sessions.Remove(session);
+        var session = await _context.Sessions
+            .FirstOrDefaultAsync(s => s.SessionId == sessionId && s.UserId == userId, cancellationToken);
+        if (session is not null)
+            _context.Sessions.Remove(session);
+
         await _context.SaveChangesAsync(cancellationToken);
     }
 
     public async Task RevokeAllAsync(long userId, CancellationToken cancellationToken)
     {
         var sessions = await _context.Sessions.Where(s => s.UserId == userId).ToListAsync(cancellationToken);
+        foreach (var session in sessions)
+            await AddTombstoneAsync(userId, session.SessionId, cancellationToken);
+
         _context.Sessions.RemoveRange(sessions);
         await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    private Task<bool> IsRevokedAsync(Guid sessionId, CancellationToken cancellationToken) =>
+        _context.RevokedSessions.AnyAsync(r => r.SessionId == sessionId, cancellationToken);
+
+    private async Task AddTombstoneAsync(long userId, Guid sessionId, CancellationToken cancellationToken)
+    {
+        if (!await IsRevokedAsync(sessionId, cancellationToken))
+            _context.RevokedSessions.Add(RevokedSession.Create(sessionId, userId, DateTimeOffset.UtcNow));
     }
 
     internal async Task<IReadOnlyList<Guid>> ListSessionIdsAsync(long userId, CancellationToken cancellationToken) =>

@@ -69,7 +69,7 @@ public sealed class FailoverSessionStore : ISessionStore
         try
         {
             await _primary.RevokeAsync(userId, sessionId, cancellationToken);
-            await MirrorWithRetryAsync(() => _fallback.RevokeAsync(userId, sessionId, cancellationToken));
+            await MirrorWithRetryAsync(() => _fallback.RevokeAsync(userId, sessionId, cancellationToken), throwOnFailure: true);
         }
         catch (RedisException ex)
         {
@@ -83,7 +83,7 @@ public sealed class FailoverSessionStore : ISessionStore
         try
         {
             await _primary.RevokeAllAsync(userId, cancellationToken);
-            await MirrorWithRetryAsync(() => _fallback.RevokeAllAsync(userId, cancellationToken));
+            await MirrorWithRetryAsync(() => _fallback.RevokeAllAsync(userId, cancellationToken), throwOnFailure: true);
         }
         catch (RedisException ex)
         {
@@ -104,7 +104,7 @@ public sealed class FailoverSessionStore : ISessionStore
         }
     }
 
-    private async Task MirrorWithRetryAsync(Func<Task> mirror)
+    private async Task MirrorWithRetryAsync(Func<Task> mirror, bool throwOnFailure = false)
     {
         const int maxAttempts = 3;
 
@@ -123,6 +123,8 @@ public sealed class FailoverSessionStore : ISessionStore
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to mirror session revocation to Postgres after {MaxAttempts} attempts; the fallback row may remain stale.", maxAttempts);
+                if (throwOnFailure)
+                    throw;
             }
         }
     }

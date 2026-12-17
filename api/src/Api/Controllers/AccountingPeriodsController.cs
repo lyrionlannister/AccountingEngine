@@ -7,6 +7,7 @@ using Accounting.Services;
 using Api.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Shared;
 
 namespace Api.Controllers;
@@ -23,7 +24,7 @@ public sealed class AccountingPeriodsController(
     AccountingPeriodsService accountingPeriodsQuery) : ControllerBase
 {
     public sealed record RequestReopenBody(
-        [Required(ErrorMessage = "El motivo es obligatorio.")] string Reason);
+        [Required(ErrorMessage = "El motivo es obligatorio.")] [MaxLength(1000)] string Reason);
 
     [HttpGet]
     public async Task<ActionResult<PagedResult<AccountingPeriodDto>>> Get(
@@ -69,6 +70,7 @@ public sealed class AccountingPeriodsController(
     }
 
     [HttpPost("{publicId:guid}/closure")]
+    [EnableRateLimiting("expensive")]
     public async Task<ActionResult<AccountingPeriodResult>> Close(Guid publicId, CancellationToken cancellationToken)
     {
         var companyId = currentCompany.CompanyId;

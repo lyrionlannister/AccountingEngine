@@ -5,6 +5,7 @@ using Accounting.DTOs;
 using Accounting.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Shared;
 
 namespace Api.Controllers;
@@ -38,6 +39,7 @@ public sealed class FiscalYearClosingsController(
     /// demás períodos del año deben estar cerrados. Solo rol Admin.
     /// </summary>
     [HttpPost]
+    [EnableRateLimiting("expensive")]
     public async Task<ActionResult<FiscalYearClosingDto>> Post([FromBody] CloseFiscalYearBody body, CancellationToken cancellationToken)
     {
         var dto = await fiscalYearClosings.CloseAsync(currentCompany.CompanyId, new CloseFiscalYearRequest(

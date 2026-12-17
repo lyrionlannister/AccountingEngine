@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Accounting.DTOs;
@@ -17,7 +18,7 @@ public sealed class PeriodReopenRequestsController(
     IPeriodReopenRequestRepository reopenRequests,
     ResolvePeriodReopenService resolveReopen) : ControllerBase
 {
-    public sealed record ResolveReopenBody(bool Approve, string? Notes = null);
+    public sealed record ResolveReopenBody(bool Approve, [MaxLength(1000)] string? Notes = null);
 
     [HttpPost("{publicId:guid}/resolution")]
     public async Task<ActionResult<PeriodReopenRequestResult>> Resolve(Guid publicId, [FromBody] ResolveReopenBody body, CancellationToken cancellationToken)

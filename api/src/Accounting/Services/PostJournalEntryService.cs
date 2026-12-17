@@ -66,7 +66,8 @@ public sealed class PostJournalEntryService
             var currencyId = request.Lines[0].CurrencyId;
             var currency = (await _currencies.FindManyByIdAsync([currencyId], cancellationToken)).FirstOrDefault()
                 ?? throw new JournalEntryLineReferenceNotFoundException(nameof(Currency), request.CompanyId, currencyId);
-            BaseCurrencyGuard.EnsureIsBaseCurrency(currency, _currentCompany);
+            BaseCurrencyGuard.EnsureUsableForAmounts(
+                currency, _currentCompany, request.Lines.SelectMany(l => new[] { l.DebitAmount, l.CreditAmount }));
         }
 
         var period = await _periods.FindByIdAsync(request.CompanyId, request.AccountingPeriodId, cancellationToken)

@@ -21,8 +21,8 @@ public sealed class OpeningBalancesController(
 {
     public sealed record CreateOpeningBody(
         [Required(ErrorMessage = "El período contable es obligatorio.")] Guid? AccountingPeriodPublicId,
+        // Se normaliza en el servicio (trim + mayúsculas) y debe ser la moneda base de la empresa.
         [Required(ErrorMessage = "El código de moneda es obligatorio.")]
-        [StringLength(3, MinimumLength = 3, ErrorMessage = "El código de moneda debe tener 3 letras.")]
         string CurrencyCode,
         [Required(ErrorMessage = "Las líneas de la apertura son obligatorias.")]
         [MinLength(1, ErrorMessage = "La apertura necesita al menos una línea.")]

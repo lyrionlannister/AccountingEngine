@@ -28,14 +28,17 @@ public class PostJournalEntryServiceTests
         SourceReference: sourceReference);
 
     private static (PostJournalEntryService Service, FakeJournalEntryRepository Entries, FakeAuditTrailWriter AuditTrail) CreateService(
-        PeriodStatus periodStatus, VoucherNumberingMode numberingMode, bool seedAccount = true, bool accountAllowsPosting = true, string role = "Admin")
+        PeriodStatus periodStatus, VoucherNumberingMode numberingMode, bool seedAccount = true, bool accountAllowsPosting = true, string role = "Admin", bool inactiveBaseCurrency = false)
     {
         var entries = new FakeJournalEntryRepository();
         var periods = new FakeAccountingPeriodRepository();
         var voucherTypes = new FakeVoucherTypeRepository();
         var accounts = new FakeAccountRepository();
         var currencies = new FakeCurrencyRepository();
-        currencies.Currencies.Add(Currency.Create("MXN", "Peso mexicano", 2).WithIds(1));
+        var mxn = Currency.Create("MXN", "Peso mexicano", 2).WithIds(1);
+        if (inactiveBaseCurrency)
+            mxn.Deactivate();
+        currencies.Currencies.Add(mxn);
         currencies.Currencies.Add(Currency.Create("USD", "Dólar estadounidense", 2).WithIds(2));
         var auditTrail = new FakeAuditTrailWriter();
 
@@ -164,5 +167,29 @@ public class PostJournalEntryServiceTests
         Assert.Equal("MXN", ex.BaseCurrencyCode);
         Assert.Empty(entries.Entries);
         Assert.Empty(auditTrail.Records);
+    }
+
+    [Fact]
+    public async Task PostAsync_WithMoreDecimalsThanTheCurrencyAdmits_ThrowsAndPersistsNothing()
+    {
+        var (service, entries, _) = CreateService(PeriodStatus.Open, VoucherNumberingMode.Automatic);
+
+        var ex = await Assert.ThrowsAsync<AmountExceedsCurrencyDecimalsException>(
+            () => service.PostAsync(BuildRequest(debit: 100.001m), CancellationToken.None));
+        Assert.Equal("MXN", ex.CurrencyCode);
+        Assert.Equal(2, ex.DecimalPlaces);
+        Assert.Empty(entries.Entries);
+    }
+
+    [Fact]
+    public async Task PostAsync_WithInactiveBaseCurrency_ThrowsAndPersistsNothing()
+    {
+        var (service, entries, _) = CreateService(
+            PeriodStatus.Open, VoucherNumberingMode.Automatic, inactiveBaseCurrency: true);
+
+        var ex = await Assert.ThrowsAsync<CurrencyInactiveException>(
+            () => service.PostAsync(BuildRequest(), CancellationToken.None));
+        Assert.Equal("MXN", ex.CurrencyCode);
+        Assert.Empty(entries.Entries);
     }
 }

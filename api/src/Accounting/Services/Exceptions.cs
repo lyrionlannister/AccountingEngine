@@ -356,3 +356,31 @@ public sealed class BaseCurrencyNotConfiguredException : Exception
         BaseCurrencyCode = baseCurrencyCode;
     }
 }
+
+/// <summary>La moneda está inactiva en el catálogo: no se contabiliza en ella aunque sea la base.</summary>
+public sealed class CurrencyInactiveException : Exception
+{
+    public string CurrencyCode { get; }
+
+    public CurrencyInactiveException(string currencyCode)
+        : base($"La moneda '{currencyCode}' está inactiva en el catálogo y no admite registros.")
+    {
+        CurrencyCode = currencyCode;
+    }
+}
+
+/// <summary>Un importe trae más decimales de los que admite su moneda (p. ej. 100.001 en MXN, que admite 2).</summary>
+public sealed class AmountExceedsCurrencyDecimalsException : Exception
+{
+    public string CurrencyCode { get; }
+    public int DecimalPlaces { get; }
+    public decimal Amount { get; }
+
+    public AmountExceedsCurrencyDecimalsException(string currencyCode, int decimalPlaces, decimal amount)
+        : base($"El importe {amount} tiene más decimales de los que admite la moneda '{currencyCode}' ({decimalPlaces}).")
+    {
+        CurrencyCode = currencyCode;
+        DecimalPlaces = decimalPlaces;
+        Amount = amount;
+    }
+}

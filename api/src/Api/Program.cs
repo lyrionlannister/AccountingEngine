@@ -70,6 +70,7 @@ builder.Services.AddControllers(options => options.Filters.AddService<Api.Securi
 builder.Services.AddSignalR();
 
 builder.Services.AddExceptionHandler<AccountingExceptionHandler>();
+builder.Services.AddExceptionHandler<CompaniesExceptionHandler>();
 builder.Services.AddExceptionHandler<UsersExceptionHandler>();
 builder.Services.AddExceptionHandler<AuthExceptionHandler>();
 builder.Services.AddExceptionHandler<ApiContractExceptionHandler>();

@@ -2,6 +2,7 @@ using Accounting.Domain;
 using Accounting.Persistence;
 using Accounting.Services;
 using Microsoft.EntityFrameworkCore;
+using Shared;
 
 namespace Accounting.Repositories;
 
@@ -11,11 +12,17 @@ public sealed class CurrencyRepository : ICurrencyRepository
 
     public CurrencyRepository(AppDbContext context) => _context = context;
 
-    public Task<Currency?> FindByCodeAsync(string code, CancellationToken cancellationToken) =>
-        _context.Currencies.AsNoTracking().FirstOrDefaultAsync(c => c.Code == code, cancellationToken);
+    public Task<Currency?> FindByCodeAsync(string code, CancellationToken cancellationToken)
+    {
+        var normalized = CurrencyCodes.Normalize(code);
+        return _context.Currencies.AsNoTracking().FirstOrDefaultAsync(c => c.Code == normalized, cancellationToken);
+    }
 
-    public async Task<IReadOnlyList<Currency>> FindManyByCodeAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
-        await _context.Currencies.AsNoTracking().Where(c => codes.Contains(c.Code)).ToListAsync(cancellationToken);
+    public async Task<IReadOnlyList<Currency>> FindManyByCodeAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken)
+    {
+        var normalized = codes.Select(CurrencyCodes.Normalize).Distinct().ToList();
+        return await _context.Currencies.AsNoTracking().Where(c => normalized.Contains(c.Code)).ToListAsync(cancellationToken);
+    }
 
     public async Task<IReadOnlyList<Currency>> FindManyByIdAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
         await _context.Currencies.AsNoTracking().Where(c => ids.Contains(c.Id)).ToListAsync(cancellationToken);

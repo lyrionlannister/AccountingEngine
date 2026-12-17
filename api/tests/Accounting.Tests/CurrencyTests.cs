@@ -18,7 +18,6 @@ public class CurrencyTests
     [Theory]
     [InlineData("")]
     [InlineData("MX")]
-    [InlineData("mxn")]
     [InlineData("MXNN")]
     public void Create_WithInvalidCode_Throws(string code)
     {
@@ -39,5 +38,11 @@ public class CurrencyTests
         currency.Deactivate();
 
         Assert.False(currency.IsActive);
+    }
+
+    [Fact]
+    public void Create_WithLowercaseCodeWithSpaces_NormalizesIt()
+    {
+        Assert.Equal("MXN", Currency.Create("  mxn ", " Peso mexicano ", 2).Code);
     }
 }

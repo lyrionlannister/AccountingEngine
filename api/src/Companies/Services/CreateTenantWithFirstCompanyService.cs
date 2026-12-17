@@ -15,7 +15,7 @@ public sealed class CreateTenantWithFirstCompanyService
     {
         var (tenant, company, membership) = await _tenants.CreateWithFirstCompanyAsync(
             () => Tenant.Create(request.TenantName),
-            tenantId => Company.Create(tenantId, request.CompanyName, request.CountryCode),
+            tenantId => Company.Create(tenantId, request.CompanyName, SupportedCountryGuard.NormalizeOrThrow(request.CountryCode)),
             companyId => Membership.Create(request.CreatorUserId, companyId, CompanyMembershipRole.Admin, DateTimeOffset.UtcNow),
             cancellationToken);
 

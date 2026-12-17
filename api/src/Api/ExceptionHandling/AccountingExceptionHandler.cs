@@ -101,6 +101,14 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status422UnprocessableEntity,
                 "Moneda base no configurada",
                 $"La moneda base {notConfigured.BaseCurrencyCode} de la empresa no está en el catálogo de monedas."),
+            CurrencyInactiveException inactive => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Moneda inactiva",
+                $"La moneda {inactive.CurrencyCode} está inactiva en el catálogo y no admite registros."),
+            AmountExceedsCurrencyDecimalsException decimals => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Importe con demasiados decimales",
+                $"La moneda {decimals.CurrencyCode} admite {decimals.DecimalPlaces} decimales; revisa los importes."),
             JournalEntryMixedCurrenciesException => (
                 StatusCodes.Status422UnprocessableEntity,
                 "Asiento con varias monedas",

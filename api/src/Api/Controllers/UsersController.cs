@@ -22,8 +22,8 @@ public sealed class UsersController : ControllerBase
         [Required(ErrorMessage = "La contraseña es obligatoria.")] string Password,
         [Required(ErrorMessage = "El nombre de la empresa matriz (tenant) es obligatorio.")] string TenantName,
         [Required(ErrorMessage = "El nombre de la empresa es obligatorio.")] string CompanyName,
+        // Se normaliza en el servicio (trim + mayúsculas); solo se admiten MX y CO.
         [Required(ErrorMessage = "El código de país es obligatorio.")]
-        [RegularExpression("^[A-Z]{2}$", ErrorMessage = "El código de país debe tener 2 letras mayúsculas (ISO 3166-1 alpha-2).")]
         string CountryCode);
 
     public sealed record RegisterResponse(Guid OwnerPublicId, Guid TenantPublicId, Guid CompanyPublicId, Guid MembershipPublicId);

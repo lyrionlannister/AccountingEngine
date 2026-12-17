@@ -19,7 +19,6 @@ public class CompanyTests
     [Theory]
     [InlineData("")]
     [InlineData("C")]
-    [InlineData("co")]
     [InlineData("COL")]
     [InlineData("US")]
     [InlineData("ES")]
@@ -50,5 +49,13 @@ public class CompanyTests
     public void Create_Mexico_HasMxnAsBaseCurrency()
     {
         Assert.Equal("MXN", Company.Create(1, "Acme México", "MX").BaseCurrencyCode);
+    }
+
+    [Fact]
+    public void Create_WithLowercaseCountryWithSpaces_NormalizesIt()
+    {
+        var company = Company.Create(1, "Acme", "  co ");
+        Assert.Equal("CO", company.CountryCode);
+        Assert.Equal("COP", company.BaseCurrencyCode);
     }
 }

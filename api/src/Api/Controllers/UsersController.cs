@@ -19,19 +19,22 @@ public sealed class UsersController : ControllerBase
     private readonly AccountSecurityService _accountSecurity;
     private readonly ISessionStore _sessions;
     private readonly TurnstileVerifier _turnstile;
+    private readonly ISecurityAuditWriter _audit;
 
     public UsersController(
         RegisterTenantWithOwnerService register,
         ActivateAfterEmailVerificationService verification,
         AccountSecurityService accountSecurity,
         ISessionStore sessions,
-        TurnstileVerifier turnstile)
+        TurnstileVerifier turnstile,
+        ISecurityAuditWriter audit)
     {
         _register = register;
         _verification = verification;
         _accountSecurity = accountSecurity;
         _sessions = sessions;
         _turnstile = turnstile;
+        _audit = audit;
     }
 
     public sealed record RegisterBody(
@@ -150,6 +153,9 @@ public sealed class UsersController : ControllerBase
 
         // Restablecer la contraseña cierra todas las sesiones abiertas.
         await _sessions.RevokeAllAsync(userId.Value, cancellationToken);
+        await _audit.WriteAsync(
+            "password.reset", userId.Value, userId.Value, null,
+            HttpContext.Connection.RemoteIpAddress?.ToString(), null, cancellationToken);
         return Ok(new RegisterResponse("Contraseña restablecida. Inicia sesión de nuevo."));
     }
 }

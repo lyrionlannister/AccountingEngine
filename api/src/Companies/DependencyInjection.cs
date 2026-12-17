@@ -42,6 +42,8 @@ public static class DependencyInjection
         services.AddScoped<PlatformAdministratorBootstrapService>();
         services.AddScoped<RegisterTenantWithOwnerService>();
         services.AddScoped<ActivateAfterEmailVerificationService>();
+        services.AddScoped<ISecurityAuditWriter, SecurityAuditWriter>();
+        services.AddScoped<ManageMembershipsService>();
 
         return services;
     }

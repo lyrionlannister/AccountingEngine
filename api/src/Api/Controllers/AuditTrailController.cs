@@ -26,6 +26,12 @@ public sealed class AuditTrailController(
         [FromQuery] Guid? entry, [FromQuery] AuditOperation? operation, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
         [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken cancellationToken)
     {
+        if (!string.Equals(currentCompany.Role, "Admin", StringComparison.Ordinal))
+            return Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Sin permiso",
+                detail: "El rastro de auditoría solo lo puede leer un administrador de la empresa.");
+
         var (validatedPage, validatedPageSize) = PaginationRequest.Validate(page, pageSize);
 
         var (items, totalItems) = await auditTrailQuery.ListAsync(

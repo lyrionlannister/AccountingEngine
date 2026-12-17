@@ -6,6 +6,7 @@ using Api.Security;
 using Auth.DTOs;
 using Auth.Services;
 using Companies.DTOs;
+using Companies.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -22,19 +23,22 @@ public sealed class AuthController : ControllerBase
     private readonly JwtTokenIssuer _tokens;
     private readonly LoginAccountRateLimiter _accountRateLimiter;
     private readonly MfaService _mfa;
+    private readonly ISecurityAuditWriter _audit;
 
     public AuthController(
         LoginService login,
         LogoutService logout,
         JwtTokenIssuer tokens,
         LoginAccountRateLimiter accountRateLimiter,
-        MfaService mfa)
+        MfaService mfa,
+        ISecurityAuditWriter audit)
     {
         _login = login;
         _logout = logout;
         _tokens = tokens;
         _accountRateLimiter = accountRateLimiter;
         _mfa = mfa;
+        _audit = audit;
     }
 
     public sealed record LoginBody(
@@ -78,11 +82,16 @@ public sealed class AuthController : ControllerBase
             var result = await _login.LoginAsync(
                 new LoginRequest(body.Email, body.Password, RemoteIp()), cancellationToken);
             _accountRateLimiter.RecordSuccess(body.Email);
+            await _audit.WriteAsync(
+                result.RequiresMfa ? "login.mfa_challenge" : "login.success",
+                result.UserId, result.UserId, null, RemoteIp(), null, cancellationToken);
             return Ok(ToResponse(result));
         }
         catch (InvalidCredentialsException)
         {
             _accountRateLimiter.RecordFailure(body.Email);
+            await _audit.WriteAsync(
+                "login.failure", null, null, null, RemoteIp(), body.Email, cancellationToken);
             throw;
         }
     }
@@ -94,6 +103,7 @@ public sealed class AuthController : ControllerBase
         [FromBody] MfaVerifyBody body, CancellationToken cancellationToken)
     {
         var result = await _login.CompleteMfaAsync(body.Challenge, body.Code, RemoteIp(), cancellationToken);
+        await _audit.WriteAsync("login.mfa_success", result.UserId, result.UserId, null, RemoteIp(), null, cancellationToken);
         return Ok(ToResponse(result));
     }
 
@@ -142,6 +152,8 @@ public sealed class AuthController : ControllerBase
     public async Task<IActionResult> DisableMfa([FromBody] MfaCodeBody body, CancellationToken cancellationToken)
     {
         await _mfa.DisableAsync(UserIdFromToken(), body.Code, cancellationToken);
+        await _audit.WriteAsync(
+            "mfa.disabled", UserIdFromToken(), UserIdFromToken(), null, RemoteIp(), null, cancellationToken);
         return NoContent();
     }
 

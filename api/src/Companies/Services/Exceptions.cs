@@ -23,3 +23,18 @@ public sealed class NotPlatformAdministratorException : Exception
     {
     }
 }
+
+public sealed class MembershipTargetNotFoundException : Exception
+{
+    public MembershipTargetNotFoundException(string target)
+        : base($"No se encontró la cuenta o membresía '{target}'.")
+    {
+    }
+}
+
+public sealed class MembershipRuleException : Exception
+{
+    public MembershipRuleException(string message) : base(message)
+    {
+    }
+}

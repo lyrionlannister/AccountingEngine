@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Accounting.Services;
 using Companies.DTOs;
 using Companies.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -12,8 +13,13 @@ namespace Api.Controllers;
 public sealed class UsersController : ControllerBase
 {
     private readonly RegisterTenantWithOwnerService _register;
+    private readonly ChartOfAccountsTemplateService _chartTemplate;
 
-    public UsersController(RegisterTenantWithOwnerService register) => _register = register;
+    public UsersController(RegisterTenantWithOwnerService register, ChartOfAccountsTemplateService chartTemplate)
+    {
+        _register = register;
+        _chartTemplate = chartTemplate;
+    }
 
     public sealed record RegisterBody(
         [Required(ErrorMessage = "El correo es obligatorio.")]
@@ -36,6 +42,11 @@ public sealed class UsersController : ControllerBase
         var result = await _register.RegisterAsync(
             new RegisterTenantWithOwnerRequest(body.Email, body.Password, body.TenantName, body.CompanyName, body.CountryCode),
             cancellationToken);
+
+        // La empresa nace con la plantilla de cuentas de su país; si esto fallara, se puede reaplicar con
+        // POST /api/companies/{id}/accounts/template (idempotente).
+        await _chartTemplate.ApplyAsync(
+            result.CompanyId, result.CountryCode, result.OwnerPublicId.ToString(), cancellationToken);
 
         return StatusCode(StatusCodes.Status201Created, new RegisterResponse(
             result.OwnerPublicId, result.TenantPublicId, result.CompanyPublicId, result.MembershipPublicId));

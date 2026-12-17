@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
+using Accounting.Services;
 using Api.Contracts;
 using Companies.Domain.Enums;
 using Companies.DTOs;
@@ -21,6 +22,7 @@ public sealed class CompaniesController(
     CreateAdditionalCompanyService createAdditionalCompany,
     InviteMembershipService inviteMembership,
     ListCompanyMembersService listMembers,
+    ChartOfAccountsTemplateService chartTemplate,
     ICurrentCompanyContext currentCompany) : ControllerBase
 {
     [HttpGet]
@@ -53,6 +55,11 @@ public sealed class CompaniesController(
     {
         var result = await createAdditionalCompany.CreateAsync(new CreateAdditionalCompanyRequest(
             UserIdFromToken(), body.Name, body.CountryCode, body.BasedOnCompanyPublicId), cancellationToken);
+
+        // La empresa nace con la plantilla de cuentas de su país; reaplicable e idempotente por
+        // POST /api/companies/{id}/accounts/template si esto fallara.
+        await chartTemplate.ApplyAsync(
+            result.CompanyId, result.CountryCode, UserIdFromToken().ToString(), cancellationToken);
 
         return StatusCode(StatusCodes.Status201Created, new CompanyDto(
             result.CompanyPublicId, result.Name, result.CountryCode, result.BaseCurrencyCode, IsActive: true));

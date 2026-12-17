@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<AuditTrailQueryService>();
         services.AddScoped<OpeningBalancesService>();
         services.AddScoped<CloseFiscalYearService>();
+        services.AddScoped<ChartOfAccountsTemplateService>();
 
         return services;
     }

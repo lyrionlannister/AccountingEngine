@@ -171,6 +171,24 @@ internal sealed class FakeAccountRepository : IAccountRepository
     public Task<Account?> FindByPublicIdAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
         Task.FromResult(Accounts.FirstOrDefault(a => a.CompanyId == companyId && a.PublicId == publicId));
 
+    public Task<IReadOnlyList<Account>> FindAllByCompanyAsync(long companyId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Account>>(Accounts.Where(a => a.CompanyId == companyId).ToList());
+
+    private long _nextId = 1000;
+
+    public Task<IReadOnlyList<Account>> AddMissingByCodeAsync(
+        long companyId, IReadOnlyList<Account> accounts, Action<IReadOnlyList<Account>> onInserted,
+        CancellationToken cancellationToken)
+    {
+        var existingCodes = Accounts.Where(a => a.CompanyId == companyId).Select(a => a.Code).ToHashSet();
+        var missing = accounts.Where(a => !existingCodes.Contains(a.Code)).ToList();
+        foreach (var account in missing)
+            account.WithIds(_nextId++);
+        Accounts.AddRange(missing);
+        onInserted(missing);
+        return Task.FromResult<IReadOnlyList<Account>>(missing);
+    }
+
     public Task<IReadOnlyList<Account>> FindManyByPublicIdAsync(long companyId, IReadOnlyCollection<Guid> publicIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Account>>(
             Accounts.Where(a => a.CompanyId == companyId && publicIds.Contains(a.PublicId)).ToList());

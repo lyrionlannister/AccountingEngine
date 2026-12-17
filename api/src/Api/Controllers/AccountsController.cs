@@ -16,7 +16,8 @@ namespace Api.Controllers;
 [Authorize]
 [Tags("Accounts")]
 [Route("api/companies/{companyPublicId:guid}/accounts")]
-public sealed class AccountsController(ICurrentCompanyContext currentCompany, AccountsService accounts) : ControllerBase
+public sealed class AccountsController(
+    ICurrentCompanyContext currentCompany, AccountsService accounts, ChartOfAccountsTemplateService chartTemplate) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PagedResult<AccountDto>>> Get(
@@ -68,6 +69,14 @@ public sealed class AccountsController(ICurrentCompanyContext currentCompany, Ac
         bool AllowsPosting,
         bool RequiresCostCenter = false,
         bool RequiresParty = false);
+
+    /// <summary>
+    /// Aplica la plantilla básica de plan de cuentas del país de la empresa (MX o CO). Idempotente: no duplica
+    /// ni pisa cuentas existentes. Solo rol Admin.
+    /// </summary>
+    [HttpPost("template")]
+    public async Task<ActionResult<ChartOfAccountsTemplateResultDto>> PostTemplate(CancellationToken cancellationToken) =>
+        Ok(await chartTemplate.ApplyForCurrentCompanyAsync(ActorFromToken(), cancellationToken));
 
     private string ActorFromToken() => User.FindFirstValue(JwtRegisteredClaimNames.Sub)!;
 

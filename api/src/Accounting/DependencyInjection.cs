@@ -2,6 +2,7 @@ using Accounting.Domain.Enums;
 using Accounting.Persistence;
 using Accounting.Repositories;
 using Accounting.Invoicing;
+using Accounting.Invoicing.Mexico;
 using Accounting.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -72,6 +73,12 @@ public static class DependencyInjection
         services.AddSingleton<ICredentialProtector, AesGcmCredentialProtector>();
         services.AddScoped<ElectronicInvoiceProviderRegistry>();
         services.AddScoped<FiscalDocumentsService>();
+        services.AddScoped<IPacClient, HttpPacClient>();
+        services.AddScoped<MexicoPacInvoiceProvider>();
+        services.AddScoped<IElectronicInvoiceEmitter>(sp => sp.GetRequiredService<MexicoPacInvoiceProvider>());
+        services.AddScoped<IElectronicInvoiceCanceller>(sp => sp.GetRequiredService<MexicoPacInvoiceProvider>());
+        services.AddScoped<IElectronicInvoiceStatusQuery>(sp => sp.GetRequiredService<MexicoPacInvoiceProvider>());
+        services.AddScoped<IElectronicInvoiceRepresentationDownloader>(sp => sp.GetRequiredService<MexicoPacInvoiceProvider>());
 
         return services;
     }

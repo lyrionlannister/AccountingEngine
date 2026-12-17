@@ -50,10 +50,12 @@ public sealed class RebuildBalanceSnapshotsMigrationTests : IAsyncLifetime
             draft.AddLine(revenueAccount.Id, null, null, currency.Id, 0m, 999m);
 
             var stamp = DateTimeOffset.UtcNow.AddDays(-30);
-            setup.AddRange(posted, draft,
-                AccountBalanceSnapshot.Create(CompanyId, accountingPeriod.Id, cashAccount.Id, 100m, 0m, stamp),
-                AccountBalanceSnapshot.Create(CompanyId, accountingPeriod.Id, idleAccount.Id, 50m, 0m, stamp));
+            setup.AddRange(posted, draft);
             await setup.SaveChangesAsync();
+            // Snapshots legados con el esquema de esa migración (sin moneda_id): SQL crudo, porque el modelo
+            // actual ya lleva la columna y EF la incluiría en el INSERT.
+            await setup.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO saldos_cuenta (empresa_id, periodo_contable_id, cuenta_id, total_debito, total_credito, calculado_en) VALUES ({CompanyId}, {accountingPeriod.Id}, {cashAccount.Id}, {100m}, {0m}, {stamp}), ({CompanyId}, {accountingPeriod.Id}, {idleAccount.Id}, {50m}, {0m}, {stamp})");
             (period, cash, revenue, idle) = (accountingPeriod.Id, cashAccount.Id, revenueAccount.Id, idleAccount.Id);
         }
 
@@ -61,11 +63,13 @@ public sealed class RebuildBalanceSnapshotsMigrationTests : IAsyncLifetime
             await migrate.Database.MigrateAsync();
 
         await using var verify = database.NewContext();
+        var mxn = await verify.Currencies.SingleAsync(c => c.Code == "MXN");
         var snapshots = await verify.AccountBalanceSnapshots.AsNoTracking()
             .Where(s => s.AccountingPeriodId == period)
-            .ToDictionaryAsync(s => s.AccountId, s => (s.DebitTotal, s.CreditTotal));
-        Assert.Equal((300m, 0m), snapshots[cash]);
-        Assert.Equal((0m, 300m), snapshots[revenue]);
-        Assert.Equal((0m, 0m), snapshots[idle]);
+            .ToDictionaryAsync(s => s.AccountId, s => (s.DebitTotal, s.CreditTotal, s.CurrencyId));
+        // La migración de moneda base rellena la moneda desde las líneas; la cuenta sin movimientos queda nula.
+        Assert.Equal((300m, 0m, (long?)mxn.Id), snapshots[cash]);
+        Assert.Equal((0m, 300m, (long?)mxn.Id), snapshots[revenue]);
+        Assert.Equal((0m, 0m, (long?)null), snapshots[idle]);
     }
 }

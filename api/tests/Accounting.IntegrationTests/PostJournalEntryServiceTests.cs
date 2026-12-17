@@ -46,7 +46,7 @@ public sealed class PostJournalEntryServiceTests : IAsyncLifetime
 
         const long companyId = 1;
 
-        var currency = await context.Currencies.SingleAsync(c => c.Code == "USD");
+        var currency = await context.Currencies.SingleAsync(c => c.Code == "MXN");
 
         var debitAccount = Account.Create(companyId, "1000", "Cash", AccountNature.Debit, AccountType.Asset, null, true);
         var creditAccount = Account.Create(companyId, "4000", "Revenue", AccountNature.Credit, AccountType.Revenue, null, true);
@@ -66,7 +66,7 @@ public sealed class PostJournalEntryServiceTests : IAsyncLifetime
         var voucherTypes = new VoucherTypeRepository(context);
         var service = new PostJournalEntryService(
             journalEntries, periods, voucherTypes,
-            new AccountRepository(context), new CostCenterRepository(context), new PartyRepository(context), new AuditTrailWriter(context),
+            new AccountRepository(context), new CostCenterRepository(context), new PartyRepository(context), new CurrencyRepository(context), new AuditTrailWriter(context),
             new FixedCurrentCompanyContext(companyId));
 
         var request = new PostJournalEntryRequest(
@@ -121,7 +121,7 @@ public sealed class PostJournalEntryServiceTests : IAsyncLifetime
 
         const long companyId = 1;
 
-        var currency = await context.Currencies.SingleAsync(c => c.Code == "USD");
+        var currency = await context.Currencies.SingleAsync(c => c.Code == "MXN");
 
         var debitAccount = Account.Create(companyId, "1000", "Cash", AccountNature.Debit, AccountType.Asset, null, true);
         var creditAccount = Account.Create(companyId, "4000", "Revenue", AccountNature.Credit, AccountType.Revenue, null, true);
@@ -141,7 +141,7 @@ public sealed class PostJournalEntryServiceTests : IAsyncLifetime
         var voucherTypes = new VoucherTypeRepository(context);
         var service = new PostJournalEntryService(
             journalEntries, periods, voucherTypes,
-            new AccountRepository(context), new CostCenterRepository(context), new PartyRepository(context), new AuditTrailWriter(context),
+            new AccountRepository(context), new CostCenterRepository(context), new PartyRepository(context), new CurrencyRepository(context), new AuditTrailWriter(context),
             new FixedCurrentCompanyContext(companyId));
 
         JournalEntryLineRequest[] Lines() => new[]

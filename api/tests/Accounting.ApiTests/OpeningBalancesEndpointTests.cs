@@ -57,6 +57,8 @@ public sealed class OpeningBalancesEndpointTests : IClassFixture<AccountingApiFa
     {
         public long CompanyId => companyId;
         public string Role => "Admin";
+        public string CountryCode => "CO";
+        public string BaseCurrencyCode => "COP";
     }
 
     private async Task<Fixture> SeedAsync(HttpClient client, string suffix)
@@ -159,7 +161,7 @@ public sealed class OpeningBalancesEndpointTests : IClassFixture<AccountingApiFa
         var balance = await client.SendAsync(Get(
             $"/api/companies/{fixture.CompanyPublicId}/trial-balance?period={refs.PeriodPublicId}", fixture.Jwt));
         var trialBalance = await balance.Content.ReadFromJsonAsync<TrialBalanceResult>();
-        Assert.Equal(new TrialBalanceTotalsDto(1500.50m, 1500.50m, 0m, 0m), trialBalance!.Totals);
+        Assert.Equal(new TrialBalanceTotalsDto(1500.50m, 1500.50m, 0m, 0m, "COP"), trialBalance!.Totals);
     }
 
     [Fact]

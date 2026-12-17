@@ -6,10 +6,13 @@ using Shared;
 
 namespace Accounting.Tests;
 
-internal sealed class FakeCurrentCompanyContext(long companyId = 1, string role = "Admin") : ICurrentCompanyContext
+internal sealed class FakeCurrentCompanyContext(long companyId = 1, string role = "Admin", string countryCode = "MX")
+    : ICurrentCompanyContext
 {
     public long CompanyId => companyId;
     public string Role => role;
+    public string CountryCode => countryCode;
+    public string BaseCurrencyCode => CompanyCountry.BaseCurrencyCodeFor(countryCode);
 }
 
 internal sealed class FakeJournalEntryRepository : IJournalEntryRepository
@@ -345,12 +348,12 @@ internal sealed class FakeAccountBalanceSnapshotRepository : IAccountBalanceSnap
         var snapshot = Snapshots.FirstOrDefault(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId && s.AccountId == accountId);
         if (snapshot is null)
         {
-            snapshot = AccountBalanceSnapshot.Create(companyId, accountingPeriodId, accountId, NextSum.DebitTotal, NextSum.CreditTotal, now);
+            snapshot = AccountBalanceSnapshot.Create(companyId, accountingPeriodId, accountId, currencyId: 1, NextSum.DebitTotal, NextSum.CreditTotal, now);
             Snapshots.Add(snapshot);
         }
         else
         {
-            snapshot.Recalculate(NextSum.DebitTotal, NextSum.CreditTotal, now);
+            snapshot.Recalculate(currencyId: 1, NextSum.DebitTotal, NextSum.CreditTotal, now);
         }
         onRecalculated(snapshot);
         return Task.FromResult(snapshot);

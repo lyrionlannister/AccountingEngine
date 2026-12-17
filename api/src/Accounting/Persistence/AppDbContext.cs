@@ -16,6 +16,10 @@ public sealed class AppDbContext : DbContext
 
     public long CurrentCompanyId => _currentCompany.CompanyId;
 
+    public string CurrentCountryCode => _currentCompany.CountryCode;
+
+    public string CurrentBaseCurrencyCode => _currentCompany.BaseCurrencyCode;
+
     public DbSet<Currency> Currencies => Set<Currency>();
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<Account> Accounts => Set<Account>();

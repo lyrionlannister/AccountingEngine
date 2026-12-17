@@ -8,7 +8,7 @@ namespace Accounting.Services;
 
 /// <summary>
 /// Cierre de un ejercicio (año calendario, D-C4). Lleva a cero las cuentas de ingresos y gastos del año con una
-/// póliza por moneda, pasa el resultado a la cuenta de utilidad acumulada y cierra el período que termina el 31 de
+/// póliza en la moneda base de la empresa, pasa el resultado a la cuenta de utilidad acumulada y cierra el período que termina el 31 de
 /// diciembre, todo en una transacción (D-C5).
 /// </summary>
 public sealed class CloseFiscalYearService(
@@ -88,6 +88,9 @@ public sealed class CloseFiscalYearService(
         long companyId, CloseFiscalYearRequest request, long retainedAccountId, long voucherTypeId,
         AccountingPeriod closingPeriod, IReadOnlyList<ProfitAndLossBalance> balances)
     {
+        foreach (var balance in balances)
+            BaseCurrencyGuard.EnsureIsBaseCurrency(balance.CurrencyCode, currentCompany);
+
         var now = DateTimeOffset.UtcNow;
         var entries = FiscalYearClosingEntries.Build(
             companyId, request.Year, voucherTypeId, closingPeriod.Id, retainedAccountId, balances);

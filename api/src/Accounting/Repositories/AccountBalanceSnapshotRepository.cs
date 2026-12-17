@@ -13,18 +13,25 @@ public sealed class AccountBalanceSnapshotRepository : IAccountBalanceSnapshotRe
 
     public AccountBalanceSnapshotRepository(AppDbContext context) => _context = context;
 
-    public Task<AccountBalanceSnapshot?> FindByIdAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken) =>
-        _context.AccountBalanceSnapshots
-            .FirstOrDefaultAsync(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId && s.AccountId == accountId, cancellationToken);
+    public async Task<AccountBalanceSnapshot?> FindByIdAsync(long companyId, long accountingPeriodId, long accountId, CancellationToken cancellationToken)
+    {
+        // Solo el snapshot en moneda base: uno legado en otra moneda (o sin moneda determinada) no se presenta
+        // como saldo de la empresa hasta recalcularlo.
+        var baseCurrencyId = await BalanceSnapshotRefresher.BaseCurrencyIdAsync(_context, cancellationToken);
+        return await _context.AccountBalanceSnapshots
+            .FirstOrDefaultAsync(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId
+                && s.AccountId == accountId && s.CurrencyId == baseCurrencyId, cancellationToken);
+    }
 
     public async Task<(IReadOnlyList<TrialBalanceLine> Items, int TotalItems)> ListTrialBalanceAsync(
         long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken)
     {
+        var baseCurrencyId = await BalanceSnapshotRefresher.BaseCurrencyIdAsync(_context, cancellationToken);
         var query = _context.Accounts.AsNoTracking()
             .Where(a => a.CompanyId == companyId)
             .GroupJoin(
                 _context.AccountBalanceSnapshots.AsNoTracking()
-                    .Where(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId),
+                    .Where(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId && s.CurrencyId == baseCurrencyId),
                 a => a.Id, s => s.AccountId,
                 (a, snapshots) => new { a, snapshots })
             .SelectMany(x => x.snapshots.DefaultIfEmpty(), (x, snapshot) => new { x.a, snapshot });
@@ -66,15 +73,16 @@ public sealed class AccountBalanceSnapshotRepository : IAccountBalanceSnapshotRe
     {
         // Saldos iniciales y snapshots solo existen en cuentas que admiten movimientos, así que sumarlos no cuenta
         // dos veces una cuenta de agrupación.
+        var baseCurrencyId = await BalanceSnapshotRefresher.BaseCurrencyIdAsync(_context, cancellationToken);
         var movements = await _context.AccountBalanceSnapshots.AsNoTracking()
-            .Where(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId)
+            .Where(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId && s.CurrencyId == baseCurrencyId)
             .GroupBy(_ => 1)
             .Select(g => new { Debit = g.Sum(s => s.DebitTotal), Credit = g.Sum(s => s.CreditTotal) })
             .SingleOrDefaultAsync(cancellationToken);
 
         // El saldo inicial se presenta neto por cuenta, así que los totales suman los netos de cada lado.
         var periodStart = await PeriodStartAsync(companyId, accountingPeriodId, cancellationToken);
-        var nets = OpeningNetsQuery(companyId, periodStart).Select(n => n.Net);
+        var nets = OpeningNetsQuery(companyId, periodStart, baseCurrencyId).Select(n => n.Net);
         var openingDebit = await nets.Where(net => net > 0m).SumAsync(cancellationToken);
         var openingCredit = -await nets.Where(net => net < 0m).SumAsync(cancellationToken);
 
@@ -88,7 +96,8 @@ public sealed class AccountBalanceSnapshotRepository : IAccountBalanceSnapshotRe
             return new Dictionary<long, decimal>();
 
         var periodStart = await PeriodStartAsync(companyId, accountingPeriodId, cancellationToken);
-        return await OpeningNetsQuery(companyId, periodStart)
+        var baseCurrencyId = await BalanceSnapshotRefresher.BaseCurrencyIdAsync(_context, cancellationToken);
+        return await OpeningNetsQuery(companyId, periodStart, baseCurrencyId)
             .Where(n => accountIds.Contains(n.AccountId) && n.Net != 0m)
             .ToDictionaryAsync(n => n.AccountId, n => n.Net, cancellationToken);
     }
@@ -100,20 +109,20 @@ public sealed class AccountBalanceSnapshotRepository : IAccountBalanceSnapshotRe
             .SingleOrDefaultAsync(cancellationToken)
         ?? throw new InvalidOperationException($"Accounting period {accountingPeriodId} not found.");
 
-    // Arrastre calculado (no se guarda copia): apertura de los períodos que empiezan hasta ese día más movimientos
-    // de los períodos que empiezan antes. Se calcula desde los snapshots, que se mantienen en la transacción de
-    // cada asiento y se pueden verificar contra las líneas (§5.7).
-    private IQueryable<OpeningNet> OpeningNetsQuery(long companyId, DateOnly periodStart)
+    // Arrastre calculado (no se guarda copia), solo en moneda base: apertura de los períodos que empiezan hasta ese
+    // día más movimientos de los períodos que empiezan antes. Se calcula desde los snapshots, que se mantienen en
+    // la transacción de cada asiento y se pueden verificar contra las líneas (§5.7).
+    private IQueryable<OpeningNet> OpeningNetsQuery(long companyId, DateOnly periodStart, long baseCurrencyId)
     {
         var periods = _context.AccountingPeriods.AsNoTracking().Where(p => p.CompanyId == companyId);
 
         var openings = _context.OpeningBalances.AsNoTracking()
-            .Where(o => o.CompanyId == companyId)
+            .Where(o => o.CompanyId == companyId && o.CurrencyId == baseCurrencyId)
             .Join(periods.Where(p => p.StartDate <= periodStart), o => o.AccountingPeriodId, p => p.Id,
                 (o, _) => new { o.AccountId, Net = o.DebitAmount - o.CreditAmount });
 
         var priorMovements = _context.AccountBalanceSnapshots.AsNoTracking()
-            .Where(s => s.CompanyId == companyId)
+            .Where(s => s.CompanyId == companyId && s.CurrencyId == baseCurrencyId)
             .Join(periods.Where(p => p.StartDate < periodStart), s => s.AccountingPeriodId, p => p.Id,
                 (s, _) => new { s.AccountId, Net = s.DebitTotal - s.CreditTotal });
 

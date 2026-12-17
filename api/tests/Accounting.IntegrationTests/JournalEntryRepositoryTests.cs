@@ -52,7 +52,7 @@ public sealed class JournalEntryRepositoryTests : IAsyncLifetime
         await using var context = NewContext(_postgres, companyId);
         await context.Database.MigrateAsync();
 
-        var currency = await context.Currencies.SingleAsync(c => c.Code == "USD");
+        var currency = await context.Currencies.SingleAsync(c => c.Code == "MXN");
         var debitAccount = Account.Create(companyId, "1000", "Cash", AccountNature.Debit, AccountType.Asset, null, true);
         var creditAccount = Account.Create(companyId, "4000", "Revenue", AccountNature.Credit, AccountType.Revenue, null, true);
         var voucherType = VoucherType.Create(companyId, "GEN", "General", VoucherNumberingMode.Automatic);
@@ -65,7 +65,7 @@ public sealed class JournalEntryRepositoryTests : IAsyncLifetime
         var journalEntries = new JournalEntryRepository(context);
         var service = new PostJournalEntryService(
             journalEntries, new AccountingPeriodRepository(context), new VoucherTypeRepository(context),
-            new AccountRepository(context), new CostCenterRepository(context), new PartyRepository(context), new AuditTrailWriter(context),
+            new AccountRepository(context), new CostCenterRepository(context), new PartyRepository(context), new CurrencyRepository(context), new AuditTrailWriter(context),
             new FixedCurrentCompanyContext(companyId));
 
         var request = new PostJournalEntryRequest(

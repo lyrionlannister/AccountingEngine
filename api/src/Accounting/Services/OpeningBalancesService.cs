@@ -34,6 +34,7 @@ public sealed class OpeningBalancesService(
             ?? throw new OpeningBalanceReferenceNotFoundException(OpeningBalanceReference.AccountingPeriod);
         var currency = await currencies.FindByCodeAsync(request.CurrencyCode.Trim().ToUpperInvariant(), cancellationToken)
             ?? throw new OpeningBalanceReferenceNotFoundException(OpeningBalanceReference.Currency);
+        BaseCurrencyGuard.EnsureIsBaseCurrency(currency, currentCompany);
         var accountsByPublicId = (await accounts.FindManyByPublicIdAsync(companyId, accountPublicIds, cancellationToken))
             .ToDictionary(a => a.PublicId);
 

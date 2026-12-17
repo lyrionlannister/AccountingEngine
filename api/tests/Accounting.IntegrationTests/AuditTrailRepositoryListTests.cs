@@ -44,7 +44,7 @@ public sealed class AuditTrailRepositoryListTests : IAsyncLifetime
         context.JournalEntries.Add(entry);
         await context.SaveChangesAsync();
 
-        var snapshot = AccountBalanceSnapshot.Create(CompanyId, period.Id, debit.Id, 100m, 0m, DateTimeOffset.UtcNow);
+        var snapshot = AccountBalanceSnapshot.Create(CompanyId, period.Id, debit.Id, currencyId: null, 100m, 0m, DateTimeOffset.UtcNow);
         context.AccountBalanceSnapshots.Add(snapshot);
         await context.SaveChangesAsync();
 

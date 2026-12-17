@@ -93,6 +93,14 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status422UnprocessableEntity,
                 "Asiento desbalanceado",
                 "La suma de los débitos debe ser igual a la suma de los créditos."),
+            CurrencyNotBaseCurrencyException notBase => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Moneda distinta de la moneda base",
+                $"Esta empresa contabiliza solo en {notBase.BaseCurrencyCode}; el registro viene en {notBase.CurrencyCode}."),
+            BaseCurrencyNotConfiguredException notConfigured => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Moneda base no configurada",
+                $"La moneda base {notConfigured.BaseCurrencyCode} de la empresa no está en el catálogo de monedas."),
             JournalEntryMixedCurrenciesException => (
                 StatusCodes.Status422UnprocessableEntity,
                 "Asiento con varias monedas",

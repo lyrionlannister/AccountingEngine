@@ -3,11 +3,13 @@ import { Button } from '../../ui/components/button'
 import { Input } from '../../ui/components/input'
 import { Combobox } from '../../ui/components/combobox'
 import type { OpeningLineEditorProps } from '../props/opening-line-editor-props'
+import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { amountError, lineError } from '../utils/journal-balance'
 
 /** Una línea de la apertura: cuenta y su saldo en el debe o en el haber. Sin centro de costo, tercero ni concepto. */
 export const OpeningLineEditor = ({ index, line, accountOptions, canRemove, onChange, onRemove }: OpeningLineEditorProps) => {
-  const error = lineError(line, undefined)
+  const { company } = useActiveCompany()
+  const error = lineError(line, undefined, company?.countryCode)
   const n = index + 1
 
   return (
@@ -25,7 +27,7 @@ export const OpeningLineEditor = ({ index, line, accountOptions, canRemove, onCh
           inputMode="decimal"
           numeric
           placeholder="Debe"
-          invalid={amountError(line.debit) !== null}
+          invalid={amountError(line.debit, company?.countryCode) !== null}
           value={line.debit}
           onChange={(e) => onChange({ ...line, debit: e.target.value })}
         />
@@ -34,7 +36,7 @@ export const OpeningLineEditor = ({ index, line, accountOptions, canRemove, onCh
           inputMode="decimal"
           numeric
           placeholder="Haber"
-          invalid={amountError(line.credit) !== null}
+          invalid={amountError(line.credit, company?.countryCode) !== null}
           value={line.credit}
           onChange={(e) => onChange({ ...line, credit: e.target.value })}
         />

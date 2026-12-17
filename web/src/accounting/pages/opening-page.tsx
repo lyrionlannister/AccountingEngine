@@ -60,7 +60,7 @@ export const OpeningPage = () => {
   const effectiveCurrency = currencyCode || (currencies.some((c) => c.code === preferredCurrency) ? preferredCurrency : currencies[0]?.code || '')
   const savedLines = saved.items
 
-  const { debitCents, creditCents } = draftTotals(lines)
+  const { debitCents, creditCents } = draftTotals(lines, company?.countryCode)
   const difference = debitCents - creditCents
   const accountIds = lines.map((l) => l.accountPublicId).filter(Boolean)
   const repeatedAccount = new Set(accountIds).size !== accountIds.length
@@ -68,7 +68,7 @@ export const OpeningPage = () => {
     !submitting &&
     Boolean(effectivePeriod && effectiveCurrency) &&
     lines.length >= 2 &&
-    lines.every((l) => isLineComplete(l, undefined)) &&
+    lines.every((l) => isLineComplete(l, undefined, company?.countryCode)) &&
     !repeatedAccount &&
     debitCents > 0 &&
     difference === 0
@@ -111,8 +111,8 @@ export const OpeningPage = () => {
           currencyCode: effectiveCurrency,
           lines: lines.map((l) => ({
             accountPublicId: l.accountPublicId,
-            debitAmount: amountToCents(l.debit) / 100,
-            creditAmount: amountToCents(l.credit) / 100,
+            debitAmount: amountToCents(l.debit, company?.countryCode) / 100,
+            creditAmount: amountToCents(l.credit, company?.countryCode) / 100,
           })),
         },
         accessToken,
@@ -150,8 +150,8 @@ export const OpeningPage = () => {
                 ),
               },
               { key: 'currency', header: 'Moneda', render: (o) => o.currencyCode },
-              { key: 'debit', header: 'Debe', align: 'right', render: (o) => <span className="tabular-nums">{formatCents(toCents(o.debitAmount))}</span> },
-              { key: 'credit', header: 'Haber', align: 'right', render: (o) => <span className="tabular-nums">{formatCents(toCents(o.creditAmount))}</span> },
+              { key: 'debit', header: 'Debe', align: 'right', render: (o) => <span className="tabular-nums">{formatCents(toCents(o.debitAmount, company?.countryCode))}</span> },
+              { key: 'credit', header: 'Haber', align: 'right', render: (o) => <span className="tabular-nums">{formatCents(toCents(o.creditAmount, company?.countryCode))}</span> },
             ]}
             rows={savedLines}
             rowKey={(o) => o.accountPublicId}
@@ -217,14 +217,14 @@ export const OpeningPage = () => {
               Agregar línea
             </Button>
             <div className="flex flex-wrap items-center gap-4 font-mono text-[12.5px] tabular-nums">
-              <span>Debe {formatCents(debitCents)}</span>
-              <span>Haber {formatCents(creditCents)}</span>
+              <span>Debe {formatCents(debitCents, company?.countryCode)}</span>
+              <span>Haber {formatCents(creditCents, company?.countryCode)}</span>
               {difference === 0 && debitCents > 0 ? (
                 <Badge tone="success" icon={<CheckCircle2 className="size-3" aria-hidden />}>
                   Cuadrada
                 </Badge>
               ) : (
-                <Badge tone="warning">Diferencia: {formatCents(Math.abs(difference))}</Badge>
+                <Badge tone="warning">Diferencia: {formatCents(Math.abs(difference, company?.countryCode))}</Badge>
               )}
               <Button type="submit" size="md" variant="primary" disabled={!canSubmit} loading={submitting}>
                 Guardar apertura

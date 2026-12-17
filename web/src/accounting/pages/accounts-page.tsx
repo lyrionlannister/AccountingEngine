@@ -33,7 +33,15 @@ export const AccountsPage = () => {
   // El catálogo completo con los filtros del API; la búsqueda por código o nombre y la paginación son locales, porque
   // el API no busca por texto.
   const { items, error, loading, reload, loadedAt } = useApiCatalog<Account>('/accounts', { nature, type, isActive })
-  const filtered = useMemo(() => items.filter((a) => matchesSearch(q, a.code, a.name)), [items, q])
+  const depthOf = useMemo(() => {
+    const byId = new Map(items.map((a) => [a.publicId, a]))
+    const depth = (a: Account): number => (a.parentPublicId && byId.has(a.parentPublicId) ? depth(byId.get(a.parentPublicId)!) + 1 : 0)
+    return new Map(items.map((a) => [a.publicId, depth(a)]))
+  }, [items])
+  const filtered = useMemo(
+    () => items.filter((a) => matchesSearch(q, a.code, a.name)).sort((x, y) => x.code.localeCompare(y.code)),
+    [items, q],
+  )
   const pageCount = Math.max(1, Math.ceil(filtered.length / ACCOUNTS_PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
   const rows = filtered.slice((currentPage - 1) * ACCOUNTS_PAGE_SIZE, currentPage * ACCOUNTS_PAGE_SIZE)
@@ -115,7 +123,7 @@ export const AccountsPage = () => {
           <Table
             columns={[
               { key: 'code', header: 'Código', render: (a) => <span className="font-mono tabular-nums">{a.code}</span> },
-              { key: 'name', header: 'Nombre', render: (a) => a.name },
+              { key: 'name', header: 'Nombre', render: (a) => <span style={{ paddingLeft: `${(depthOf.get(a.publicId) ?? 0) * 16}px` }}>{a.allowsPosting ? a.name : <strong>{a.name}</strong>}</span> },
               { key: 'nature', header: 'Naturaleza', render: (a) => ACCOUNT_NATURE_LABELS[a.nature] },
               { key: 'type', header: 'Tipo', render: (a) => ACCOUNT_TYPE_LABELS[a.type] },
               { key: 'posting', header: 'Movimientos', render: (a) => (a.allowsPosting ? 'Admite' : 'Agrupación') },

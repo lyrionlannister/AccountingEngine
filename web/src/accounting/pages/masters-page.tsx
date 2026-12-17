@@ -5,14 +5,14 @@ import { isAdmin } from '../../companies/utils/role-permissions'
 import { DataPanel } from '../../layout/components/data-panel'
 import { PageTitle } from '../../layout/components/page-title'
 import { QueryBoundary } from '../../layout/components/query-boundary'
-import { useApiQuery } from '../../lib/hooks/use-api-query'
+import { useApiCatalog } from '../../lib/hooks/use-api-catalog'
 import { useQueryParams } from '../../lib/hooks/use-query-params'
-import type { PagedResult } from '../../lib/types/paged-result'
-import { buildPath } from '../../lib/utils/build-path'
 import { Badge } from '../../ui/components/badge'
 import { Button } from '../../ui/components/button'
 import { Field } from '../../ui/components/field'
+import { Input } from '../../ui/components/input'
 import { Select } from '../../ui/components/select'
+import { matchesSearch } from '../../ui/utils/matches-search'
 import { Pagination } from '../../ui/components/pagination'
 import { Table } from '../../ui/components/table'
 import { Tabs } from '../../ui/components/tabs'
@@ -30,10 +30,12 @@ export const MastersPage = () => {
   const tab = (MASTER_DATA_TABS.some((t) => t.key === get('tab')) ? get('tab') : 'cost-centers') as MasterDataTab
   const isActive = get('isActive')
 
-  const { data, error, loading, reload } = useApiQuery<PagedResult<MasterDataRow>>(
-    buildPath(`/${tab}`, { page, pageSize: MASTER_DATA_PAGE_SIZE, isActive }),
-  )
-  const rows = Array.isArray(data?.items) ? data.items : []
+  const q = get('q')
+  const { items, error, loading, reload, loadedAt } = useApiCatalog<MasterDataRow>(`/${tab}`, { isActive })
+  const filtered = items.filter((r) => matchesSearch(q, r.code, r.name))
+  const pageCount = Math.max(1, Math.ceil(filtered.length / MASTER_DATA_PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount)
+  const rows = filtered.slice((currentPage - 1) * MASTER_DATA_PAGE_SIZE, currentPage * MASTER_DATA_PAGE_SIZE)
 
   return (
     <div className="grid content-start gap-5">
@@ -55,6 +57,9 @@ export const MastersPage = () => {
         toolbar={
           <>
             <Tabs tabs={MASTER_DATA_TABS} value={tab} onChange={(key) => setFilter('tab', key)} className="w-full" />
+            <Field id="masters-search" label="Buscar" className="min-w-48 flex-1">
+              <Input id="masters-search" type="search" placeholder="Código o nombre" value={q} onChange={(e) => setFilter('q', e.target.value)} />
+            </Field>
             <Field id="masters-active" label="Estado" className="w-36">
               <Select id="masters-active" value={isActive} onChange={(e) => setFilter('isActive', e.target.value)}>
                 <option value="">Todos</option>
@@ -65,12 +70,12 @@ export const MastersPage = () => {
           </>
         }
         footer={
-          data && data.totalPages > 1 ? (
-            <Pagination page={data.page} pageCount={data.totalPages} totalLabel={`${data.totalItems} registros`} onChange={setPage} />
+          pageCount > 1 ? (
+            <Pagination page={currentPage} pageCount={pageCount} totalLabel={`${filtered.length} registros`} onChange={setPage} />
           ) : undefined
         }
       >
-        <QueryBoundary loading={loading && !data} error={error} onRetry={reload}>
+        <QueryBoundary loading={loading && loadedAt === null} error={error} onRetry={reload}>
           <Table
             columns={[
               { key: 'code', header: 'Código', render: (r) => <span className="font-mono tabular-nums">{r.code}</span> },

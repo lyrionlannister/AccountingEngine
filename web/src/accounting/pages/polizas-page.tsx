@@ -26,11 +26,12 @@ import type { JournalEntryListItem } from '../types/journal-entry'
 import type { Account } from '../types/account'
 import type { VoucherType } from '../types/voucher-type'
 import { catalogOptions } from '../utils/catalog-options'
-import { formatDate } from '../utils/formatters'
+import { formatAmount, formatDate } from '../utils/formatters'
+import { baseCurrencyForCountry } from '../utils/locale'
 
 export const PolizasPage = () => {
   const navigate = useNavigate()
-  const { terms } = useActiveCompany()
+  const { company, terms } = useActiveCompany()
   const { periods, current, loading: periodsLoading } = useCurrentPeriod()
   const { get, page, setFilter, setPage, clearFilters, hasFilters } = useQueryParams()
   const status = get('status')
@@ -39,6 +40,7 @@ export const PolizasPage = () => {
   const from = get('from')
   const to = get('to')
   const q = get('q')
+  const order = get('order') === 'asc' ? 'asc' : 'desc'
   const [search, setSearch] = useState(q)
   const rangeInvalid = Boolean(from && to && from > to)
 
@@ -49,7 +51,7 @@ export const PolizasPage = () => {
   const { data, error, loading, reload } = useApiQuery<PagedResult<JournalEntryListItem>>(
     waitingForPeriods || rangeInvalid
       ? null
-      : buildPath('/journal-entries', { page, pageSize: JOURNAL_ENTRIES_PAGE_SIZE, period, status, voucherType, account, from, to, q }),
+      : buildPath('/journal-entries', { page, pageSize: JOURNAL_ENTRIES_PAGE_SIZE, period, status, voucherType, account, from, to, q, order }),
   )
   const voucherTypes = useApiCatalog<VoucherType>('/voucher-types')
   const accounts = useApiCatalog<Account>('/accounts')
@@ -85,6 +87,12 @@ export const PolizasPage = () => {
                     {p.name}
                   </option>
                 ))}
+              </Select>
+            </Field>
+            <Field id="entries-order" label="Orden" className="w-44">
+              <Select id="entries-order" value={order} onChange={(e) => setFilter('order', e.target.value)}>
+                <option value="desc">Fecha: reciente primero</option>
+                <option value="asc">Fecha: antiguo primero</option>
               </Select>
             </Field>
             <Field id="entries-status" label="Estado" className="w-40">
@@ -161,7 +169,7 @@ export const PolizasPage = () => {
         <QueryBoundary loading={(loading && !data) || waitingForPeriods} error={error} onRetry={reload}>
           <Table
             columns={[
-              { key: 'date', header: 'Fecha', render: (e) => <span className="tabular-nums">{formatDate(e.entryDate)}</span> },
+              { key: 'date', header: 'Fecha', render: (e) => <span className="tabular-nums">{formatDate(e.entryDate, company?.countryCode)}</span> },
               { key: 'type', header: 'Tipo', render: (e) => <span className="font-mono">{e.voucherTypeCode}</span> },
               {
                 key: 'folio',
@@ -174,12 +182,18 @@ export const PolizasPage = () => {
               },
               { key: 'description', header: 'Descripción', render: (e) => <span className="whitespace-normal">{e.description}</span> },
               {
+                key: 'amount',
+                header: `Importe (${baseCurrencyForCountry(company?.countryCode)})`,
+                align: 'right',
+                render: (e) => <span className="font-mono tabular-nums">{e.totalAmount != null ? formatAmount(e.totalAmount, company?.countryCode) : '—'}</span>,
+              },
+              {
                 key: 'status',
                 header: 'Estado',
                 render: (e) => <Badge tone={JOURNAL_ENTRY_STATUS_TONES[e.status]}>{JOURNAL_ENTRY_STATUS_LABELS[e.status]}</Badge>,
               },
             ]}
-            rows={data?.items ?? []}
+            rows={[...(data?.items ?? [])].sort((a, b) => order === 'asc' ? a.entryDate.localeCompare(b.entryDate) : b.entryDate.localeCompare(a.entryDate))}
             rowKey={(e) => e.publicId}
             onRowClick={(e) => navigate(`/polizas/${e.publicId}`)}
             empty={`No hay ${entries} con estos filtros.`}

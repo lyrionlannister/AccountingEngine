@@ -38,5 +38,5 @@ public sealed class CloseAccountingPeriodService
     }
 
     internal static AccountingPeriodResult ToResult(AccountingPeriod period) =>
-        new(period.Id, period.PublicId, period.Status.ToString(), period.ClosedAt, period.ClosedBy);
+        new(period.PublicId, period.Status.ToString(), period.ClosedAt, period.ClosedBy);
 }

@@ -84,7 +84,7 @@ public sealed class AddMembershipAuthorizationTests : IAsyncLifetime
             new AddMembershipRequest(adminMembership.UserId, target.Id, company.Id, CompanyMembershipRole.Accountant),
             CancellationToken.None);
 
-        Assert.Equal(target.Id, result.UserId);
+        Assert.NotEqual(Guid.Empty, result.PublicId);
         Assert.Equal(CompanyMembershipRole.Accountant, result.Role);
     }
 

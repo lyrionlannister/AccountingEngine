@@ -9,8 +9,5 @@ public sealed record AddMembershipRequest(
     CompanyMembershipRole Role);
 
 public sealed record AddMembershipResult(
-    long Id,
     Guid PublicId,
-    long UserId,
-    long CompanyId,
     CompanyMembershipRole Role);

@@ -177,6 +177,7 @@ public sealed class CompanyIsolationTests : IAsyncLifetime
             });
 
         var result = await service.PostAsync(request, CancellationToken.None);
-        return result.Id;
+        var entry = await context.JournalEntries.FirstAsync(e => e.PublicId == result.PublicId);
+        return entry.Id;
     }
 }

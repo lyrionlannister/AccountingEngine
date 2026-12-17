@@ -22,7 +22,6 @@ public sealed record JournalEntryLineRequest(
     string? Description = null);
 
 public sealed record JournalEntryResult(
-    long Id,
     Guid PublicId,
     long? SequenceNumber,
     string Status,

@@ -28,6 +28,6 @@ public sealed class GrantPlatformAdministratorService
                 "platform_admin.granted", request.GrantedByUserId, request.TargetUserId,
                 null, null, null, cancellationToken);
 
-        return new GrantPlatformAdministratorResult(administrator.Id, administrator.PublicId, administrator.UserId, administrator.GrantedAt);
+        return new GrantPlatformAdministratorResult(administrator.PublicId, administrator.GrantedAt);
     }
 }

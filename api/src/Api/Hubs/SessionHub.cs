@@ -12,6 +12,12 @@ public sealed class SessionHub : Hub
 
     public override async Task OnConnectedAsync()
     {
+        if (Context.User?.FindFirst(SessionClaims.Scope)?.Value != SessionClaims.HubScope)
+        {
+            Context.Abort();
+            return;
+        }
+
         var userId = Context.User?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
         if (userId is not null)
             await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(userId));

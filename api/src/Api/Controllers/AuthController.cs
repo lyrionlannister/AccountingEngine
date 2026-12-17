@@ -145,6 +145,16 @@ public sealed class AuthController : ControllerBase
         return NoContent();
     }
 
+    public sealed record HubTicketResponse(string Ticket);
+
+    [HttpPost("hub-ticket")]
+    [Authorize]
+    public ActionResult<HubTicketResponse> HubTicket()
+    {
+        var sessionId = Guid.Parse(User.FindFirstValue(SessionClaims.SessionId)!);
+        return Ok(new HubTicketResponse(_tokens.IssueHubTicket(UserIdFromToken(), sessionId)));
+    }
+
     [HttpPost("logout")]
     [Authorize]
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)

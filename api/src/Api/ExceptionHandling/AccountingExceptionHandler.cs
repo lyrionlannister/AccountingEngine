@@ -1,4 +1,5 @@
 using Accounting.Domain;
+using Accounting.Invoicing;
 using Accounting.Services;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -191,6 +192,26 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status409Conflict,
                 "Ejercicio cerrado",
                 $"El ejercicio {closedYear.Year} está cerrado: sus períodos no se reabren y no se crean períodos nuevos en él."),
+            InvoicingConfigurationNotFoundException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Facturación no configurada",
+                "Configura el proveedor de facturación electrónica de la empresa antes de emitir."),
+            InvoicingProviderNotFoundException provider => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Proveedor no disponible para el país",
+                $"No hay proveedor '{provider.ProviderKey}' registrado para el país {provider.CountryCode} de la empresa."),
+            FiscalDocumentNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Documento fiscal no encontrado",
+                "El documento fiscal no existe en la empresa activa."),
+            FiscalDocumentIdempotencyConflictException => (
+                StatusCodes.Status409Conflict,
+                "Conflicto de idempotencia",
+                "Ya existe un documento fiscal distinto con la misma clave de idempotencia."),
+            FiscalDocumentCountryMismatchException mismatch => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Documento de otro país",
+                $"El documento es de {mismatch.DocumentCountry} y la empresa es de {mismatch.CompanyCountry}."),
             _ => ((int?)null, (string?)null, (string?)null)
         };
 

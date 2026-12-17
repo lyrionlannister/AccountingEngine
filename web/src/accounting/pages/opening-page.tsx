@@ -36,7 +36,7 @@ import { unavailableAccountsMessage } from '../utils/unavailable-accounts-messag
  */
 export const OpeningPage = () => {
   const { accessToken, activeCompany } = useAuth()
-  const { company } = useActiveCompany()
+  const { company, terms } = useActiveCompany()
   const { periods, loading: periodsLoading } = useCurrentPeriod()
   const admin = isAdmin(activeCompany)
 
@@ -128,7 +128,7 @@ export const OpeningPage = () => {
   const header = (
     <PageTitle
       section="Contabilidad"
-      title="Apertura"
+      title={terms.opening}
       description="Saldos con los que la empresa empieza en el sistema. Se cargan una sola vez; los períodos siguientes los arrastran solos."
     />
   )
@@ -150,8 +150,8 @@ export const OpeningPage = () => {
                 ),
               },
               { key: 'currency', header: 'Moneda', render: (o) => o.currencyCode },
-              { key: 'debit', header: 'Debe', align: 'right', render: (o) => <span className="tabular-nums">{formatCents(toCents(o.debitAmount, company?.countryCode))}</span> },
-              { key: 'credit', header: 'Haber', align: 'right', render: (o) => <span className="tabular-nums">{formatCents(toCents(o.creditAmount, company?.countryCode))}</span> },
+              { key: 'debit', header: terms.debit, align: 'right', render: (o) => <span className="tabular-nums">{formatCents(toCents(o.debitAmount), company?.countryCode)}</span> },
+              { key: 'credit', header: terms.credit, align: 'right', render: (o) => <span className="tabular-nums">{formatCents(toCents(o.creditAmount), company?.countryCode)}</span> },
             ]}
             rows={savedLines}
             rowKey={(o) => o.accountPublicId}
@@ -217,14 +217,14 @@ export const OpeningPage = () => {
               Agregar línea
             </Button>
             <div className="flex flex-wrap items-center gap-4 font-mono text-[12.5px] tabular-nums">
-              <span>Debe {formatCents(debitCents, company?.countryCode)}</span>
-              <span>Haber {formatCents(creditCents, company?.countryCode)}</span>
+              <span>{terms.debit} {formatCents(debitCents, company?.countryCode)}</span>
+              <span>{terms.credit} {formatCents(creditCents, company?.countryCode)}</span>
               {difference === 0 && debitCents > 0 ? (
                 <Badge tone="success" icon={<CheckCircle2 className="size-3" aria-hidden />}>
-                  Cuadrada
+                  Cuadra
                 </Badge>
               ) : (
-                <Badge tone="warning">Diferencia: {formatCents(Math.abs(difference, company?.countryCode))}</Badge>
+                <Badge tone="warning">Diferencia: {formatCents(Math.abs(difference), company?.countryCode)}</Badge>
               )}
               <Button type="submit" size="md" variant="primary" disabled={!canSubmit} loading={submitting}>
                 Guardar apertura

@@ -1,3 +1,5 @@
+import { DEFAULT_TERMINOLOGY } from '../../companies/constants/terminology'
+import type { Terminology } from '../../companies/types/terminology'
 import type { Account } from '../types/account'
 import type { DraftLine } from '../types/journal-draft'
 import { parseAmount } from './parse-amount'
@@ -9,19 +11,19 @@ export const amountToCents = (text: string, countryCode?: string | null): number
 export const amountError = (text: string, countryCode?: string | null): string | null => parseAmount(text, countryCode).error
 
 /** Error de una línea, o null si es válida. Una línea sin cuenta ni importes todavía no se juzga. */
-export const lineError = (line: DraftLine, account: Account | undefined, countryCode?: string | null): string | null => {
+export const lineError = (line: DraftLine, account: Account | undefined, countryCode?: string | null, terms: Terminology = DEFAULT_TERMINOLOGY): string | null => {
   const debitError = amountError(line.debit, countryCode)
-  if (debitError) return `Debe: ${debitError}`
+  if (debitError) return `${terms.debit}: ${debitError}`
   const creditError = amountError(line.credit, countryCode)
-  if (creditError) return `Haber: ${creditError}`
+  if (creditError) return `${terms.credit}: ${creditError}`
   const debit = amountToCents(line.debit, countryCode)
   const credit = amountToCents(line.credit, countryCode)
   if (!line.accountPublicId && debit === 0 && credit === 0) return null
-  if (debit > 0 && credit > 0) return 'Indica un importe en el debe o en el haber, no en ambos.'
+  if (debit > 0 && credit > 0) return `Indica un importe en el ${terms.debit.toLowerCase()} o en el ${terms.credit.toLowerCase()}, no en ambos.`
   if (!line.accountPublicId) return 'Elige la cuenta.'
   if (debit === 0 && credit === 0) return 'Indica un importe mayor que cero.'
-  if (account?.requiresCostCenter && !line.costCenterPublicId) return 'La cuenta exige centro de costo.'
-  if (account?.requiresParty && !line.partyPublicId) return 'La cuenta exige tercero.'
+  if (account?.requiresCostCenter && !line.costCenterPublicId) return `La cuenta exige ${terms.costCenter.toLowerCase()}.`
+  if (account?.requiresParty && !line.partyPublicId) return `La cuenta exige ${terms.thirdParty.toLowerCase()}.`
   return null
 }
 

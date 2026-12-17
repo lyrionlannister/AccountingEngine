@@ -159,16 +159,16 @@ export const NewJournalEntryPage = () => {
       <CatalogLoadAlert
         catalogs={[
           { name: 'cuentas', state: accounts },
-          { name: 'tipos de comprobante', state: voucherTypesCatalog },
+          { name: terms.voucherTypes.toLowerCase(), state: voucherTypesCatalog },
           { name: 'centros de costo', state: costCenters },
-          { name: 'terceros', state: parties },
+          { name: terms.thirdParties.toLowerCase(), state: parties },
           { name: 'monedas', state: currenciesCatalog },
         ]}
       />
       {openPeriods.length === 0 && <Alert tone="warning">No hay períodos abiertos: crea o reabre un período para contabilizar.</Alert>}
 
       <section className="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-4.5 shadow-card md:grid-cols-4">
-        <Field id="entry-voucher-type" label="Tipo de comprobante">
+        <Field id="entry-voucher-type" label={terms.voucherType}>
           <Select id="entry-voucher-type" value={effectiveVoucherTypeId} onChange={(e) => setVoucherTypeId(e.target.value)}>
             {voucherTypes.map((v) => (
               <option key={v.publicId} value={v.publicId}>
@@ -201,9 +201,9 @@ export const NewJournalEntryPage = () => {
         {manualNumbering && (
           <Field
             id="entry-folio"
-            label="Folio"
+            label={terms.sequence}
             tone={folio && !folioValid ? 'error' : 'default'}
-            help={folio && !folioValid ? 'El folio es un número entero mayor que cero.' : 'Este tipo de comprobante se numera a mano.'}
+            help={folio && !folioValid ? `El ${terms.sequence.toLowerCase()} es un número entero mayor que cero.` : `Este ${terms.voucherType.toLowerCase()} se numera a mano.`}
           >
             <Input id="entry-folio" inputMode="numeric" mono value={folio} invalid={Boolean(folio) && !folioValid} onChange={(e) => setFolio(e.target.value)} />
           </Field>
@@ -221,14 +221,14 @@ export const NewJournalEntryPage = () => {
               Agregar línea
             </Button>
             <div className="flex flex-wrap items-center gap-4 font-mono text-[12.5px] tabular-nums">
-              <span>Debe {formatCents(debitCents, company?.countryCode)}</span>
-              <span>Haber {formatCents(creditCents, company?.countryCode)}</span>
+              <span>{terms.debit} {formatCents(debitCents, company?.countryCode)}</span>
+              <span>{terms.credit} {formatCents(creditCents, company?.countryCode)}</span>
               {difference === 0 && debitCents > 0 ? (
                 <Badge tone="success" icon={<CheckCircle2 className="size-3" aria-hidden />}>
-                  Cuadrada
+                  {terms.balanced}
                 </Badge>
               ) : (
-                <Badge tone="warning">Diferencia: {formatCents(Math.abs(difference, company?.countryCode))}</Badge>
+                <Badge tone="warning">Diferencia: {formatCents(Math.abs(difference), company?.countryCode)}</Badge>
               )}
               <Button type="submit" size="md" variant="primary" disabled={!canSubmit} loading={submitting}>
                 Contabilizar

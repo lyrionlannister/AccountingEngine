@@ -19,7 +19,7 @@ import { Input } from '../../ui/components/input'
 import { Pagination } from '../../ui/components/pagination'
 import { Select } from '../../ui/components/select'
 import { Table } from '../../ui/components/table'
-import { JOURNAL_ENTRY_STATUS_LABELS, JOURNAL_ENTRY_STATUS_TONES } from '../constants/journal-entry-labels'
+import { journalEntryStatusLabels, JOURNAL_ENTRY_STATUS_TONES } from '../constants/journal-entry-labels'
 import { JOURNAL_ENTRIES_PAGE_SIZE } from '../constants/page-sizes'
 import { useCurrentPeriod } from '../hooks/use-current-period'
 import type { JournalEntryListItem } from '../types/journal-entry'
@@ -98,14 +98,14 @@ export const PolizasPage = () => {
             <Field id="entries-status" label="Estado" className="w-40">
               <Select id="entries-status" value={status} onChange={(e) => setFilter('status', e.target.value)}>
                 <option value="">Todos</option>
-                {Object.entries(JOURNAL_ENTRY_STATUS_LABELS).map(([value, label]) => (
+                {Object.entries(journalEntryStatusLabels(terms)).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
                 ))}
               </Select>
             </Field>
-            <Field id="entries-voucher-type" label="Tipo" className="w-40">
+            <Field id="entries-voucher-type" label={terms.voucherType} className="w-40">
               <Select id="entries-voucher-type" value={voucherType} onChange={(e) => setFilter('voucherType', e.target.value)}>
                 <option value="">Todos</option>
                 {voucherTypes.items.map((v) => (
@@ -173,7 +173,7 @@ export const PolizasPage = () => {
               { key: 'type', header: 'Tipo', render: (e) => <span className="font-mono">{e.voucherTypeCode}</span> },
               {
                 key: 'folio',
-                header: 'Folio',
+                header: terms.sequence,
                 render: (e) => (
                   <Link to={`/polizas/${e.publicId}`} className="font-mono tabular-nums text-text underline-offset-2 hover:underline">
                     {e.sequenceNumber ?? '—'}
@@ -190,7 +190,7 @@ export const PolizasPage = () => {
               {
                 key: 'status',
                 header: 'Estado',
-                render: (e) => <Badge tone={JOURNAL_ENTRY_STATUS_TONES[e.status]}>{JOURNAL_ENTRY_STATUS_LABELS[e.status]}</Badge>,
+                render: (e) => <Badge tone={JOURNAL_ENTRY_STATUS_TONES[e.status]}>{journalEntryStatusLabels(terms)[e.status]}</Badge>,
               },
             ]}
             rows={[...(data?.items ?? [])].sort((a, b) => order === 'asc' ? a.entryDate.localeCompare(b.entryDate) : b.entryDate.localeCompare(a.entryDate))}

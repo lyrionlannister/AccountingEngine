@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CalendarCheck, CalendarPlus, Lock, RotateCcw } from 'lucide-react'
 import { useAuth } from '../../auth/hooks/use-auth'
+import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { canRequestReopen, isAdmin } from '../../companies/utils/role-permissions'
 import { readTokenClaims } from '../../auth/utils/token-claims'
 import { useApiCatalog } from '../../lib/hooks/use-api-catalog'
@@ -31,6 +32,7 @@ export const PeriodsPage = () => {
   const { periods, loading, error, reload, setCurrent } = useCurrentPeriod()
   const [creating, setCreating] = useState(false)
   const { activeCompany, accessToken } = useAuth()
+  const { terms } = useActiveCompany()
   const currentUser = readTokenClaims(accessToken).sub
   const [reopening, setReopening] = useState<AccountingPeriod | null>(null)
   const [resolving, setResolving] = useState<{ request: PendingReopenRequest; approve: boolean } | null>(null)
@@ -166,7 +168,7 @@ export const PeriodsPage = () => {
             columns={[
               { key: 'year', header: 'Ejercicio', render: (c) => <span className="font-medium">Ejercicio {c.year}</span> },
               { key: 'account', header: 'Utilidad acumulada', render: (c) => <span className="font-mono tabular-nums">{c.retainedEarningsAccountCode}</span> },
-              { key: 'entries', header: 'Pólizas de cierre', align: 'right', render: (c) => <span className="tabular-nums">{c.journalEntryPublicIds.length}</span> },
+              { key: 'entries', header: terms.closingEntries, align: 'right', render: (c) => <span className="tabular-nums">{c.journalEntryPublicIds.length}</span> },
               { key: 'closedAt', header: 'Cerrado el', render: (c) => <span className="tabular-nums">{formatDate(c.closedAt.slice(0, 10))}</span> },
             ]}
             rows={closings}

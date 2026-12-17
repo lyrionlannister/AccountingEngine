@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useAuth } from '../../auth/hooks/use-auth'
+import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { isAdmin } from '../../companies/utils/role-permissions'
 import { DataPanel } from '../../layout/components/data-panel'
 import { PageTitle } from '../../layout/components/page-title'
@@ -17,17 +18,18 @@ import { Pagination } from '../../ui/components/pagination'
 import { Table } from '../../ui/components/table'
 import { Tabs } from '../../ui/components/tabs'
 import { CreateMasterDataDialog } from '../components/create-master-data-dialog'
-import { MASTER_DATA_SINGULAR } from '../constants/master-data-labels'
-import { MASTER_DATA_TABS, NUMBERING_MODE_LABELS } from '../constants/master-data-tabs'
+import { masterDataSingular } from '../constants/master-data-labels'
+import { masterDataTabs, NUMBERING_MODE_LABELS } from '../constants/master-data-tabs'
 import { MASTER_DATA_PAGE_SIZE } from '../constants/page-sizes'
 import type { MasterDataRow, MasterDataTab } from '../types/master-data'
 
 export const MastersPage = () => {
   const { get, page, setFilter, setPage } = useQueryParams()
   const { activeCompany } = useAuth()
+  const { terms } = useActiveCompany()
   const admin = isAdmin(activeCompany)
   const [creating, setCreating] = useState(false)
-  const tab = (MASTER_DATA_TABS.some((t) => t.key === get('tab')) ? get('tab') : 'cost-centers') as MasterDataTab
+  const tab = (masterDataTabs(terms).some((t) => t.key === get('tab')) ? get('tab') : 'cost-centers') as MasterDataTab
   const isActive = get('isActive')
 
   const q = get('q')
@@ -47,7 +49,7 @@ export const MastersPage = () => {
           admin ? (
             <Button size="md" variant="primary" onClick={() => setCreating(true)}>
               <Plus className="size-3.5" aria-hidden />
-              {MASTER_DATA_SINGULAR[tab].new}
+              {masterDataSingular(terms)[tab].new}
             </Button>
           ) : undefined
         }
@@ -56,7 +58,7 @@ export const MastersPage = () => {
       <DataPanel
         toolbar={
           <>
-            <Tabs tabs={MASTER_DATA_TABS} value={tab} onChange={(key) => setFilter('tab', key)} className="w-full" />
+            <Tabs tabs={masterDataTabs(terms)} value={tab} onChange={(key) => setFilter('tab', key)} className="w-full" />
             <Field id="masters-search" label="Buscar" className="min-w-48 flex-1">
               <Input id="masters-search" type="search" placeholder="Código o nombre" value={q} onChange={(e) => setFilter('q', e.target.value)} />
             </Field>

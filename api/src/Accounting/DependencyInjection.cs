@@ -13,7 +13,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddAccountingModule(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("Default")
+        var connectionString = configuration.GetConnectionString("Accounting") ?? configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("Missing connection string 'Default'.");
 
         var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
@@ -24,13 +24,16 @@ public static class DependencyInjection
         var dataSource = dataSourceBuilder.Build();
 
         services.AddSingleton(dataSource);
-        services.AddDbContext<AppDbContext>(options => options.UseNpgsql(dataSource, npgsqlOptions =>
-        {
-            npgsqlOptions.MapEnum<AccountNature>("naturaleza_cuenta");
-            npgsqlOptions.MapEnum<AccountType>("tipo_cuenta");
-            npgsqlOptions.MapEnum<PeriodStatus>("estado_periodo");
-            npgsqlOptions.MapEnum<JournalEntryStatus>("estado_asiento");
-        }));
+        services.AddScoped<CompanyRlsConnectionInterceptor>();
+        services.AddDbContext<AppDbContext>((serviceProvider, options) => options
+            .UseNpgsql(dataSource, npgsqlOptions =>
+            {
+                npgsqlOptions.MapEnum<AccountNature>("naturaleza_cuenta");
+                npgsqlOptions.MapEnum<AccountType>("tipo_cuenta");
+                npgsqlOptions.MapEnum<PeriodStatus>("estado_periodo");
+                npgsqlOptions.MapEnum<JournalEntryStatus>("estado_asiento");
+            })
+            .AddInterceptors(serviceProvider.GetRequiredService<CompanyRlsConnectionInterceptor>()));
 
         services.AddScoped<IJournalEntryRepository, JournalEntryRepository>();
         services.AddScoped<IAccountingPeriodRepository, AccountingPeriodRepository>();

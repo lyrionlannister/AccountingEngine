@@ -19,7 +19,7 @@ import { formatBalanceCents, formatCents, formatDateTime, toCents } from '../uti
 import { baseCurrencyForCountry } from '../utils/locale'
 
 export const TrialBalancePage = () => {
-  const { company } = useActiveCompany()
+  const { company, terms } = useActiveCompany()
   const countryCode = company?.countryCode
   const { current, periods, setCurrent, loading: periodsLoading } = useCurrentPeriod()
   const { page, setPage } = useQueryParams()
@@ -33,7 +33,7 @@ export const TrialBalancePage = () => {
       <EmptyState
         icon={<CalendarRange className="size-5" aria-hidden />}
         title="Sin períodos"
-        description="Crea un período contable para ver su balanza."
+        description={`Crea un período contable para ver su ${terms.trialBalanceShort.toLowerCase()}.`}
       />
     )
   }
@@ -46,8 +46,8 @@ export const TrialBalancePage = () => {
     <div className="grid content-start gap-5">
       <PageTitle
         section="Contabilidad"
-        title="Balanza de comprobación"
-        description={`${current?.name ?? ''} · importes en ${baseCurrencyForCountry(countryCode)} · saldo inicial y movimientos contabilizados por cuenta. El saldo inicial incluye la apertura y lo que arrastran los períodos anteriores.`}
+        title={terms.trialBalance}
+        description={`${current?.name ?? ''} · importes en ${baseCurrencyForCountry(countryCode)} · saldo inicial y movimientos contabilizados por cuenta. El saldo inicial incluye ${terms.openingWithArticle} y lo que arrastran los períodos anteriores.`}
       />
 
       <DataPanel
@@ -76,8 +76,8 @@ export const TrialBalancePage = () => {
                   <tr className="font-mono text-[10.5px] tracking-wider text-zone-text uppercase">
                     <th className="border-y border-line bg-bg px-3 py-2.5 pl-4.5 text-left font-medium">Cuenta</th>
                     <th className={BOOK_AMOUNT_HEAD}>Saldo inicial</th>
-                    <th className={BOOK_AMOUNT_HEAD}>Debe</th>
-                    <th className={BOOK_AMOUNT_HEAD}>Haber</th>
+                    <th className={BOOK_AMOUNT_HEAD}>{terms.debit}</th>
+                    <th className={BOOK_AMOUNT_HEAD}>{terms.credit}</th>
                     <th className={`${BOOK_AMOUNT_HEAD} pr-4.5`}>Saldo final</th>
                   </tr>
                 </thead>
@@ -106,11 +106,11 @@ export const TrialBalancePage = () => {
                         <span className="mr-2">Totales del período</span>
                         {balanced ? (
                           <Badge tone="success" icon={<CheckCircle2 className="size-3" aria-hidden />}>
-                            Cuadrada
+                            {terms.balanced}
                           </Badge>
                         ) : (
                           <Badge tone="error" icon={<TriangleAlert className="size-3" aria-hidden />}>
-                            Descuadrada
+                            {terms.unbalanced}
                           </Badge>
                         )}
                       </td>

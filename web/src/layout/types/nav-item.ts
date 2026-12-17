@@ -8,5 +8,5 @@ export type NavItem = {
   group: string
   zone?: boolean
   /** Si existe, la etiqueta sale de la terminología del país de la empresa (P-W4). */
-  term?: 'entries'
+  term?: 'entries' | 'trialBalanceShort' | 'accountsNav' | 'opening'
 }

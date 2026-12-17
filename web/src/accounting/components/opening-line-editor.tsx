@@ -8,8 +8,8 @@ import { amountError, lineError } from '../utils/journal-balance'
 
 /** Una línea de la apertura: cuenta y su saldo en el debe o en el haber. Sin centro de costo, tercero ni concepto. */
 export const OpeningLineEditor = ({ index, line, accountOptions, canRemove, onChange, onRemove }: OpeningLineEditorProps) => {
-  const { company } = useActiveCompany()
-  const error = lineError(line, undefined, company?.countryCode)
+  const { company, terms } = useActiveCompany()
+  const error = lineError(line, undefined, company?.countryCode, terms)
   const n = index + 1
 
   return (
@@ -23,19 +23,19 @@ export const OpeningLineEditor = ({ index, line, accountOptions, canRemove, onCh
           onChange={(accountPublicId) => onChange({ ...line, accountPublicId })}
         />
         <Input
-          aria-label={`Debe de la línea ${n}`}
+          aria-label={`${terms.debit} de la línea ${n}`}
           inputMode="decimal"
           numeric
-          placeholder="Debe"
+          placeholder={terms.debit}
           invalid={amountError(line.debit, company?.countryCode) !== null}
           value={line.debit}
           onChange={(e) => onChange({ ...line, debit: e.target.value })}
         />
         <Input
-          aria-label={`Haber de la línea ${n}`}
+          aria-label={`${terms.credit} de la línea ${n}`}
           inputMode="decimal"
           numeric
-          placeholder="Haber"
+          placeholder={terms.credit}
           invalid={amountError(line.credit, company?.countryCode) !== null}
           value={line.credit}
           onChange={(e) => onChange({ ...line, credit: e.target.value })}

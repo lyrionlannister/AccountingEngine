@@ -15,7 +15,7 @@ import { Alert } from '../../ui/components/alert'
 import { Badge } from '../../ui/components/badge'
 import { BUTTON_BASE, BUTTON_SIZE_CLASSES, BUTTON_VARIANT_CLASSES } from '../../ui/constants/button-styles'
 import { KpiCard } from '../components/kpi-card'
-import { JOURNAL_ENTRY_STATUS_LABELS, JOURNAL_ENTRY_STATUS_TONES } from '../constants/journal-entry-labels'
+import { journalEntryStatusLabels, JOURNAL_ENTRY_STATUS_TONES } from '../constants/journal-entry-labels'
 import { RECENT_ENTRIES_COUNT } from '../constants/page-sizes'
 import { useCurrentPeriod } from '../hooks/use-current-period'
 import type { JournalEntryListItem } from '../types/journal-entry'
@@ -72,11 +72,11 @@ export const PanelPage = () => {
             )}
             <Link to="/balanza" className={quickLink}>
               <Scale className="size-3.5" aria-hidden />
-              Balanza
+              {terms.trialBalanceShort}
             </Link>
             <Link to="/cuentas" className={quickLink}>
               <ListTree className="size-3.5" aria-hidden />
-              Cuentas
+              {terms.accountsNav}
             </Link>
           </>
         }
@@ -110,7 +110,7 @@ export const PanelPage = () => {
               {pendingRecalculation && (
                 <Alert tone="warning">
                   Algunas cuentas de ingresos o gastos todavía no tienen su saldo calculado en este período: sus
-                  movimientos aparecen en cero. Consulta la balanza.
+                  movimientos aparecen en cero. Consulta {terms.trialBalanceShort.toLowerCase()}.
                 </Alert>
               )}
             </div>
@@ -119,7 +119,7 @@ export const PanelPage = () => {
       )}
 
       {current && (
-        <Card title={`${terms.entries} recientes`} description="Las más recientes del período en curso.">
+        <Card title={`${terms.entries} recientes`} description={terms.recentEntriesDescription}>
           <QueryBoundary loading={recent.loading && !recent.data} error={recent.error} onRetry={recent.reload}>
             {(recent.data?.items ?? []).length === 0 ? (
               <p className="text-[12.5px] text-muted">Todavía no hay {terms.entries.toLowerCase()} en este período.</p>
@@ -134,7 +134,7 @@ export const PanelPage = () => {
                         {e.voucherTypeCode} {e.sequenceNumber ?? ''}
                       </span>
                       <span className="min-w-0 flex-1 truncate">{e.description}</span>
-                      <Badge tone={JOURNAL_ENTRY_STATUS_TONES[e.status]}>{JOURNAL_ENTRY_STATUS_LABELS[e.status]}</Badge>
+                      <Badge tone={JOURNAL_ENTRY_STATUS_TONES[e.status]}>{journalEntryStatusLabels(terms)[e.status]}</Badge>
                     </Link>
                   </li>
                 ))}

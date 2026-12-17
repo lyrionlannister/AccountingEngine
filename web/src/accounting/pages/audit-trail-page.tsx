@@ -16,7 +16,7 @@ import { Input } from '../../ui/components/input'
 import { Pagination } from '../../ui/components/pagination'
 import { Select } from '../../ui/components/select'
 import { Table } from '../../ui/components/table'
-import { AUDIT_OPERATION_LABELS, AUDIT_PAGE_SIZE } from '../constants/audit-labels'
+import { auditOperationLabels, AUDIT_PAGE_SIZE } from '../constants/audit-labels'
 import { useCurrentPeriod } from '../hooks/use-current-period'
 import type { Account } from '../types/account'
 import type { AuditTrailEntry } from '../types/audit-trail'
@@ -70,9 +70,9 @@ export const AuditTrailPage = () => {
     }
     if (e.accountingPeriodPublicId) return names.period.get(e.accountingPeriodPublicId) ?? 'Período'
     if (e.accountPublicId) return names.account.get(e.accountPublicId) ?? 'Cuenta'
-    if (e.costCenterPublicId) return names.costCenter.get(e.costCenterPublicId) ?? 'Centro de costo'
-    if (e.partyPublicId) return names.party.get(e.partyPublicId) ?? 'Tercero'
-    if (e.voucherTypePublicId) return names.voucherType.get(e.voucherTypePublicId) ?? 'Tipo de comprobante'
+    if (e.costCenterPublicId) return names.costCenter.get(e.costCenterPublicId) ?? terms.costCenter
+    if (e.partyPublicId) return names.party.get(e.partyPublicId) ?? terms.thirdParty
+    if (e.voucherTypePublicId) return names.voucherType.get(e.voucherTypePublicId) ?? terms.voucherType
     if (e.periodReopenRequestPublicId) return <span className="font-mono text-[11.5px] text-muted">Solicitud {e.periodReopenRequestPublicId.slice(0, 8)}</span>
     return '—'
   }
@@ -87,7 +87,7 @@ export const AuditTrailPage = () => {
             <Field id="audit-operation" label="Operación" className="w-56">
               <Select id="audit-operation" value={operation} onChange={(e) => setFilter('operation', e.target.value)}>
                 <option value="">Todas</option>
-                {Object.entries(AUDIT_OPERATION_LABELS).map(([value, label]) => (
+                {Object.entries(auditOperationLabels(terms)).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
@@ -118,7 +118,7 @@ export const AuditTrailPage = () => {
           <Table
             columns={[
               { key: 'when', header: 'Fecha y hora', render: (e) => <span className="tabular-nums">{formatDateTime(e.occurredAt)}</span> },
-              { key: 'operation', header: 'Operación', render: (e) => AUDIT_OPERATION_LABELS[e.operation] ?? e.operation },
+              { key: 'operation', header: 'Operación', render: (e) => auditOperationLabels(terms)[e.operation] ?? e.operation },
               { key: 'actor', header: 'Usuario', render: (e) => actorLabel(e.actor, currentUser) },
               { key: 'subject', header: 'Sobre', render: subject },
               { key: 'notes', header: 'Notas', render: (e) => <span className="whitespace-normal text-muted">{e.notes ?? '—'}</span> },

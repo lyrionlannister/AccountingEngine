@@ -1,10 +1,12 @@
 import { CheckCircle2, TriangleAlert } from 'lucide-react'
+import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { Badge } from '../../ui/components/badge'
 import type { JournalLinesTableProps } from '../props/journal-lines-table-props'
 import { formatAmount, formatCents, toCents } from '../utils/formatters'
 
 /** Líneas de una póliza en estilo libro: Debe y Haber separados, totales en centavos con regla doble. */
 export const JournalLinesTable = ({ lines }: JournalLinesTableProps) => {
+  const { terms } = useActiveCompany()
   const debitCents = lines.reduce((sum, l) => sum + toCents(l.debitAmount), 0)
   const creditCents = lines.reduce((sum, l) => sum + toCents(l.creditAmount), 0)
   const balanced = debitCents === creditCents
@@ -17,8 +19,8 @@ export const JournalLinesTable = ({ lines }: JournalLinesTableProps) => {
             <th className="border-y border-line bg-bg px-3 py-2.5 pl-4.5 text-left font-medium">Cuenta</th>
             <th className="border-y border-line bg-bg px-3 py-2.5 text-left font-medium">Concepto</th>
             <th className="border-y border-line bg-bg px-3 py-2.5 text-left font-medium">Moneda</th>
-            <th className="border-y border-line bg-bg px-3 py-2.5 text-right font-medium">Debe</th>
-            <th className="border-y border-line bg-bg px-3 py-2.5 pr-4.5 text-right font-medium">Haber</th>
+            <th className="border-y border-line bg-bg px-3 py-2.5 text-right font-medium">{terms.debit}</th>
+            <th className="border-y border-line bg-bg px-3 py-2.5 pr-4.5 text-right font-medium">{terms.credit}</th>
           </tr>
         </thead>
         <tbody>
@@ -44,11 +46,11 @@ export const JournalLinesTable = ({ lines }: JournalLinesTableProps) => {
             <td colSpan={3} className="px-3 py-3 pl-4.5">
               {balanced ? (
                 <Badge tone="success" icon={<CheckCircle2 className="size-3" aria-hidden />}>
-                  Cuadrada
+                  {terms.balanced}
                 </Badge>
               ) : (
                 <Badge tone="error" icon={<TriangleAlert className="size-3" aria-hidden />}>
-                  Descuadrada
+                  {terms.unbalanced}
                 </Badge>
               )}
             </td>

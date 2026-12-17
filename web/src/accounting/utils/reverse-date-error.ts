@@ -1,3 +1,5 @@
+import { DEFAULT_TERMINOLOGY } from '../../companies/constants/terminology'
+import type { Terminology } from '../../companies/types/terminology'
 import type { AccountingPeriod } from '../types/period'
 import { formatDate } from './formatters'
 
@@ -14,8 +16,8 @@ const isRealDate = (iso: string): boolean => {
  * Por qué no sirve la fecha de una reversa, o null. La reversa va en el período de la póliza original, así que la
  * fecha debe caer dentro de él y el período debe seguir abierto (las mismas reglas que aplica el API).
  */
-export const reverseDateError = (entryDate: string, period: AccountingPeriod | undefined): string | null => {
-  if (!entryDate) return 'Indica la fecha de la reversa.'
+export const reverseDateError = (entryDate: string, period: AccountingPeriod | undefined, terms: Terminology = DEFAULT_TERMINOLOGY): string | null => {
+  if (!entryDate) return `Indica la fecha de la ${terms.reversalNoun.toLowerCase()}.`
   if (!isRealDate(entryDate)) return 'La fecha no es válida.'
   if (!period) return null
   if (period.status !== 'Open') return `El período ${period.name} está cerrado: reábrelo para poder reversar.`

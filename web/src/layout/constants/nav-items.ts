@@ -4,10 +4,10 @@ import type { NavItem } from '../types/nav-item'
 export const NAV_ITEMS: NavItem[] = [
   { key: 'panel', label: 'Panel', to: '/panel', icon: LayoutGrid, group: 'General' },
   { key: 'polizas', label: 'Pólizas', term: 'entries', to: '/polizas', icon: BookText, group: 'Contabilidad', zone: true },
-  { key: 'balanza', label: 'Balanza', to: '/balanza', icon: Scale, group: 'Contabilidad', zone: true },
-  { key: 'cuentas', label: 'Cuentas', to: '/cuentas', icon: ListTree, group: 'Contabilidad', zone: true },
+  { key: 'balanza', label: 'Balanza', term: 'trialBalanceShort', to: '/balanza', icon: Scale, group: 'Contabilidad', zone: true },
+  { key: 'cuentas', label: 'Cuentas', term: 'accountsNav', to: '/cuentas', icon: ListTree, group: 'Contabilidad', zone: true },
   { key: 'maestros', label: 'Maestros', to: '/maestros', icon: Database, group: 'Contabilidad', zone: true },
-  { key: 'apertura', label: 'Apertura', to: '/apertura', icon: Sunrise, group: 'Contabilidad', zone: true },
+  { key: 'apertura', label: 'Apertura', term: 'opening', to: '/apertura', icon: Sunrise, group: 'Contabilidad', zone: true },
   { key: 'periodos', label: 'Períodos', to: '/periodos', icon: CalendarRange, group: 'Contabilidad', zone: true },
   { key: 'auditoria', label: 'Auditoría', to: '/auditoria', icon: History, group: 'Contabilidad', zone: true },
 ]

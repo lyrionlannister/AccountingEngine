@@ -1,4 +1,5 @@
 using Accounting.Domain;
+using Accounting.Domain.Invoicing;
 using Accounting.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Shared;
@@ -33,6 +34,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<PeriodReopenRequest> PeriodReopenRequests => Set<PeriodReopenRequest>();
     public DbSet<FiscalYearClosing> FiscalYearClosings => Set<FiscalYearClosing>();
     public DbSet<AuditTrailEntry> AuditTrailEntries => Set<AuditTrailEntry>();
+    public DbSet<FiscalDocument> FiscalDocuments => Set<FiscalDocument>();
+    public DbSet<CompanyInvoicingConfiguration> CompanyInvoicingConfigurations => Set<CompanyInvoicingConfiguration>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

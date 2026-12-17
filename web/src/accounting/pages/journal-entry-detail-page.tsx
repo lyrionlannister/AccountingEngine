@@ -117,7 +117,7 @@ export const JournalEntryDetailPage = () => {
           </DataPanel>
 
           {(history.data?.items ?? []).length > 0 && (
-            <Card title="Historial" description="Operaciones registradas en la auditoría para esta póliza.">
+            <Card title="Historial" description={`Operaciones registradas en la auditoría.${history.data && history.data.totalItems > history.data.items.length ? ` Mostrando ${history.data.items.length} de ${history.data.totalItems}.` : ''}`}>
               <ul className="grid divide-y divide-line text-[12.5px]">
                 {history.data!.items.map((h) => (
                   <li key={h.publicId} className="flex flex-wrap gap-3 py-2">

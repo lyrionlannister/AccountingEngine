@@ -20,12 +20,12 @@ import { RECENT_ENTRIES_COUNT } from '../constants/page-sizes'
 import { useCurrentPeriod } from '../hooks/use-current-period'
 import type { JournalEntryListItem } from '../types/journal-entry'
 import type { TrialBalanceLine } from '../types/trial-balance'
-import { formatDate, formatTime } from '../utils/formatters'
+import { formatDate, formatDateTime, formatTime } from '../utils/formatters'
 import { incomeKpis } from '../utils/income-kpis'
 
 export const PanelPage = () => {
   const { activeCompany } = useAuth()
-  const { terms } = useActiveCompany()
+  const { company, terms } = useActiveCompany()
   const { current } = useCurrentPeriod()
   const period = current?.publicId
 
@@ -45,6 +45,7 @@ export const PanelPage = () => {
   }
   const loadedAt = [balance.loadedAt, recent.loadedAt].filter((t): t is number => t !== null)
   const updatedAt = loadedAt.length === 2 ? Math.min(...loadedAt) : null
+  const balancesCalculatedAt = balance.items.map((l) => l.calculatedAt).filter(Boolean).sort()[0]
 
   return (
     <div className="grid content-start gap-5">
@@ -56,7 +57,7 @@ export const PanelPage = () => {
           <>
             {current && (
               <span className="flex items-center gap-2 text-[11.5px] text-muted">
-                {updatedAt !== null && <span>Actualizado a las {formatTime(updatedAt)}</span>}
+                {balancesCalculatedAt ? <span>Saldos calculados el {formatDateTime(balancesCalculatedAt, company?.countryCode)}</span> : updatedAt !== null && <span>Datos descargados a las {formatTime(updatedAt, company?.countryCode)}; saldos sin calcular</span>}
                 <Button size="md" variant="ghost" onClick={refresh} loading={refreshing} aria-label="Actualizar panel">
                   <RefreshCw className="size-3.5" aria-hidden />
                   Actualizar

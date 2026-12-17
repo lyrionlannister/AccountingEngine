@@ -75,4 +75,20 @@ public class CloseAccountingPeriodServiceTests
         Assert.Equal("closer", record.Actor);
         Assert.Same(period, record.AuditedEntity);
     }
+
+    [Fact]
+    public async Task CloseAsync_WithEarlierPeriodStillOpen_ThrowsOutOfOrderAndDoesNotClose()
+    {
+        var periods = new FakeAccountingPeriodRepository();
+        var january = AccountingPeriod.Create(CompanyId, "2026-01", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31)).WithIds(1);
+        var february = AccountingPeriod.Create(CompanyId, "2026-02", new DateOnly(2026, 2, 1), new DateOnly(2026, 2, 28)).WithIds(2);
+        periods.Periods.AddRange([january, february]);
+
+        var service = new CloseAccountingPeriodService(periods, new FakeJournalEntryRepository(), new FakeAuditTrailWriter(), new FakeCurrentCompanyContext());
+        var request = new CloseAccountingPeriodRequest(CompanyId, AccountingPeriodId: 2, ClosedBy: "closer");
+
+        var ex = await Assert.ThrowsAsync<PeriodCloseOutOfOrderException>(() => service.CloseAsync(request, CancellationToken.None));
+        Assert.Equal(["2026-01"], ex.EarlierOpenPeriodNames);
+        Assert.Equal(PeriodStatus.Open, february.Status);
+    }
 }

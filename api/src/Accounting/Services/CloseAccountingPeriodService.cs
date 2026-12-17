@@ -27,6 +27,11 @@ public sealed class CloseAccountingPeriodService
 
         var period = await _periods.CloseAsync(request.CompanyId, request.AccountingPeriodId, async (period, ct) =>
         {
+            var earlierOpen = await _periods.ListOpenPeriodNamesStartingBeforeAsync(
+                request.CompanyId, period.StartDate, ct);
+            if (earlierOpen.Count > 0)
+                throw new PeriodCloseOutOfOrderException(earlierOpen);
+
             if (await _journalEntries.HasDraftEntriesAsync(request.CompanyId, request.AccountingPeriodId, ct))
                 throw new AccountingPeriodHasDraftEntriesException(request.AccountingPeriodId);
 

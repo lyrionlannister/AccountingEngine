@@ -117,7 +117,7 @@ public sealed class AccountBalanceSnapshotRepository : IAccountBalanceSnapshotRe
         var periods = _context.AccountingPeriods.AsNoTracking().Where(p => p.CompanyId == companyId);
 
         var openings = _context.OpeningBalances.AsNoTracking()
-            .Where(o => o.CompanyId == companyId && o.CurrencyId == baseCurrencyId)
+            .Where(o => o.CompanyId == companyId && o.IsCurrent && o.CurrencyId == baseCurrencyId)
             .Join(periods.Where(p => p.StartDate <= periodStart), o => o.AccountingPeriodId, p => p.Id,
                 (o, _) => new { o.AccountId, Net = o.DebitAmount - o.CreditAmount });
 

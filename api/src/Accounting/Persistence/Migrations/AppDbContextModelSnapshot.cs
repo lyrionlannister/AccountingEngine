@@ -709,6 +709,12 @@ namespace Accounting.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("monto_debito");
 
+                    b.Property<bool>("IsCurrent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("vigente");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AccountId");
@@ -718,7 +724,9 @@ namespace Accounting.Persistence.Migrations
                     b.HasIndex("CurrencyId");
 
                     b.HasIndex("CompanyId", "AccountingPeriodId", "AccountId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("ix_saldos_iniciales_vigentes_empresa_periodo_cuenta")
+                        .HasFilter("vigente");
 
                     b.ToTable("saldos_iniciales", null, t =>
                         {

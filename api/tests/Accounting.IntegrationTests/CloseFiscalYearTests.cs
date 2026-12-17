@@ -326,4 +326,44 @@ public sealed class CloseFiscalYearTests : IAsyncLifetime
         var closings = await new FiscalYearClosingRepository(verify).ListAsync(CompanyId, CancellationToken.None);
         Assert.Single(Assert.Single(closings).JournalEntryPublicIds);
     }
+
+    [Fact]
+    public async Task Post_BackdatedBeforeAClosedPeriod_IsRejected()
+    {
+        await using var database = await TestDatabase.CreateAsync(_postgres);
+        var seed = await SeedAsync(database);
+
+        // Se cierra el segundo semestre directo en BD; contabilizar en el primero (abierto, anterior) retrodata.
+        await using (var close = database.NewContext())
+        {
+            var secondHalf = await close.AccountingPeriods.SingleAsync(p => p.Id == seed.SecondHalf);
+            secondHalf.Close("tester", DateTimeOffset.UtcNow);
+            await close.SaveChangesAsync();
+        }
+
+        await Assert.ThrowsAsync<EntryBackdatedAfterClosedPeriodException>(() =>
+            PostAsync(database, seed, seed.FirstHalf, new DateOnly(2026, 3, 10), seed.Cash, seed.Revenue, 100m));
+    }
+
+    [Fact]
+    public async Task Close_WithPriorYearPeriodsUnclosed_IsRejected()
+    {
+        await using var database = await TestDatabase.CreateAsync(_postgres);
+        var seed = await SeedYearWithProfitAsync(database);
+
+        // Un período de 2025 sin cerrar el ejercicio 2025 bloquea cerrar 2026.
+        await using (var prior = database.NewContext())
+        {
+            var december2025 = AccountingPeriod.Create(
+                CompanyId, "2025-12", new DateOnly(2025, 12, 1), new DateOnly(2025, 12, 31));
+            december2025.Close("tester", DateTimeOffset.UtcNow);
+            prior.AccountingPeriods.Add(december2025);
+            await prior.SaveChangesAsync();
+        }
+
+        await using var context = database.NewContext();
+        var ex = await Assert.ThrowsAsync<FiscalYearPriorYearNotClosedException>(() =>
+            CloseService(context).CloseAsync(CompanyId, Request(seed), CancellationToken.None));
+        Assert.Equal(2025, ex.PriorYear);
+    }
 }

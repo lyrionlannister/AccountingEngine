@@ -396,3 +396,84 @@ public sealed class ReservedSourceModuleException : Exception
         SourceModule = sourceModule;
     }
 }
+
+/// <summary>Se intenta cerrar un ejercicio habiendo uno anterior con períodos y sin cerrar: el cierre va en orden.</summary>
+public sealed class FiscalYearPriorYearNotClosedException : Exception
+{
+    public int Year { get; }
+    public int PriorYear { get; }
+
+    public FiscalYearPriorYearNotClosedException(int year, int priorYear)
+        : base($"No se puede cerrar el ejercicio {year} porque el ejercicio {priorYear} aún no está cerrado.")
+    {
+        Year = year;
+        PriorYear = priorYear;
+    }
+}
+
+/// <summary>Los períodos del ejercicio no cubren el año sin huecos: hay fechas sin período donde contabilizar.</summary>
+public sealed class FiscalYearPeriodCoverageGapException : Exception
+{
+    public int Year { get; }
+    public DateOnly GapStart { get; }
+    public DateOnly GapEnd { get; }
+
+    public FiscalYearPeriodCoverageGapException(int year, DateOnly gapStart, DateOnly gapEnd)
+        : base($"Los períodos del ejercicio {year} no cubren del {gapStart:yyyy-MM-dd} al {gapEnd:yyyy-MM-dd}.")
+    {
+        Year = year;
+        GapStart = gapStart;
+        GapEnd = gapEnd;
+    }
+}
+
+/// <summary>Se intenta cerrar un período habiendo períodos anteriores abiertos: el cierre va en orden.</summary>
+public sealed class PeriodCloseOutOfOrderException : Exception
+{
+    public IReadOnlyList<string> EarlierOpenPeriodNames { get; }
+
+    public PeriodCloseOutOfOrderException(IReadOnlyList<string> earlierOpenPeriodNames)
+        : base($"No se puede cerrar este período porque hay períodos anteriores abiertos: {string.Join(", ", earlierOpenPeriodNames)}.")
+    {
+        EarlierOpenPeriodNames = earlierOpenPeriodNames;
+    }
+}
+
+/// <summary>Asiento fechado en o antes del fin de un período ya cerrado: no se retrodata tras un cierre.</summary>
+public sealed class EntryBackdatedAfterClosedPeriodException : Exception
+{
+    public DateOnly EntryDate { get; }
+
+    public EntryBackdatedAfterClosedPeriodException(DateOnly entryDate)
+        : base($"No se puede registrar un asiento con fecha {entryDate:yyyy-MM-dd} porque ya hay un período cerrado que termina en o después de esa fecha.")
+    {
+        EntryDate = entryDate;
+    }
+}
+
+/// <summary>Período nuevo creado hacia atrás, antes de un período ya cerrado.</summary>
+public sealed class BackdatedAccountingPeriodException : Exception
+{
+    public BackdatedAccountingPeriodException(DateOnly startDate, DateOnly endDate)
+        : base($"No se puede crear el período {startDate:yyyy-MM-dd}..{endDate:yyyy-MM-dd} porque ya hay un período cerrado posterior.")
+    {
+    }
+}
+
+/// <summary>La apertura solo se carga o corrige antes de contabilizar el primer asiento.</summary>
+public sealed class OpeningAfterPostingException : Exception
+{
+    public OpeningAfterPostingException()
+        : base("La apertura solo se puede cargar o corregir antes de contabilizar el primer asiento.")
+    {
+    }
+}
+
+/// <summary>Se intenta corregir una apertura que la empresa aún no ha cargado.</summary>
+public sealed class OpeningNotLoadedException : Exception
+{
+    public OpeningNotLoadedException()
+        : base("La empresa aún no tiene apertura cargada; primero cárgala y después podrás corregirla.")
+    {
+    }
+}

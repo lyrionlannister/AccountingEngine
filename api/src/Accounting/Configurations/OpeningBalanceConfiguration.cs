@@ -22,6 +22,7 @@ public sealed class OpeningBalanceConfiguration : IEntityTypeConfiguration<Openi
         builder.Property(e => e.CurrencyId).HasColumnName("moneda_id").IsRequired();
         builder.Property(e => e.DebitAmount).HasColumnName("monto_debito").HasColumnType("numeric(18,2)").IsRequired();
         builder.Property(e => e.CreditAmount).HasColumnName("monto_credito").HasColumnType("numeric(18,2)").IsRequired();
+        builder.Property(e => e.IsCurrent).HasColumnName("vigente").HasDefaultValue(true).IsRequired();
 
         builder.HasOne<AccountingPeriod>()
             .WithMany()
@@ -41,6 +42,9 @@ public sealed class OpeningBalanceConfiguration : IEntityTypeConfiguration<Openi
             .HasConstraintName("fk_saldos_iniciales_moneda")
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasIndex(e => new { e.CompanyId, e.AccountingPeriodId, e.AccountId }).IsUnique();
+        builder.HasIndex(e => new { e.CompanyId, e.AccountingPeriodId, e.AccountId })
+            .IsUnique()
+            .HasFilter("vigente")
+            .HasDatabaseName("ix_saldos_iniciales_vigentes_empresa_periodo_cuenta");
     }
 }

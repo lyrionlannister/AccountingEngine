@@ -30,6 +30,13 @@ public sealed class AccountingPeriodRepository : IAccountingPeriodRepository
         if (closedYear is not null)
             throw new PeriodInClosedFiscalYearException(closedYear.Value);
 
+        // No se crea un período hacia atrás de uno ya cerrado: permitiría retrodatación tras el cierre.
+        var hasClosedAfter = await _context.AccountingPeriods.AsNoTracking()
+            .AnyAsync(p => p.CompanyId == period.CompanyId && p.Status == PeriodStatus.Closed
+                && p.StartDate > period.EndDate, cancellationToken);
+        if (hasClosedAfter)
+            throw new BackdatedAccountingPeriodException(period.StartDate, period.EndDate);
+
         await MasterDataInsert.AddAsync<AccountingPeriod>(_context, period, constraint => constraint switch
         {
             "IX_periodos_contables_empresa_id_nombre" => new AccountingPeriodNameAlreadyExistsException(period.Name),
@@ -64,6 +71,21 @@ public sealed class AccountingPeriodRepository : IAccountingPeriodRepository
 
         return (items, totalItems);
     }
+
+    public Task<bool> HasClosedPeriodEndingOnOrAfterAsync(
+        long companyId, DateOnly date, long exceptPeriodId, CancellationToken cancellationToken) =>
+        _context.AccountingPeriods.AsNoTracking().AnyAsync(
+            p => p.CompanyId == companyId && p.Id != exceptPeriodId
+                && p.Status == PeriodStatus.Closed && p.EndDate >= date,
+            cancellationToken);
+
+    public async Task<IReadOnlyList<string>> ListOpenPeriodNamesStartingBeforeAsync(
+        long companyId, DateOnly startDate, CancellationToken cancellationToken) =>
+        await _context.AccountingPeriods.AsNoTracking()
+            .Where(p => p.CompanyId == companyId && p.Status == PeriodStatus.Open && p.StartDate < startDate)
+            .OrderBy(p => p.StartDate)
+            .Select(p => p.Name)
+            .ToListAsync(cancellationToken);
 
     public async Task<AccountingPeriod> CloseAsync(
         long companyId, long accountingPeriodId, Func<AccountingPeriod, CancellationToken, Task> closeAction, CancellationToken cancellationToken)

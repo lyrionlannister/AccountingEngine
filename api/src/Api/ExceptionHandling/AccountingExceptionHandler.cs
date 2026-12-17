@@ -159,6 +159,34 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status409Conflict,
                 "Períodos abiertos en el ejercicio",
                 $"Cierra primero estos períodos: {string.Join(", ", open.PeriodNames)}."),
+            FiscalYearPriorYearNotClosedException prior => (
+                StatusCodes.Status409Conflict,
+                "Ejercicio anterior sin cerrar",
+                $"Cierra primero el ejercicio {prior.PriorYear}; los ejercicios se cierran en orden."),
+            FiscalYearPeriodCoverageGapException gap => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Períodos que no cubren el ejercicio",
+                $"Falta cobertura del {gap.GapStart:yyyy-MM-dd} al {gap.GapEnd:yyyy-MM-dd}: crea el período que falta antes de cerrar el ejercicio {gap.Year}."),
+            PeriodCloseOutOfOrderException outOfOrder => (
+                StatusCodes.Status409Conflict,
+                "Períodos anteriores abiertos",
+                $"Cierra primero estos períodos: {string.Join(", ", outOfOrder.EarlierOpenPeriodNames)}."),
+            EntryBackdatedAfterClosedPeriodException backdated => (
+                StatusCodes.Status409Conflict,
+                "Fecha anterior a un período cerrado",
+                $"No se puede registrar un asiento con fecha {backdated.EntryDate:yyyy-MM-dd} porque ya hay un período cerrado que termina en o después de esa fecha."),
+            BackdatedAccountingPeriodException => (
+                StatusCodes.Status409Conflict,
+                "Período anterior a uno cerrado",
+                "No se puede crear un período hacia atrás cuando ya hay un período cerrado posterior."),
+            OpeningAfterPostingException => (
+                StatusCodes.Status409Conflict,
+                "Apertura después de contabilizar",
+                "La apertura solo se puede cargar o corregir antes de contabilizar el primer asiento."),
+            OpeningNotLoadedException => (
+                StatusCodes.Status409Conflict,
+                "Apertura no cargada",
+                "La empresa aún no tiene apertura cargada; primero cárgala y después podrás corregirla."),
             PeriodInClosedFiscalYearException closedYear => (
                 StatusCodes.Status409Conflict,
                 "Ejercicio cerrado",

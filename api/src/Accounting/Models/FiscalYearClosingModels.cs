@@ -11,7 +11,9 @@ public sealed record FiscalYearState(
     IReadOnlyList<AccountingPeriod> Periods,
     IReadOnlySet<long> PeriodIdsWithDrafts,
     bool AlreadyClosed,
-    IReadOnlyList<ProfitAndLossBalance> Balances);
+    IReadOnlyList<ProfitAndLossBalance> Balances,
+    int? PriorUnclosedYear = null,
+    bool HasPriorPeriods = false);
 
 /// <summary>
 /// Lo que el cierre escribe: el registro del cierre y las pólizas en borrador. El repositorio reserva para cada

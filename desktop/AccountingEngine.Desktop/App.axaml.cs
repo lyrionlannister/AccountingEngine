@@ -45,6 +45,10 @@ public partial class App : Application
 
         // apunta al nginx del compose (HTTP_PORT), no al contenedor api directo: api no publica puerto propio.
         var apiBaseUrl = Environment.GetEnvironmentVariable("ACCOUNTINGENGINE_API_URL") ?? "http://localhost:8080";
+        var apiUri = new Uri(apiBaseUrl);
+        if (apiUri.Scheme != Uri.UriSchemeHttps && !apiUri.IsLoopback)
+            throw new InvalidOperationException(
+                "ACCOUNTINGENGINE_API_URL debe usar HTTPS fuera de localhost: el JWT no viaja en claro.");
         services.AddSingleton(_ => new HttpClient { BaseAddress = new Uri($"{apiBaseUrl}/api/") });
         services.AddSingleton<IAuthService, AuthService>();
         services.AddSingleton<IUsersService, UsersService>();

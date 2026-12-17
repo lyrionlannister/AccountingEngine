@@ -49,16 +49,19 @@ builder.Services
             ValidAudience = JwtTokenIssuer.Audience,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(jwtSigningKeyBytes)
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            ClockSkew = TimeSpan.FromMinutes(1),
+            IssuerSigningKeys = SigningKeys(builder.Configuration, jwtSigningKeyBytes)
         };
 
         options.Events = new JwtBearerEvents
         {
             OnMessageReceived = context =>
             {
-                var accessToken = context.Request.Query["access_token"];
-                if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
-                    context.Token = accessToken;
+                // Solo ticket efímero de hub (60 s, scope=hub); nunca el JWT de acceso.
+                var ticket = context.Request.Query["ticket"];
+                if (!string.IsNullOrEmpty(ticket) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                    context.Token = ticket;
 
                 return Task.CompletedTask;
             }
@@ -66,6 +69,7 @@ builder.Services
     });
 
 builder.Services.AddAuthorization();
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 2 * 1024 * 1024);
 
 builder.Services.AddScoped<Api.Security.CompanyContextFilter>();
 builder.Services.AddControllers(options => options.Filters.AddService<Api.Security.CompanyContextFilter>());
@@ -127,6 +131,7 @@ if (!string.IsNullOrWhiteSpace(platformAdminEmail))
 }
 
 app.UseExceptionHandler();
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseForwardedHeaders();
 
 if (app.Environment.IsDevelopment())
@@ -147,5 +152,18 @@ app.MapControllers();
 app.MapHub<SessionHub>("/hubs/sessions");
 
 app.Run();
+
+static IEnumerable<SymmetricSecurityKey> SigningKeys(IConfiguration configuration, byte[] currentKeyBytes)
+{
+    yield return new SymmetricSecurityKey(currentKeyBytes) { KeyId = configuration["Jwt:KeyId"] ?? "v1" };
+
+    // Rotación: durante la ventana de cambio se acepta también la clave anterior.
+    var previous = configuration["Jwt:PreviousSigningKey"];
+    if (!string.IsNullOrWhiteSpace(previous))
+        yield return new SymmetricSecurityKey(Convert.FromBase64String(previous))
+        {
+            KeyId = configuration["Jwt:PreviousKeyId"] ?? "v0"
+        };
+}
 
 public partial class Program;

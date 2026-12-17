@@ -41,6 +41,9 @@ public static class DependencyInjection
         services.AddScoped<CompaniesQueryService>();
         services.AddScoped<PlatformAdministratorBootstrapService>();
         services.AddScoped<RegisterTenantWithOwnerService>();
+        services.AddScoped<CreateAdditionalCompanyService>();
+        services.AddScoped<InviteMembershipService>();
+        services.AddScoped<ListCompanyMembersService>();
 
         return services;
     }

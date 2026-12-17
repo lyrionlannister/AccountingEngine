@@ -18,6 +18,22 @@ public sealed class CompaniesExceptionHandler(ILogger<CompaniesExceptionHandler>
                 StatusCodes.Status403Forbidden,
                 "Se requiere rol Admin",
                 "Tu rol en esta empresa no es Admin."),
+            MembershipAlreadyExistsException => (
+                StatusCodes.Status409Conflict,
+                "Ya es miembro de la empresa",
+                "Ese usuario ya tiene una membresía activa en esta empresa."),
+            MembershipTargetUserNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Usuario no encontrado",
+                "No hay un usuario registrado con ese correo o identificador."),
+            NoAdminTenantException => (
+                StatusCodes.Status403Forbidden,
+                "Se requiere ser Admin de una empresa",
+                "Para crear otra empresa debes ser Admin de alguna empresa existente."),
+            AmbiguousTenantException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Varios tenants posibles",
+                "Eres Admin en varios tenants; indica la empresa de referencia para elegir en cuál crear la nueva."),
             CompanyMembershipNotFoundException => (
                 StatusCodes.Status404NotFound,
                 "Empresa no encontrada",

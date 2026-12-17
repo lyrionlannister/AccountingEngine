@@ -34,4 +34,12 @@ public sealed class Membership
     }
 
     public void Revoke() => IsActive = false;
+
+    /// <summary>Reactiva una membresía revocada con el rol nuevo (volver a invitar a la misma persona).</summary>
+    public void Reactivate(CompanyMembershipRole role, DateTimeOffset grantedAt)
+    {
+        Role = role;
+        IsActive = true;
+        GrantedAt = grantedAt;
+    }
 }

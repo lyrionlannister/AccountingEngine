@@ -35,3 +35,39 @@ public sealed class UnsupportedCountryException : Exception
         CountryCode = countryCode ?? string.Empty;
     }
 }
+
+/// <summary>El usuario ya tiene una membresía activa en la empresa.</summary>
+public sealed class MembershipAlreadyExistsException : Exception
+{
+    public MembershipAlreadyExistsException(long userId, long companyId)
+        : base($"El usuario {userId} ya es miembro de la empresa {companyId}.")
+    {
+    }
+}
+
+/// <summary>No hay un usuario registrado con ese correo o identificador para invitarlo.</summary>
+public sealed class MembershipTargetUserNotFoundException : Exception
+{
+    public MembershipTargetUserNotFoundException()
+        : base("No hay un usuario registrado con ese correo o identificador.")
+    {
+    }
+}
+
+/// <summary>Crear otra empresa exige ser Admin de alguna empresa: de ahí sale el tenant.</summary>
+public sealed class NoAdminTenantException : Exception
+{
+    public NoAdminTenantException(long userId)
+        : base($"El usuario {userId} no es Admin de ninguna empresa, así que no tiene tenant donde crear otra.")
+    {
+    }
+}
+
+/// <summary>El usuario es Admin en varios tenants: debe decir en cuál crear la empresa.</summary>
+public sealed class AmbiguousTenantException : Exception
+{
+    public AmbiguousTenantException(long userId)
+        : base($"El usuario {userId} es Admin en varios tenants; indica la empresa de referencia para elegir el tenant.")
+    {
+    }
+}

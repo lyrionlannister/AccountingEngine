@@ -97,6 +97,16 @@ export const PanelPage = () => {
                 <KpiCard label="Gastos del período" cents={kpis.expenseCents} testId="kpi-expense" />
                 <KpiCard label="Utilidad del período" cents={kpis.profitCents} testId="kpi-profit" />
               </div>
+              <div className="grid gap-1.5" aria-label="Ingresos contra gastos del período">
+                {([['Ingresos', kpis.revenueCents], ['Gastos', kpis.expenseCents]] as const).map(([label, cents]) => (
+                  <div key={label} className="flex items-center gap-2 text-[11.5px] text-muted">
+                    <span className="w-16">{label}</span>
+                    <div className="h-2.5 flex-1 rounded bg-bg">
+                      <div className="h-2.5 rounded bg-accent" style={{ width: `${Math.min(100, Math.abs(cents) / Math.max(1, Math.abs(kpis.revenueCents), Math.abs(kpis.expenseCents)) * 100)}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
               {pendingRecalculation && (
                 <Alert tone="warning">
                   Algunas cuentas de ingresos o gastos todavía no tienen su saldo calculado en este período: sus

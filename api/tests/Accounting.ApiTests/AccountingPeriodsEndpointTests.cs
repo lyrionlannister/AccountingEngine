@@ -78,6 +78,8 @@ public sealed class AccountingPeriodsEndpointTests : IClassFixture<AccountingApi
     {
         public long CompanyId => companyId;
         public string Role => "Admin";
+        public string CountryCode => "CO";
+        public string BaseCurrencyCode => "COP";
     }
 
     private async Task<Fixture> SeedAsync(HttpClient client, string suffix)
@@ -92,7 +94,7 @@ public sealed class AccountingPeriodsEndpointTests : IClassFixture<AccountingApi
 
         await using var context = NewContext(company.CompanyId);
 
-        var currency = await context.Currencies.FirstOrDefaultAsync(c => c.Code == "USD") ?? Currency.Create("USD", "US Dollar", 2);
+        var currency = await context.Currencies.FirstOrDefaultAsync(c => c.Code == "COP") ?? Currency.Create("COP", "Peso colombiano", 2);
         if (context.Entry(currency).State == EntityState.Detached)
             context.Currencies.Add(currency);
 
@@ -134,8 +136,8 @@ public sealed class AccountingPeriodsEndpointTests : IClassFixture<AccountingApi
         Description = description,
         Lines = new object[]
         {
-            new { AccountPublicId = f.DebitAccountPublicId, CurrencyCode = "USD", DebitAmount = 100m, CreditAmount = 0m },
-            new { AccountPublicId = f.CreditAccountPublicId, CurrencyCode = "USD", DebitAmount = 0m, CreditAmount = 100m }
+            new { AccountPublicId = f.DebitAccountPublicId, CurrencyCode = "COP", DebitAmount = 100m, CreditAmount = 0m },
+            new { AccountPublicId = f.CreditAccountPublicId, CurrencyCode = "COP", DebitAmount = 0m, CreditAmount = 100m }
         },
         SourceModule = sourceModule,
         SourceReference = sourceReference,
@@ -325,8 +327,8 @@ public sealed class AccountingPeriodsEndpointTests : IClassFixture<AccountingApi
             Description = "Group account",
             Lines = new object[]
             {
-                new { AccountPublicId = fixture.NonPostingAccountPublicId, CurrencyCode = "USD", DebitAmount = 100m, CreditAmount = 0m },
-                new { AccountPublicId = fixture.CreditAccountPublicId, CurrencyCode = "USD", DebitAmount = 0m, CreditAmount = 100m }
+                new { AccountPublicId = fixture.NonPostingAccountPublicId, CurrencyCode = "COP", DebitAmount = 100m, CreditAmount = 0m },
+                new { AccountPublicId = fixture.CreditAccountPublicId, CurrencyCode = "COP", DebitAmount = 0m, CreditAmount = 100m }
             }
         };
 

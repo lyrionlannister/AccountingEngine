@@ -58,6 +58,8 @@ public sealed class AuditTrailEndpointTests : IClassFixture<AccountingApiFactory
     {
         public long CompanyId => companyId;
         public string Role => "Admin";
+        public string CountryCode => "CO";
+        public string BaseCurrencyCode => "COP";
     }
 
     private async Task<Fixture> SeedAsync(HttpClient client, string suffix)

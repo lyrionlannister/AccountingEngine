@@ -9,6 +9,18 @@ public sealed class Company
     public string CountryCode { get; private set; } = string.Empty;
     public bool IsActive { get; private set; }
 
+    /// <summary>
+    /// Moneda base única obligatoria de la empresa, derivada del país (MX → MXN, CO → COP). No se persiste:
+    /// cambiarla exigiría cambiar el país. Espeja <c>Shared.CompanyCountry</c>, que el dominio no puede referenciar.
+    /// </summary>
+    public string BaseCurrencyCode => CountryCode switch
+    {
+        "MX" => "MXN",
+        "CO" => "COP",
+        _ => throw new InvalidOperationException(
+            $"La empresa tiene el país '{CountryCode}', que no está soportado: solo se admiten México (MX) y Colombia (CO).")
+    };
+
     private Company()
     {
     }
@@ -17,8 +29,10 @@ public sealed class Company
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Name is required.", nameof(name));
-        if (string.IsNullOrEmpty(countryCode) || countryCode.Length != 2 || !countryCode.All(char.IsUpper))
-            throw new ArgumentException("CountryCode must be a 2-letter uppercase ISO 3166-1 alpha-2 code.", nameof(countryCode));
+        if (countryCode is not ("MX" or "CO"))
+            throw new ArgumentException(
+                "Solo se admiten empresas de México (MX) y Colombia (CO); cada una contabiliza en su moneda base (MXN o COP).",
+                nameof(countryCode));
 
         return new Company
         {

@@ -74,6 +74,8 @@ public sealed class AccountingApiTestEnvironment : IAsyncLifetime
     {
         public long CompanyId => throw new InvalidOperationException("Not resolved; migration-only context.");
         public string Role => throw new InvalidOperationException("Not resolved; migration-only context.");
+        public string CountryCode => throw new InvalidOperationException("Not resolved; migration-only context.");
+        public string BaseCurrencyCode => throw new InvalidOperationException("Not resolved; migration-only context.");
     }
 
     public async Task DisposeAsync() =>

@@ -54,6 +54,8 @@ public sealed class CatalogsEndpointTests : IClassFixture<AccountingApiFactory>
     {
         public long CompanyId => throw new InvalidOperationException("Global catalog; no company context expected.");
         public string Role => throw new InvalidOperationException("Global catalog; no company context expected.");
+        public string CountryCode => throw new InvalidOperationException("Global catalog; no company context expected.");
+        public string BaseCurrencyCode => throw new InvalidOperationException("Global catalog; no company context expected.");
     }
 
     private async Task<string> RegisterAndLoginAsync(string suffix)

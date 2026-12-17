@@ -34,6 +34,9 @@ public class PostJournalEntryServiceTests
         var periods = new FakeAccountingPeriodRepository();
         var voucherTypes = new FakeVoucherTypeRepository();
         var accounts = new FakeAccountRepository();
+        var currencies = new FakeCurrencyRepository();
+        currencies.Currencies.Add(Currency.Create("MXN", "Peso mexicano", 2).WithIds(1));
+        currencies.Currencies.Add(Currency.Create("USD", "Dólar estadounidense", 2).WithIds(2));
         var auditTrail = new FakeAuditTrailWriter();
 
         var period = AccountingPeriod.Create(CompanyId, "2026-01", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
@@ -46,7 +49,7 @@ public class PostJournalEntryServiceTests
             accounts.Accounts.Add(Account.Create(CompanyId, "1000", "Cash", AccountNature.Debit, AccountType.Asset, null, accountAllowsPosting));
 
         return (new PostJournalEntryService(
-            entries, periods, voucherTypes, accounts, new FakeCostCenterRepository(), new FakePartyRepository(), auditTrail,
+            entries, periods, voucherTypes, accounts, new FakeCostCenterRepository(), new FakePartyRepository(), currencies, auditTrail,
             new FakeCurrentCompanyContext(CompanyId, role)), entries, auditTrail);
     }
 
@@ -138,6 +141,27 @@ public class PostJournalEntryServiceTests
         };
 
         await Assert.ThrowsAsync<JournalEntryMixedCurrenciesException>(() => service.PostAsync(request, CancellationToken.None));
+        Assert.Empty(entries.Entries);
+        Assert.Empty(auditTrail.Records);
+    }
+
+    [Fact]
+    public async Task PostAsync_InNonBaseCurrency_ThrowsAndPersistsNothing()
+    {
+        var (service, entries, auditTrail) = CreateService(PeriodStatus.Open, VoucherNumberingMode.Automatic);
+        var request = BuildRequest() with
+        {
+            Lines = new List<JournalEntryLineRequest>
+            {
+                new(AccountId: 0, null, null, CurrencyId: 2, 100m, 0m),
+                new(AccountId: 0, null, null, CurrencyId: 2, 0m, 100m)
+            }
+        };
+
+        var ex = await Assert.ThrowsAsync<CurrencyNotBaseCurrencyException>(
+            () => service.PostAsync(request, CancellationToken.None));
+        Assert.Equal("USD", ex.CurrencyCode);
+        Assert.Equal("MXN", ex.BaseCurrencyCode);
         Assert.Empty(entries.Entries);
         Assert.Empty(auditTrail.Records);
     }

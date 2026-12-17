@@ -12,4 +12,6 @@ public sealed record TrialBalanceLineDto(
     decimal CreditTotal,
     DateTimeOffset? CalculatedAt);
 
-public sealed record TrialBalanceTotalsDto(decimal OpeningDebit, decimal OpeningCredit, decimal DebitTotal, decimal CreditTotal);
+/// <summary>Totales de la balanza, siempre en la moneda base de la empresa (<see cref="CurrencyCode"/>).</summary>
+public sealed record TrialBalanceTotalsDto(
+    decimal OpeningDebit, decimal OpeningCredit, decimal DebitTotal, decimal CreditTotal, string CurrencyCode);

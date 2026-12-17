@@ -23,7 +23,7 @@ public sealed class JournalEntryRepositoryListTests : IAsyncLifetime
         const long companyId = 1;
         var context = database.NewContext(companyId);
 
-        var currency = await context.Currencies.SingleAsync(c => c.Code == "USD");
+        var currency = await context.Currencies.SingleAsync(c => c.Code == "MXN");
         var debit = Account.Create(companyId, "1000", "Caja", AccountNature.Debit, AccountType.Asset, null, true);
         var credit = Account.Create(companyId, "4000", "Ingresos", AccountNature.Credit, AccountType.Revenue, null, true);
         var period = AccountingPeriod.Create(companyId, "2026-01", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));

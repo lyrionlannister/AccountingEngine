@@ -326,3 +326,33 @@ public sealed class PeriodInClosedFiscalYearException : Exception
         Year = year;
     }
 }
+
+/// <summary>
+/// El asiento o la apertura viene en una moneda distinta de la moneda base única de la empresa
+/// (MX → MXN, CO → COP). No hay conversión: se rechaza tal cual.
+/// </summary>
+public sealed class CurrencyNotBaseCurrencyException : Exception
+{
+    public string CurrencyCode { get; }
+    public string BaseCurrencyCode { get; }
+
+    public CurrencyNotBaseCurrencyException(string currencyCode, string baseCurrencyCode)
+        : base($"La moneda '{currencyCode}' no es la moneda base de la empresa ('{baseCurrencyCode}'): " +
+               "cada empresa contabiliza solo en su moneda base.")
+    {
+        CurrencyCode = currencyCode;
+        BaseCurrencyCode = baseCurrencyCode;
+    }
+}
+
+/// <summary>La moneda base de la empresa no existe en el catálogo de monedas: no se puede contabilizar.</summary>
+public sealed class BaseCurrencyNotConfiguredException : Exception
+{
+    public string BaseCurrencyCode { get; }
+
+    public BaseCurrencyNotConfiguredException(string baseCurrencyCode)
+        : base($"La moneda base '{baseCurrencyCode}' de la empresa no está en el catálogo de monedas.")
+    {
+        BaseCurrencyCode = baseCurrencyCode;
+    }
+}

@@ -92,8 +92,9 @@ public sealed class FiscalYearClosingRepository : IFiscalYearClosingRepository
             .Select(c => (int?)c.Year)
             .FirstOrDefaultAsync(cancellationToken);
 
-    // Neto de cada cuenta de ingresos y gastos en el año, por moneda, centro de costo y tercero: líneas contabilizadas
-    // de los períodos del año más la apertura cargada en ellos (que no tiene centro de costo ni tercero).
+    // Neto de cada cuenta de ingresos y gastos en el año, solo en la moneda base de la empresa, por centro de
+    // costo y tercero: líneas contabilizadas de los períodos del año más la apertura cargada en ellos (que no
+    // tiene centro de costo ni tercero).
     private async Task<IReadOnlyList<ProfitAndLossBalance>> ProfitAndLossBalancesAsync(
         long companyId, IReadOnlyList<long> periodIds, CancellationToken cancellationToken)
     {
@@ -101,16 +102,18 @@ public sealed class FiscalYearClosingRepository : IFiscalYearClosingRepository
             .Where(a => a.CompanyId == companyId && (a.Type == AccountType.Revenue || a.Type == AccountType.Expense))
             .Select(a => a.Id);
 
+        var baseCurrencyId = await BalanceSnapshotRefresher.BaseCurrencyIdAsync(_context, cancellationToken);
         var fromLines = await _context.JournalEntries
             .Where(e => e.CompanyId == companyId && periodIds.Contains(e.AccountingPeriodId) && e.Status == JournalEntryStatus.Posted)
             .SelectMany(e => e.Lines)
-            .Where(l => profitAndLossAccounts.Contains(l.AccountId))
+            .Where(l => profitAndLossAccounts.Contains(l.AccountId) && l.CurrencyId == baseCurrencyId)
             .GroupBy(l => new { l.AccountId, l.CurrencyId, l.CostCenterId, l.PartyId })
             .Select(g => new { g.Key.AccountId, g.Key.CurrencyId, g.Key.CostCenterId, g.Key.PartyId, Net = g.Sum(l => l.DebitAmount - l.CreditAmount) })
             .ToListAsync(cancellationToken);
 
         var fromOpening = await _context.OpeningBalances
-            .Where(o => o.CompanyId == companyId && periodIds.Contains(o.AccountingPeriodId) && profitAndLossAccounts.Contains(o.AccountId))
+            .Where(o => o.CompanyId == companyId && periodIds.Contains(o.AccountingPeriodId)
+                && profitAndLossAccounts.Contains(o.AccountId) && o.CurrencyId == baseCurrencyId)
             .GroupBy(o => new { o.AccountId, o.CurrencyId })
             .Select(g => new { g.Key.AccountId, g.Key.CurrencyId, Net = g.Sum(o => o.DebitAmount - o.CreditAmount) })
             .ToListAsync(cancellationToken);

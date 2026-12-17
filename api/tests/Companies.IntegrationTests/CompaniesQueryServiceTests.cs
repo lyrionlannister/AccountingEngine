@@ -39,6 +39,7 @@ public sealed class CompaniesQueryServiceTests : IAsyncLifetime
         Assert.NotNull(dto);
         Assert.Equal("Acme Colombia", dto!.Name);
         Assert.Equal("CO", dto.CountryCode);
+        Assert.Equal("COP", dto.BaseCurrencyCode);
         Assert.True(dto.IsActive);
     }
 

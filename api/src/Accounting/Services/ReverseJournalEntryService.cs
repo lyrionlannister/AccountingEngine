@@ -9,6 +9,7 @@ public sealed class ReverseJournalEntryService
     private readonly IJournalEntryRepository _journalEntries;
     private readonly IAccountingPeriodRepository _periods;
     private readonly IVoucherTypeRepository _voucherTypes;
+    private readonly ICurrencyRepository _currencies;
     private readonly IAuditTrailWriter _auditTrail;
     private readonly ICurrentCompanyContext _currentCompany;
 
@@ -16,12 +17,14 @@ public sealed class ReverseJournalEntryService
         IJournalEntryRepository journalEntries,
         IAccountingPeriodRepository periods,
         IVoucherTypeRepository voucherTypes,
+        ICurrencyRepository currencies,
         IAuditTrailWriter auditTrail,
         ICurrentCompanyContext currentCompany)
     {
         _journalEntries = journalEntries;
         _periods = periods;
         _voucherTypes = voucherTypes;
+        _currencies = currencies;
         _auditTrail = auditTrail;
         _currentCompany = currentCompany;
     }
@@ -39,6 +42,12 @@ public sealed class ReverseJournalEntryService
             throw new AccountingPeriodClosedException(period.Id);
         if (!period.Contains(request.EntryDate))
             throw new ArgumentException("Entry date is outside the accounting period.", nameof(request));
+
+        // La reversa también es un asiento de la empresa: solo se revierte en moneda base. Un asiento legado
+        // en otra moneda se corrige con un asiento nuevo en moneda base, no con su espejo.
+        var currencyIds = original.Lines.Select(l => l.CurrencyId).Distinct().ToList();
+        foreach (var currency in await _currencies.FindManyByIdAsync(currencyIds, cancellationToken))
+            BaseCurrencyGuard.EnsureIsBaseCurrency(currency, _currentCompany);
 
         var reversal = original.Reverse(request.EntryDate, request.Description);
 

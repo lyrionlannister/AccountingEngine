@@ -7,20 +7,21 @@ public class AccountBalanceSnapshotsQueryServiceTests
     [Fact]
     public async Task GetSnapshotAsync_WhenNotFound_ReturnsZeroWithNullCalculatedAt()
     {
-        var service = new AccountBalanceSnapshotsQueryService(new FakeAccountBalanceSnapshotRepository());
+        var service = new AccountBalanceSnapshotsQueryService(new FakeAccountBalanceSnapshotRepository(), new FakeCurrentCompanyContext());
 
         var dto = await service.GetSnapshotAsync(companyId: 1, periodId: 1, accountId: 1, CancellationToken.None);
 
         Assert.Equal(0m, dto.DebitTotal);
         Assert.Equal(0m, dto.CreditTotal);
         Assert.Null(dto.CalculatedAt);
+        Assert.Equal("MXN", dto.CurrencyCode);
     }
     [Fact]
     public async Task GetSnapshotAsync_ReturnsTheCarriedForwardOpening_OnTheSideOfItsSign()
     {
         var snapshots = new FakeAccountBalanceSnapshotRepository();
         snapshots.OpeningNets[7] = -80m;
-        var service = new AccountBalanceSnapshotsQueryService(snapshots);
+        var service = new AccountBalanceSnapshotsQueryService(snapshots, new FakeCurrentCompanyContext());
 
         var dto = await service.GetSnapshotAsync(companyId: 1, periodId: 1, accountId: 7, CancellationToken.None);
 

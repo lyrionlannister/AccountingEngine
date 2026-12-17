@@ -84,9 +84,8 @@ public sealed class JournalEntry
             throw new ArgumentException("PostedBy is required.", nameof(postedBy));
         if (_lines.Count < 2)
             throw new InvalidOperationException("A journal entry needs at least two lines.");
-        // Una reversa es el espejo exacto de un asiento ya contabilizado: si ese asiento es anterior a la regla de
-        // moneda única, revertirlo es la única forma de corregirlo, así que la reversa no se bloquea por moneda.
-        // Igual debe cuadrar.
+        // Una reversa es el espejo exacto de un asiento ya contabilizado, así que el dominio no le exige una sola
+        // moneda; el servicio sí exige que sea la moneda base de la empresa. Igual debe cuadrar.
         if (ReversalOfEntryId is null && _lines.Select(l => l.CurrencyId).Distinct().Count() > 1)
             throw new JournalEntryMixedCurrenciesException();
         if (_lines.Sum(l => l.DebitAmount) != _lines.Sum(l => l.CreditAmount))

@@ -29,7 +29,7 @@ public sealed class AccountBalanceSnapshotReconciliationTests : IAsyncLifetime
         long periodId, cashAccountId, revenueAccountId, currencyId, voucherTypeId;
         using (var seedContext = db.NewContext())
         {
-            var currency = await seedContext.Currencies.SingleAsync(c => c.Code == "USD");
+            var currency = await seedContext.Currencies.SingleAsync(c => c.Code == "MXN");
 
             var cash = Account.Create(CompanyId, "1000", "Cash", AccountNature.Debit, AccountType.Asset, null, true);
             var revenue = Account.Create(CompanyId, "4000", "Revenue", AccountNature.Credit, AccountType.Revenue, null, true);
@@ -60,7 +60,7 @@ public sealed class AccountBalanceSnapshotReconciliationTests : IAsyncLifetime
                 new VoucherTypeRepository(context),
                 new AccountRepository(context),
                 new CostCenterRepository(context),
-                new PartyRepository(context), new AuditTrailWriter(context), new FixedCurrentCompanyContext(CompanyId));
+                new PartyRepository(context), new CurrencyRepository(context), new AuditTrailWriter(context), new FixedCurrentCompanyContext(CompanyId));
 
             var request = new PostJournalEntryRequest(
                 CompanyId, voucherTypeId, periodId, new DateOnly(2026, 1, 15), "Recon test", "tester",

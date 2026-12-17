@@ -27,6 +27,8 @@ public sealed class FakeCurrentCompanyContext(long companyId) : ICurrentCompanyC
 {
     public long CompanyId => companyId;
     public string Role => "Admin";
+    public string CountryCode => "MX";
+    public string BaseCurrencyCode => "MXN";
 }
 
 public sealed class TestDbContext(DbContextOptions<TestDbContext> options, ICurrentCompanyContext currentCompany)

@@ -130,6 +130,10 @@ namespace Accounting.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("total_credito");
 
+                    b.Property<long?>("CurrencyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("moneda_id");
+
                     b.Property<decimal>("DebitTotal")
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("total_debito");
@@ -142,6 +146,8 @@ namespace Accounting.Persistence.Migrations
 
                     b.HasIndex("CompanyId", "AccountingPeriodId", "AccountId")
                         .IsUnique();
+
+                    b.HasIndex("CurrencyId");
 
                     b.ToTable("saldos_cuenta", (string)null);
                 });
@@ -914,6 +920,12 @@ namespace Accounting.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_saldos_cuenta_periodo_contable");
+
+                    b.HasOne("Accounting.Domain.Currency", null)
+                        .WithMany()
+                        .HasForeignKey("CurrencyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_saldos_cuenta_moneda");
                 });
 
             modelBuilder.Entity("Accounting.Domain.AuditTrailEntry", b =>

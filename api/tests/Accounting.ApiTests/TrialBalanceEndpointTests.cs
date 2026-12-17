@@ -58,6 +58,8 @@ public sealed class TrialBalanceEndpointTests : IClassFixture<AccountingApiFacto
     {
         public long CompanyId => companyId;
         public string Role => "Admin";
+        public string CountryCode => "CO";
+        public string BaseCurrencyCode => "COP";
     }
 
     private async Task<Fixture> SeedAsync(HttpClient client, string suffix)
@@ -130,11 +132,9 @@ public sealed class TrialBalanceEndpointTests : IClassFixture<AccountingApiFacto
             context.AccountingPeriods.Add(period);
             await context.SaveChangesAsync();
 
+            var currency = await context.Currencies.SingleAsync(c => c.Code == "COP");
             context.AccountBalanceSnapshots.Add(
-                AccountBalanceSnapshot.Create(fixture.CompanyId, period.Id, withSnapshot.Id, 200m, 0m, DateTimeOffset.UtcNow));
-            var currency = await context.Currencies.FirstOrDefaultAsync(c => c.Code == "CLP") ?? Currency.Create("CLP", "Peso chileno", 0);
-            if (context.Entry(currency).State == EntityState.Detached)
-                context.Currencies.Add(currency);
+                AccountBalanceSnapshot.Create(fixture.CompanyId, period.Id, withSnapshot.Id, currency.Id, 200m, 0m, DateTimeOffset.UtcNow));
             await context.SaveChangesAsync();
             context.OpeningBalances.Add(OpeningBalance.Create(fixture.CompanyId, period.Id, withSnapshot.Id, currency.Id, 75m, 0m));
             await context.SaveChangesAsync();
@@ -153,7 +153,7 @@ public sealed class TrialBalanceEndpointTests : IClassFixture<AccountingApiFacto
         Assert.Equal("Caja", line.AccountName);
         Assert.Equal("Debit", line.Nature);
         Assert.Equal("Asset", line.Type);
-        Assert.Equal(new TrialBalanceTotalsDto(75m, 0m, 200m, 0m), body.Totals);
+        Assert.Equal(new TrialBalanceTotalsDto(75m, 0m, 200m, 0m, "COP"), body.Totals);
         var emptyLine = Assert.Single(body.Items, l => l.AccountCode == "4000");
         Assert.Equal(0m, emptyLine.DebitTotal);
         Assert.Null(emptyLine.CalculatedAt);
@@ -178,7 +178,7 @@ public sealed class TrialBalanceEndpointTests : IClassFixture<AccountingApiFacto
             var currency = await context.Currencies.SingleAsync(c => c.Code == "COP");
             context.OpeningBalances.Add(OpeningBalance.Create(fixture.CompanyId, january.Id, cash.Id, currency.Id, 75m, 0m));
             context.AccountBalanceSnapshots.Add(
-                AccountBalanceSnapshot.Create(fixture.CompanyId, january.Id, cash.Id, 200m, 25m, DateTimeOffset.UtcNow));
+                AccountBalanceSnapshot.Create(fixture.CompanyId, january.Id, cash.Id, currency.Id, 200m, 25m, DateTimeOffset.UtcNow));
             await context.SaveChangesAsync();
         }
 
@@ -190,7 +190,7 @@ public sealed class TrialBalanceEndpointTests : IClassFixture<AccountingApiFacto
         var line = Assert.Single(body!.Items);
         Assert.Equal(250m, line.OpeningDebit);
         Assert.Equal(0m, line.DebitTotal);
-        Assert.Equal(new TrialBalanceTotalsDto(250m, 0m, 0m, 0m), body.Totals);
+        Assert.Equal(new TrialBalanceTotalsDto(250m, 0m, 0m, 0m, "COP"), body.Totals);
 
         var snapshot = await client.SendAsync(Get(
             $"/api/companies/{fixture.CompanyPublicId}/accounting-periods/{february.PublicId}/accounts/{cash.PublicId}/balance-snapshot",

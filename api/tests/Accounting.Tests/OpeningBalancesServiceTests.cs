@@ -25,6 +25,7 @@ public class OpeningBalancesServiceTests
         accounts.Accounts.AddRange([cash, capital, grouping]);
         var currencies = new FakeCurrencyRepository();
         currencies.Currencies.Add(Currency.Create("MXN", "Peso mexicano", 2));
+        currencies.Currencies.Add(Currency.Create("COP", "Peso colombiano", 2));
         var openingBalances = new FakeOpeningBalanceRepository();
         var auditTrail = new FakeAuditTrailWriter();
         var service = new OpeningBalancesService(
@@ -119,5 +120,18 @@ public class OpeningBalancesServiceTests
         await Assert.ThrowsAsync<InsufficientRoleException>(() =>
             setup.Service.CreateAsync(CompanyId, Request(setup), CancellationToken.None));
         Assert.Empty(setup.OpeningBalances.OpeningBalances);
+    }
+
+    [Fact]
+    public async Task CreateAsync_InNonBaseCurrency_ThrowsAndSavesNothing()
+    {
+        var setup = Build();
+
+        var ex = await Assert.ThrowsAsync<CurrencyNotBaseCurrencyException>(() =>
+            setup.Service.CreateAsync(CompanyId, Request(setup, currencyCode: "COP"), CancellationToken.None));
+        Assert.Equal("COP", ex.CurrencyCode);
+        Assert.Equal("MXN", ex.BaseCurrencyCode);
+        Assert.Empty(setup.OpeningBalances.OpeningBalances);
+        Assert.Empty(setup.AuditTrail.Records);
     }
 }

@@ -8,8 +8,9 @@ public sealed record ProfitAndLossBalance(
 
 /// <summary>
 /// Pólizas de cierre de un ejercicio: llevan a cero cada saldo de ingresos y gastos y pasan la diferencia (el
-/// resultado del año) a la cuenta de utilidad acumulada. Una póliza por moneda, porque un asiento se contabiliza en
-/// una sola moneda; cada una cuadra por construcción.
+/// resultado del año) a la cuenta de utilidad acumulada. Los saldos ya vienen filtrados a la moneda base de la
+/// empresa, así que sale una sola póliza; el agrupado por moneda se mantiene como defensa y cada póliza cuadra
+/// por construcción.
 /// </summary>
 public static class FiscalYearClosingEntries
 {

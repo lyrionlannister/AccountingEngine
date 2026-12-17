@@ -53,7 +53,7 @@ public sealed class CloseFiscalYearTests : IAsyncLifetime
 
     private static PostJournalEntryService PostService(AppDbContext context) => new(
         new JournalEntryRepository(context), new AccountingPeriodRepository(context), new VoucherTypeRepository(context),
-        new AccountRepository(context), new CostCenterRepository(context), new PartyRepository(context), new AuditTrailWriter(context),
+        new AccountRepository(context), new CostCenterRepository(context), new PartyRepository(context), new CurrencyRepository(context), new AuditTrailWriter(context),
         new FixedCurrentCompanyContext(CompanyId));
 
     private static CloseFiscalYearService CloseService(AppDbContext context) => new(
@@ -134,11 +134,16 @@ public sealed class CloseFiscalYearTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Close_WithTwoCurrencies_PostsOneEntryPerCurrency()
+    public async Task Post_InNonBaseCurrency_IsRejected_AndClosingPostsOnlyTheBaseCurrencyEntry()
     {
         await using var database = await TestDatabase.CreateAsync(_postgres);
         var seed = await SeedYearWithProfitAsync(database);
-        await PostAsync(database, seed, seed.SecondHalf, new DateOnly(2026, 10, 1), seed.Cash, seed.Revenue, 50m, seed.Usd);
+
+        // Empresa MX: un asiento en USD no entra, ni siquiera para cerrarlo después.
+        var ex = await Assert.ThrowsAsync<CurrencyNotBaseCurrencyException>(() =>
+            PostAsync(database, seed, seed.SecondHalf, new DateOnly(2026, 10, 1), seed.Cash, seed.Revenue, 50m, seed.Usd));
+        Assert.Equal("USD", ex.CurrencyCode);
+        Assert.Equal("MXN", ex.BaseCurrencyCode);
 
         await using (var context = database.NewContext())
             await CloseService(context).CloseAsync(CompanyId, Request(seed), CancellationToken.None);
@@ -149,11 +154,10 @@ public sealed class CloseFiscalYearTests : IAsyncLifetime
             .OrderBy(e => e.SequenceNumber)
             .Select(e => new { e.SourceReference, e.SequenceNumber })
             .ToListAsync();
-        Assert.Equal(["2026-MXN", "2026-USD"], references.Select(r => r.SourceReference));
-        Assert.Equal([1L, 2L], references.Select(r => r.SequenceNumber!.Value));
+        Assert.Equal(["2026-MXN"], references.Select(r => r.SourceReference));
 
         var closings = await new FiscalYearClosingRepository(verify).ListAsync(CompanyId, CancellationToken.None);
-        Assert.Equal(2, Assert.Single(closings).JournalEntryPublicIds.Count);
+        Assert.Single(Assert.Single(closings).JournalEntryPublicIds);
     }
 
     [Fact]

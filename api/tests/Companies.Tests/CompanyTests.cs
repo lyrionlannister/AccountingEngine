@@ -12,6 +12,7 @@ public class CompanyTests
         Assert.Equal(1, company.TenantId);
         Assert.Equal("Acme Colombia", company.Name);
         Assert.Equal("CO", company.CountryCode);
+        Assert.Equal("COP", company.BaseCurrencyCode);
         Assert.True(company.IsActive);
     }
 
@@ -20,6 +21,8 @@ public class CompanyTests
     [InlineData("C")]
     [InlineData("co")]
     [InlineData("COL")]
+    [InlineData("US")]
+    [InlineData("ES")]
     public void Create_WithInvalidCountryCode_Throws(string countryCode)
     {
         Assert.Throws<ArgumentException>(() => Company.Create(1, "Acme", countryCode));
@@ -41,5 +44,11 @@ public class CompanyTests
         company.Deactivate();
 
         Assert.False(company.IsActive);
+    }
+
+    [Fact]
+    public void Create_Mexico_HasMxnAsBaseCurrency()
+    {
+        Assert.Equal("MXN", Company.Create(1, "Acme México", "MX").BaseCurrencyCode);
     }
 }

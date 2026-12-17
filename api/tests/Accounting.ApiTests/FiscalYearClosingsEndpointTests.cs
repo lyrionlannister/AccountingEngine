@@ -144,7 +144,7 @@ public sealed class FiscalYearClosingsEndpointTests : IClassFixture<AccountingAp
             .Content.ReadFromJsonAsync<TrialBalanceResult>();
         Assert.Equal(1000m, balance!.Items.Single(l => l.AccountCode == "3605").OpeningCredit);
         Assert.Equal(0m, balance.Items.Single(l => l.AccountCode == "4105").OpeningCredit);
-        Assert.Equal(new TrialBalanceTotalsDto(1000m, 1000m, 0m, 0m), balance.Totals);
+        Assert.Equal(new TrialBalanceTotalsDto(1000m, 1000m, 0m, 0m, "MXN"), balance.Totals);
 
         var audit = await (await client.SendAsync(Request(HttpMethod.Get, $"{f.BasePath}/audit-trail?operation=FiscalYearClosed", f.Jwt)))
             .Content.ReadFromJsonAsync<PagedResult<AuditTrailEntryDto>>();

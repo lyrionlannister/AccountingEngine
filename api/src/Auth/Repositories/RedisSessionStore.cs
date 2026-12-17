@@ -68,6 +68,9 @@ return { 'ok' }
     public async Task<UserSession?> FindAsync(long userId, Guid sessionId, CancellationToken cancellationToken)
     {
         var db = _connection.GetDatabase();
+        if (await db.KeyExistsAsync(RevokedKey(userId, sessionId)))
+            return null;
+
         var entries = await db.HashGetAllAsync(SessionKey(userId, sessionId));
 
         return ToSession(userId, sessionId, entries);
@@ -91,6 +94,9 @@ return { 'ok' }
     {
         var db = _connection.GetDatabase();
 
+        // Tombstone primero: aunque el espejo a Postgres falle, esta sesión
+        // no vuelve a aceptarse mientras Redis responda.
+        await db.StringSetAsync(RevokedKey(userId, sessionId), "1", TimeSpan.FromHours(2));
         await db.KeyDeleteAsync(SessionKey(userId, sessionId));
         await db.HashDeleteAsync(UserSessionsIndexKey(userId), sessionId.ToString());
     }
@@ -142,6 +148,8 @@ return { 'ok' }
     }
 
     private static string SessionKey(long userId, Guid sessionId) => $"session:{userId}:{sessionId}";
+
+    private static string RevokedKey(long userId, Guid sessionId) => $"revoked:{userId}:{sessionId}";
 
     private static string UserSessionsIndexKey(long userId) => $"user_sessions:{userId}";
 }

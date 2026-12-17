@@ -11,6 +11,8 @@ public sealed class AuthDbContext : DbContext
 
     public DbSet<UserSession> Sessions => Set<UserSession>();
 
+    public DbSet<RevokedSession> RevokedSessions => Set<RevokedSession>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AuthDbContext).Assembly);

@@ -51,11 +51,13 @@ public class CloseFiscalYearServiceTests
         if (closeFirstHalf)
             firstHalf.Close("luis", DateTimeOffset.UtcNow);
 
+        var currencies = new FakeCurrencyRepository();
+        currencies.Currencies.Add(Currency.Create("MXN", "Peso mexicano", 2).WithIds(1));
         var closings = new FakeFiscalYearClosingRepository();
         var auditTrail = new FakeAuditTrailWriter();
         var setup = new Setup
         {
-            Service = new CloseFiscalYearService(closings, accounts, voucherTypes, auditTrail, new FakeCurrentCompanyContext(CompanyId, role)),
+            Service = new CloseFiscalYearService(closings, accounts, voucherTypes, currencies, auditTrail, new FakeCurrentCompanyContext(CompanyId, role)),
             Closings = closings,
             AuditTrail = auditTrail,
             Retained = retained,

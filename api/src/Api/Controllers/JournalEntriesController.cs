@@ -145,7 +145,7 @@ public sealed class JournalEntriesController(
         var accountIds = lines.Select(l => l.AccountPublicId).Distinct().ToList();
         var costCenterIds = lines.Where(l => l.CostCenterPublicId is not null).Select(l => l.CostCenterPublicId!.Value).Distinct().ToList();
         var partyIds = lines.Where(l => l.PartyPublicId is not null).Select(l => l.PartyPublicId!.Value).Distinct().ToList();
-        var currencyCodes = lines.Select(l => l.CurrencyCode).Distinct().ToList();
+        var currencyCodes = lines.Select(l => CurrencyCodes.Normalize(l.CurrencyCode)).Distinct().ToList();
 
         var accountsById = (await accounts.FindManyByPublicIdAsync(companyId, accountIds, cancellationToken)).ToDictionary(a => a.PublicId);
         var costCentersById = costCenterIds.Count == 0
@@ -178,7 +178,7 @@ public sealed class JournalEntriesController(
                 partyId = party.Id;
             }
 
-            if (!currenciesByCode.TryGetValue(line.CurrencyCode, out var currency))
+            if (!currenciesByCode.TryGetValue(CurrencyCodes.Normalize(line.CurrencyCode), out var currency))
                 throw new ReferenceNotFoundException("Currency");
 
             resolved.Add(new JournalEntryLineRequest(account.Id, costCenterId, partyId, currency.Id, line.DebitAmount, line.CreditAmount, line.Description));

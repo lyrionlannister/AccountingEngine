@@ -58,7 +58,7 @@ public sealed class CloseFiscalYearTests : IAsyncLifetime
 
     private static CloseFiscalYearService CloseService(AppDbContext context) => new(
         new FiscalYearClosingRepository(context), new AccountRepository(context), new VoucherTypeRepository(context),
-        new AuditTrailWriter(context), new FixedCurrentCompanyContext(CompanyId));
+        new CurrencyRepository(context), new AuditTrailWriter(context), new FixedCurrentCompanyContext(CompanyId));
 
     private static async Task PostAsync(
         TestDatabase database, Seed seed, long period, DateOnly date, long debit, long credit, decimal amount, long? currency = null)

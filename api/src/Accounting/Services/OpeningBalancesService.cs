@@ -32,9 +32,10 @@ public sealed class OpeningBalancesService(
 
         var period = await periods.FindByPublicIdAsync(companyId, request.AccountingPeriodPublicId, cancellationToken)
             ?? throw new OpeningBalanceReferenceNotFoundException(OpeningBalanceReference.AccountingPeriod);
-        var currency = await currencies.FindByCodeAsync(request.CurrencyCode.Trim().ToUpperInvariant(), cancellationToken)
+        var currency = await currencies.FindByCodeAsync(CurrencyCodes.Normalize(request.CurrencyCode), cancellationToken)
             ?? throw new OpeningBalanceReferenceNotFoundException(OpeningBalanceReference.Currency);
-        BaseCurrencyGuard.EnsureIsBaseCurrency(currency, currentCompany);
+        BaseCurrencyGuard.EnsureUsableForAmounts(
+            currency, currentCompany, request.Lines.SelectMany(l => new[] { l.DebitAmount, l.CreditAmount }));
         var accountsByPublicId = (await accounts.FindManyByPublicIdAsync(companyId, accountPublicIds, cancellationToken))
             .ToDictionary(a => a.PublicId);
 

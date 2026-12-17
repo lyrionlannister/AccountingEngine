@@ -29,7 +29,10 @@ public sealed class Company
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Name is required.", nameof(name));
-        if (countryCode is not ("MX" or "CO"))
+        var normalizedCountryCode = string.IsNullOrWhiteSpace(countryCode)
+            ? string.Empty
+            : countryCode.Trim().ToUpperInvariant();
+        if (normalizedCountryCode is not ("MX" or "CO"))
             throw new ArgumentException(
                 "Solo se admiten empresas de México (MX) y Colombia (CO); cada una contabiliza en su moneda base (MXN o COP).",
                 nameof(countryCode));
@@ -37,8 +40,8 @@ public sealed class Company
         return new Company
         {
             TenantId = tenantId,
-            Name = name,
-            CountryCode = countryCode,
+            Name = name.Trim(),
+            CountryCode = normalizedCountryCode,
             IsActive = true
         };
     }

@@ -32,7 +32,7 @@ public sealed class RegisterTenantWithOwnerService
                 return (registered.Id, registered.PublicId);
             },
             createTenant: () => Tenant.Create(request.TenantName),
-            createCompany: tenantId => Company.Create(tenantId, request.CompanyName, request.CountryCode),
+            createCompany: tenantId => Company.Create(tenantId, request.CompanyName, SupportedCountryGuard.NormalizeOrThrow(request.CountryCode)),
             createMembership: companyId => Membership.Create(ownerUserId, companyId, CompanyMembershipRole.Admin, DateTimeOffset.UtcNow),
             cancellationToken);
 

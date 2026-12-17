@@ -23,3 +23,15 @@ public sealed class NotPlatformAdministratorException : Exception
     {
     }
 }
+
+/// <summary>País fuera de los soportados (solo México y Colombia): no hay moneda base para esa empresa.</summary>
+public sealed class UnsupportedCountryException : Exception
+{
+    public string CountryCode { get; }
+
+    public UnsupportedCountryException(string? countryCode)
+        : base($"El país '{countryCode}' no está soportado: solo se admiten México (MX) y Colombia (CO).")
+    {
+        CountryCode = countryCode ?? string.Empty;
+    }
+}

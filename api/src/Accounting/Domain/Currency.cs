@@ -14,17 +14,18 @@ public sealed class Currency
 
     public static Currency Create(string code, string name, int decimalPlaces)
     {
-        if (string.IsNullOrWhiteSpace(code) || code.Length != 3 || !code.All(char.IsUpper))
-            throw new ArgumentException("Code must be a 3-letter uppercase ISO 4217 code.", nameof(code));
+        var normalizedCode = string.IsNullOrWhiteSpace(code) ? string.Empty : code.Trim().ToUpperInvariant();
+        if (normalizedCode.Length != 3 || !normalizedCode.All(char.IsAsciiLetterUpper))
+            throw new ArgumentException("El código de moneda debe tener 3 letras (ISO 4217).", nameof(code));
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Name is required.", nameof(name));
-        if (decimalPlaces < 0)
-            throw new ArgumentOutOfRangeException(nameof(decimalPlaces), "Decimal places cannot be negative.");
+        if (decimalPlaces is < 0 or > 6)
+            throw new ArgumentOutOfRangeException(nameof(decimalPlaces), "Los decimales de la moneda deben estar entre 0 y 6.");
 
         return new Currency
         {
-            Code = code,
-            Name = name,
+            Code = normalizedCode,
+            Name = name.Trim(),
             DecimalPlaces = decimalPlaces,
             IsActive = true
         };

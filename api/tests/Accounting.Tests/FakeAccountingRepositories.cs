@@ -255,10 +255,13 @@ internal sealed class FakeCurrencyRepository : ICurrencyRepository
     public List<Currency> Currencies { get; } = new();
 
     public Task<Currency?> FindByCodeAsync(string code, CancellationToken cancellationToken) =>
-        Task.FromResult(Currencies.FirstOrDefault(c => c.Code == code));
+        Task.FromResult(Currencies.FirstOrDefault(c => c.Code == CurrencyCodes.Normalize(code)));
 
-    public Task<IReadOnlyList<Currency>> FindManyByCodeAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<Currency>>(Currencies.Where(c => codes.Contains(c.Code)).ToList());
+    public Task<IReadOnlyList<Currency>> FindManyByCodeAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken)
+    {
+        var normalized = codes.Select(CurrencyCodes.Normalize).ToList();
+        return Task.FromResult<IReadOnlyList<Currency>>(Currencies.Where(c => normalized.Contains(c.Code)).ToList());
+    }
 
     public Task<IReadOnlyList<Currency>> FindManyByIdAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Currency>>(Currencies.Where(c => ids.Contains(c.Id)).ToList());
@@ -280,8 +283,8 @@ internal sealed class FakeExchangeRateRepository : IExchangeRateRepository
         string? fromCurrencyCode, string? toCurrencyCode, DateOnly? effectiveDate, int page, int pageSize, CancellationToken cancellationToken)
     {
         var filtered = Rates
-            .Where(r => fromCurrencyCode == null || r.FromCurrencyCode == fromCurrencyCode)
-            .Where(r => toCurrencyCode == null || r.ToCurrencyCode == toCurrencyCode)
+            .Where(r => fromCurrencyCode == null || r.FromCurrencyCode == CurrencyCodes.Normalize(fromCurrencyCode))
+            .Where(r => toCurrencyCode == null || r.ToCurrencyCode == CurrencyCodes.Normalize(toCurrencyCode))
             .Where(r => effectiveDate == null || r.EffectiveDate == effectiveDate.Value)
             .OrderByDescending(r => r.EffectiveDate)
             .ToList();

@@ -15,6 +15,7 @@ public sealed class CloseFiscalYearService(
     IFiscalYearClosingRepository closings,
     IAccountRepository accounts,
     IVoucherTypeRepository voucherTypes,
+    ICurrencyRepository currencies,
     IAuditTrailWriter auditTrail,
     ICurrentCompanyContext currentCompany)
 {
@@ -32,11 +33,15 @@ public sealed class CloseFiscalYearService(
         if (voucherType.NumberingMode != VoucherNumberingMode.Automatic)
             throw new FiscalYearClosingVoucherTypeNotAutomaticException(voucherType.Id);
 
+        var baseCurrency = await currencies.FindByCodeAsync(currentCompany.BaseCurrencyCode, cancellationToken)
+            ?? throw new BaseCurrencyNotConfiguredException(currentCompany.BaseCurrencyCode);
+        BaseCurrencyGuard.EnsureActive(baseCurrency);
+
         AccountingPeriod? closingPeriod = null;
         var plan = await closings.CloseAsync(companyId, request.Year, state =>
         {
             closingPeriod = RequireClosingPeriod(state, request.Year);
-            return Plan(companyId, request, retained.Id, voucherType.Id, closingPeriod, state.Balances);
+            return Plan(companyId, request, retained.Id, voucherType.Id, closingPeriod, state.Balances, baseCurrency);
         }, cancellationToken);
 
         return new FiscalYearClosingDto(
@@ -86,10 +91,11 @@ public sealed class CloseFiscalYearService(
 
     private FiscalYearClosePlan Plan(
         long companyId, CloseFiscalYearRequest request, long retainedAccountId, long voucherTypeId,
-        AccountingPeriod closingPeriod, IReadOnlyList<ProfitAndLossBalance> balances)
+        AccountingPeriod closingPeriod, IReadOnlyList<ProfitAndLossBalance> balances, Currency baseCurrency)
     {
         foreach (var balance in balances)
             BaseCurrencyGuard.EnsureIsBaseCurrency(balance.CurrencyCode, currentCompany);
+        BaseCurrencyGuard.EnsureUsableForAmounts(baseCurrency, currentCompany, balances.Select(b => Math.Abs(b.Net)));
 
         var now = DateTimeOffset.UtcNow;
         var entries = FiscalYearClosingEntries.Build(

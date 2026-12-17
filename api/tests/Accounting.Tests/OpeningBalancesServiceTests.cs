@@ -134,4 +134,26 @@ public class OpeningBalancesServiceTests
         Assert.Empty(setup.OpeningBalances.OpeningBalances);
         Assert.Empty(setup.AuditTrail.Records);
     }
+
+    [Fact]
+    public async Task CreateAsync_WithLowercaseCurrencyCodeWithSpaces_NormalizesAndAccepts()
+    {
+        var setup = Build();
+
+        var created = await setup.Service.CreateAsync(
+            CompanyId, Request(setup, currencyCode: "  mxn "), CancellationToken.None);
+
+        Assert.All(created, c => Assert.Equal("MXN", c.CurrencyCode));
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithMoreDecimalsThanTheCurrencyAdmits_ThrowsAndSavesNothing()
+    {
+        var setup = Build();
+
+        await Assert.ThrowsAsync<AmountExceedsCurrencyDecimalsException>(() => setup.Service.CreateAsync(CompanyId,
+            Request(setup, [new(setup.Cash.PublicId, 10.001m, 0m), new(setup.Capital.PublicId, 0m, 10.001m)]),
+            CancellationToken.None));
+        Assert.Empty(setup.OpeningBalances.OpeningBalances);
+    }
 }

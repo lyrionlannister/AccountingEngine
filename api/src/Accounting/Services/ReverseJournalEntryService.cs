@@ -47,7 +47,10 @@ public sealed class ReverseJournalEntryService
         // en otra moneda se corrige con un asiento nuevo en moneda base, no con su espejo.
         var currencyIds = original.Lines.Select(l => l.CurrencyId).Distinct().ToList();
         foreach (var currency in await _currencies.FindManyByIdAsync(currencyIds, cancellationToken))
-            BaseCurrencyGuard.EnsureIsBaseCurrency(currency, _currentCompany);
+            BaseCurrencyGuard.EnsureUsableForAmounts(
+                currency, _currentCompany,
+                original.Lines.Where(l => l.CurrencyId == currency.Id)
+                    .SelectMany(l => new[] { l.DebitAmount, l.CreditAmount }));
 
         var reversal = original.Reverse(request.EntryDate, request.Description);
 

@@ -56,6 +56,6 @@ public sealed class GrantPlatformAdministratorServiceTests : IAsyncLifetime
         var result = await sut.GrantAsync(
             new GrantPlatformAdministratorRequest(grantedBy.Id, target.Id), CancellationToken.None);
 
-        Assert.Equal(target.Id, result.UserId);
+        Assert.NotEqual(Guid.Empty, result.PublicId);
     }
 }

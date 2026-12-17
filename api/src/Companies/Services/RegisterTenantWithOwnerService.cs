@@ -37,6 +37,7 @@ public sealed class RegisterTenantWithOwnerService
             cancellationToken);
 
         return new RegisterTenantWithOwnerResult(
-            result.OwnerPublicId, result.Tenant.PublicId, result.Company.PublicId, result.Membership.PublicId);
+            result.OwnerPublicId, result.Tenant.PublicId, result.Company.PublicId, result.Membership.PublicId,
+            result.Company.Id, result.Company.CountryCode);
     }
 }

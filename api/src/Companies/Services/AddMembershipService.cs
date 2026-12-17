@@ -16,6 +16,17 @@ public sealed class AddMembershipService
         if (invokerMembership is null || invokerMembership.Role != CompanyMembershipRole.Admin)
             throw new NotCompanyAdminException(request.InvokerUserId, request.CompanyId);
 
+        var existing = await _memberships.FindByUserAndCompanyAsync(request.TargetUserId, request.CompanyId, cancellationToken);
+        if (existing is not null)
+        {
+            if (existing.IsActive)
+                throw new MembershipAlreadyExistsException(request.TargetUserId, request.CompanyId);
+
+            existing.Reactivate(request.Role, DateTimeOffset.UtcNow);
+            await _memberships.UpdateAsync(existing, cancellationToken);
+            return new AddMembershipResult(existing.Id, existing.PublicId, existing.UserId, existing.CompanyId, existing.Role);
+        }
+
         var membership = Membership.Create(request.TargetUserId, request.CompanyId, request.Role, DateTimeOffset.UtcNow);
         await _memberships.AddAsync(membership, cancellationToken);
 

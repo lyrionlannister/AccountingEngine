@@ -13,6 +13,11 @@ public class FindUserCredentialsServiceTests
 
         public Task<User?> FindByIdAsync(long id, CancellationToken cancellationToken) => Task.FromResult(_user);
 
+        public Task<User?> FindByPublicIdAsync(Guid publicId, CancellationToken cancellationToken) => Task.FromResult(_user);
+
+        public Task<IReadOnlyList<User>> FindManyByIdAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<User>>(_user is null ? [] : [_user]);
+
         public Task<User?> FindByEmailAsync(string email, CancellationToken cancellationToken) => Task.FromResult(_user);
 
         public Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken) => Task.FromResult(_user is not null);

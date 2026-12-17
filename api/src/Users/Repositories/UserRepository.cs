@@ -15,6 +15,12 @@ public sealed class UserRepository : IUserRepository
     public Task<User?> FindByIdAsync(long id, CancellationToken cancellationToken) =>
         _context.Users.FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
 
+    public Task<User?> FindByPublicIdAsync(Guid publicId, CancellationToken cancellationToken) =>
+        _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.PublicId == publicId, cancellationToken);
+
+    public async Task<IReadOnlyList<User>> FindManyByIdAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
+        await _context.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToListAsync(cancellationToken);
+
     public Task<User?> FindByEmailAsync(string email, CancellationToken cancellationToken) =>
         _context.Users.FirstOrDefaultAsync(u => u.Email == email.Trim().ToLowerInvariant(), cancellationToken);
 

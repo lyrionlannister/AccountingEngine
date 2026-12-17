@@ -384,3 +384,15 @@ public sealed class AmountExceedsCurrencyDecimalsException : Exception
         Amount = amount;
     }
 }
+
+/// <summary>El asiento manual intenta usar un módulo de origen reservado al sistema (el cierre de ejercicio).</summary>
+public sealed class ReservedSourceModuleException : Exception
+{
+    public string SourceModule { get; }
+
+    public ReservedSourceModuleException(string sourceModule)
+        : base($"El módulo de origen '{sourceModule}' está reservado al sistema y no se puede usar en un asiento manual.")
+    {
+        SourceModule = sourceModule;
+    }
+}

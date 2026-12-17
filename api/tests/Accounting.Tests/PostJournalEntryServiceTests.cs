@@ -192,4 +192,19 @@ public class PostJournalEntryServiceTests
         Assert.Equal("MXN", ex.CurrencyCode);
         Assert.Empty(entries.Entries);
     }
+
+    [Theory]
+    [InlineData("CierreEjercicio")]
+    [InlineData(" cierreEjercicio ")]
+    [InlineData("CIERREEJERCICIO")]
+    public async Task PostAsync_WithReservedSourceModule_ThrowsAndPersistsNothing(string sourceModule)
+    {
+        var (service, entries, auditTrail) = CreateService(PeriodStatus.Open, VoucherNumberingMode.Automatic);
+        var request = BuildRequest(sourceReference: "2026-MXN") with { SourceModule = sourceModule };
+
+        await Assert.ThrowsAsync<ReservedSourceModuleException>(
+            () => service.PostAsync(request, CancellationToken.None));
+        Assert.Empty(entries.Entries);
+        Assert.Empty(auditTrail.Records);
+    }
 }

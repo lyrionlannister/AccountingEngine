@@ -109,6 +109,10 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status422UnprocessableEntity,
                 "Importe con demasiados decimales",
                 $"La moneda {decimals.CurrencyCode} admite {decimals.DecimalPlaces} decimales; revisa los importes."),
+            ReservedSourceModuleException reserved => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Módulo de origen reservado",
+                $"El módulo de origen '{reserved.SourceModule}' está reservado al sistema y no se puede usar en un asiento manual."),
             JournalEntryMixedCurrenciesException => (
                 StatusCodes.Status422UnprocessableEntity,
                 "Asiento con varias monedas",

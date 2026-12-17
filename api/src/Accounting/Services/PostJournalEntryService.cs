@@ -43,6 +43,14 @@ public sealed class PostJournalEntryService
     {
         RoleGuard.Require(_currentCompany.Role, "Admin", "Accountant");
 
+        // Antes de la idempotencia: ni siquiera reintentando el contenido exacto se puede suplantar al cierre.
+        ReservedSourceModuleGuard.EnsureNotReserved(request.SourceModule);
+        request = request with
+        {
+            SourceModule = ReservedSourceModuleGuard.Normalize(request.SourceModule),
+            SourceReference = string.IsNullOrWhiteSpace(request.SourceReference) ? null : request.SourceReference.Trim()
+        };
+
         if (!string.IsNullOrWhiteSpace(request.SourceReference))
         {
             var existing = await _journalEntries.FindBySourceAsync(

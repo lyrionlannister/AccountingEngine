@@ -74,15 +74,33 @@ public sealed class FiscalYearClosingRepository : IFiscalYearClosingRepository
             .ToListAsync(cancellationToken);
 
         var entries = await _context.JournalEntries.AsNoTracking()
-            .Where(e => e.CompanyId == companyId && e.SourceModule == FiscalYearClosingEntries.SourceModule && e.ReversalOfEntryId == null)
+            .Where(e => e.CompanyId == companyId && e.SourceModule == FiscalYearClosingEntries.SourceModule
+                && e.ReversalOfEntryId == null && e.Status == JournalEntryStatus.Posted)
             .OrderBy(e => e.SourceReference)
             .Select(e => new { e.PublicId, e.SourceReference })
             .ToListAsync(cancellationToken);
-        var entriesByYear = entries.ToLookup(e => e.SourceReference!.Split('-')[0]);
+        // Defensa ante filas legadas o suplantadas: solo referencias con la forma exacta del cierre
+        // ("2026-MXN" / "2026-COP") entran al listado; una referencia nula o rara no rompe ni se cuela.
+        var entriesByYear = entries
+            .Where(e => TryGetClosingYear(e.SourceReference, out _))
+            .ToLookup(e => e.SourceReference!.Split('-')[0]);
 
         return closings.Select(c => new FiscalYearClosingListItem(
             c.PublicId, c.Year, c.AccountPublicId, c.Code, c.PeriodPublicId, c.ClosedAt, c.ClosedBy,
             entriesByYear[c.Year.ToString(System.Globalization.CultureInfo.InvariantCulture)].Select(e => e.PublicId).ToList())).ToList();
+    }
+
+    private static bool TryGetClosingYear(string? sourceReference, out int year)
+    {
+        year = 0;
+        if (sourceReference is null)
+            return false;
+        var parts = sourceReference.Split('-');
+        return parts.Length == 2
+            && int.TryParse(parts[0], System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out year)
+            && year is >= 1900 and <= 9999
+            && parts[1] is "MXN" or "COP";
     }
 
     public Task<int?> FindClosedYearAsync(long companyId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>

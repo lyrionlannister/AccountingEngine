@@ -36,6 +36,9 @@ public sealed class ReverseJournalEntryService
         var original = await _journalEntries.FindByIdAsync(request.CompanyId, request.JournalEntryId, cancellationToken)
             ?? throw new InvalidOperationException($"Journal entry {request.JournalEntryId} not found.");
 
+        // Las pólizas de cierre no se revierten a mano: el ejercicio ya quedó cerrado con ellas.
+        ReservedSourceModuleGuard.EnsureNotReserved(original.SourceModule);
+
         var period = await _periods.FindByIdAsync(request.CompanyId, original.AccountingPeriodId, cancellationToken)
             ?? throw new InvalidOperationException($"Accounting period {original.AccountingPeriodId} not found.");
         if (period.Status != PeriodStatus.Open)

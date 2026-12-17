@@ -295,4 +295,35 @@ public sealed class CloseFiscalYearTests : IAsyncLifetime
         var line = items.Single(i => i.AccountCode == code);
         return (line.OpeningDebit, line.OpeningCredit);
     }
+
+    [Fact]
+    public async Task ListClosings_IgnoresForgedOrMalformedClosingReferences()
+    {
+        await using var database = await TestDatabase.CreateAsync(_postgres);
+        var seed = await SeedYearWithProfitAsync(database);
+
+        // Filas legadas/suplantadas sembradas directo en BD (el servicio ya no las deja crear): referencia nula,
+        // rara y de otra moneda. El listado no debe romperse ni incluirlas.
+        await using (var forge = database.NewContext())
+        {
+            foreach (var reference in new string?[] { null, "basura", "2026-USD", "2026" })
+            {
+                var forged = JournalEntry.Create(
+                    CompanyId, seed.Daily, seed.SecondHalf, new DateOnly(2026, 12, 31),
+                    "Suplantado", "CierreEjercicio", reference);
+                forged.AddLine(seed.Cash, null, null, seed.Mxn, 1m, 0m);
+                forged.AddLine(seed.Revenue, null, null, seed.Mxn, 0m, 1m);
+                forged.Post(DateTimeOffset.UtcNow, "intruso");
+                forge.JournalEntries.Add(forged);
+            }
+            await forge.SaveChangesAsync();
+        }
+
+        await using (var context = database.NewContext())
+            await CloseService(context).CloseAsync(CompanyId, Request(seed), CancellationToken.None);
+
+        await using var verify = database.NewContext();
+        var closings = await new FiscalYearClosingRepository(verify).ListAsync(CompanyId, CancellationToken.None);
+        Assert.Single(Assert.Single(closings).JournalEntryPublicIds);
+    }
 }

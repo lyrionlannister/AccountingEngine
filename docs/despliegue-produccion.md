@@ -18,3 +18,9 @@ El override garantiza: API en `Production` (sin OpenAPI/Scalar), Postgres y Redi
 6. Firewall del servidor: solo 80/443 abiertos; Postgres/Redis/API nunca expuestos.
 7. Copias de seguridad de Postgres probadas (restauración ensayada) y cifrado en reposo del volumen.
 8. Fijar imágenes por digest al construir la imagen de release (los tags actuales son versiones concretas; el digest se captura en el pipeline de release).
+
+## Base de datos: mínimo privilegio y RLS
+
+- La API conecta como `motor_contable_app` (no dueño de las tablas): las políticas RLS por empresa (`app.company_id`, migración `20261216063000`) le aplican. Nunca conectar la API como el usuario dueño/migrador.
+- Cada módulo acepta su propia cadena (`ConnectionStrings__Users`, `__Companies`, `__Auth`, `__Accounting`) y cae a `ConnectionStrings__Default` si no se define. Para mínimo privilegio real, crear un rol por módulo con permisos solo sobre sus tablas y definir las cuatro cadenas; el rol único actual ya no tiene TRUNCATE/REFERENCES/TRIGGER ni UPDATE/DELETE sobre auditorías.
+- Verificación pendiente en servidor: con el rol de aplicación, `SET app.company_id` a otra empresa debe devolver cero filas contables.

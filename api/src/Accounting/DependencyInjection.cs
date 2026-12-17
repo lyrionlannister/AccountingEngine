@@ -1,6 +1,7 @@
 using Accounting.Domain.Enums;
 using Accounting.Persistence;
 using Accounting.Repositories;
+using Accounting.Invoicing;
 using Accounting.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -66,6 +67,11 @@ public static class DependencyInjection
         services.AddScoped<OpeningBalancesService>();
         services.AddScoped<CloseFiscalYearService>();
         services.AddScoped<ChartOfAccountsTemplateService>();
+        services.AddScoped<IFiscalDocumentRepository, FiscalDocumentRepository>();
+        services.AddScoped<ICompanyInvoicingConfigurationRepository, CompanyInvoicingConfigurationRepository>();
+        services.AddSingleton<ICredentialProtector, AesGcmCredentialProtector>();
+        services.AddScoped<ElectronicInvoiceProviderRegistry>();
+        services.AddScoped<FiscalDocumentsService>();
 
         return services;
     }

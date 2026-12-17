@@ -73,10 +73,10 @@ export const NewJournalEntryPage = () => {
   const preferredCurrency = (company && DEFAULT_CURRENCY_BY_COUNTRY[company.countryCode]) || currencies[0]?.code || ''
   const effectiveCurrency = currencyCode || (currencies.some((c) => c.code === preferredCurrency) ? preferredCurrency : currencies[0]?.code || '')
 
-  const { debitCents, creditCents } = draftTotals(lines)
+  const { debitCents, creditCents } = draftTotals(lines, company?.countryCode)
   const difference = debitCents - creditCents
   const accountOf = (line: DraftLine) => postingAccounts.find((a) => a.publicId === line.accountPublicId)
-  const linesComplete = lines.length >= 2 && lines.every((l) => isLineComplete(l, accountOf(l)))
+  const linesComplete = lines.length >= 2 && lines.every((l) => isLineComplete(l, accountOf(l), company?.countryCode))
   const dateInPeriod = effectivePeriod ? effectiveDate >= effectivePeriod.startDate && effectiveDate <= effectivePeriod.endDate : false
   const canSubmit =
     !submitting &&
@@ -132,8 +132,8 @@ export const NewJournalEntryPage = () => {
             costCenterPublicId: l.costCenterPublicId || null,
             partyPublicId: l.partyPublicId || null,
             currencyCode: effectiveCurrency,
-            debitAmount: amountToCents(l.debit) / 100,
-            creditAmount: amountToCents(l.credit) / 100,
+            debitAmount: amountToCents(l.debit, company?.countryCode) / 100,
+            creditAmount: amountToCents(l.credit, company?.countryCode) / 100,
             description: l.description.trim() || null,
           })),
           ...(manualNumbering ? { sequenceNumber: Number(folio.trim()) } : {}),
@@ -221,14 +221,14 @@ export const NewJournalEntryPage = () => {
               Agregar línea
             </Button>
             <div className="flex flex-wrap items-center gap-4 font-mono text-[12.5px] tabular-nums">
-              <span>Debe {formatCents(debitCents)}</span>
-              <span>Haber {formatCents(creditCents)}</span>
+              <span>Debe {formatCents(debitCents, company?.countryCode)}</span>
+              <span>Haber {formatCents(creditCents, company?.countryCode)}</span>
               {difference === 0 && debitCents > 0 ? (
                 <Badge tone="success" icon={<CheckCircle2 className="size-3" aria-hidden />}>
                   Cuadrada
                 </Badge>
               ) : (
-                <Badge tone="warning">Diferencia: {formatCents(Math.abs(difference))}</Badge>
+                <Badge tone="warning">Diferencia: {formatCents(Math.abs(difference, company?.countryCode))}</Badge>
               )}
               <Button type="submit" size="md" variant="primary" disabled={!canSubmit} loading={submitting}>
                 Contabilizar

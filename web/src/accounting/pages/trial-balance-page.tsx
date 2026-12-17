@@ -2,6 +2,7 @@ import { CalendarRange, CheckCircle2, TriangleAlert } from 'lucide-react'
 import { DataPanel } from '../../layout/components/data-panel'
 import { PageTitle } from '../../layout/components/page-title'
 import { QueryBoundary } from '../../layout/components/query-boundary'
+import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { useApiQuery } from '../../lib/hooks/use-api-query'
 import { useQueryParams } from '../../lib/hooks/use-query-params'
 import { buildPath } from '../../lib/utils/build-path'
@@ -14,9 +15,12 @@ import { BOOK_AMOUNT_CELL, BOOK_AMOUNT_HEAD } from '../constants/book-table-styl
 import { TRIAL_BALANCE_PAGE_SIZE } from '../constants/page-sizes'
 import { useCurrentPeriod } from '../hooks/use-current-period'
 import type { TrialBalanceResult } from '../types/trial-balance'
-import { formatBalanceCents, formatCents, toCents } from '../utils/formatters'
+import { formatBalanceCents, formatCents, formatDateTime, toCents } from '../utils/formatters'
+import { baseCurrencyForCountry } from '../utils/locale'
 
 export const TrialBalancePage = () => {
+  const { company } = useActiveCompany()
+  const countryCode = company?.countryCode
   const { current, periods, setCurrent, loading: periodsLoading } = useCurrentPeriod()
   const { page, setPage } = useQueryParams()
 
@@ -35,6 +39,7 @@ export const TrialBalancePage = () => {
   }
 
   const totals = data?.totals
+  const calculatedAt = data?.items.map((l) => l.calculatedAt).filter(Boolean).sort()[0]
   const balanced = totals ? toCents(totals.debitTotal) === toCents(totals.creditTotal) : true
 
   return (
@@ -42,7 +47,7 @@ export const TrialBalancePage = () => {
       <PageTitle
         section="Contabilidad"
         title="Balanza de comprobación"
-        description={`${current?.name ?? ''} · saldo inicial y movimientos contabilizados por cuenta. El saldo inicial incluye la apertura y lo que arrastran los períodos anteriores.`}
+        description={`${current?.name ?? ''} · importes en ${baseCurrencyForCountry(countryCode)} · saldo inicial y movimientos contabilizados por cuenta. El saldo inicial incluye la apertura y lo que arrastran los períodos anteriores.`}
       />
 
       <DataPanel
@@ -86,10 +91,10 @@ export const TrialBalancePage = () => {
                           <span className="font-mono tabular-nums text-muted">{l.accountCode}</span>{' '}
                           <span className="text-text">{l.accountName}</span>
                         </td>
-                        <td className={BOOK_AMOUNT_CELL}>{formatBalanceCents(openingCents)}</td>
-                        <td className={BOOK_AMOUNT_CELL}>{formatCents(toCents(l.debitTotal))}</td>
-                        <td className={BOOK_AMOUNT_CELL}>{formatCents(toCents(l.creditTotal))}</td>
-                        <td className={`${BOOK_AMOUNT_CELL} pr-4.5`}>{formatBalanceCents(finalCents)}</td>
+                        <td className={BOOK_AMOUNT_CELL}>{formatBalanceCents(openingCents, countryCode)}</td>
+                        <td className={BOOK_AMOUNT_CELL}>{formatCents(toCents(l.debitTotal), countryCode)}</td>
+                        <td className={BOOK_AMOUNT_CELL}>{formatCents(toCents(l.creditTotal), countryCode)}</td>
+                        <td className={`${BOOK_AMOUNT_CELL} pr-4.5`}>{formatBalanceCents(finalCents, countryCode)}</td>
                       </tr>
                     )
                   })}
@@ -110,17 +115,18 @@ export const TrialBalancePage = () => {
                         )}
                       </td>
                       <td data-testid="trial-total-opening" className="border-b-[3px] border-double border-text px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
-                        {formatBalanceCents(toCents(totals.openingDebit) - toCents(totals.openingCredit))}
+                        {formatBalanceCents(toCents(totals.openingDebit) - toCents(totals.openingCredit), countryCode)}
                       </td>
                       <td data-testid="trial-total-debit" className="border-b-[3px] border-double border-text px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
-                        {formatCents(toCents(totals.debitTotal))}
+                        {formatCents(toCents(totals.debitTotal), countryCode)}
                       </td>
                       <td data-testid="trial-total-credit" className="border-b-[3px] border-double border-text px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
-                        {formatCents(toCents(totals.creditTotal))}
+                        {formatCents(toCents(totals.creditTotal), countryCode)}
                       </td>
                       <td className="border-b-[3px] border-double border-text px-3 py-3 pr-4.5 text-right font-mono tabular-nums whitespace-nowrap">
                         {formatBalanceCents(
                           toCents(totals.openingDebit) - toCents(totals.openingCredit) + toCents(totals.debitTotal) - toCents(totals.creditTotal),
+                          countryCode,
                         )}
                       </td>
                     </tr>
@@ -131,6 +137,7 @@ export const TrialBalancePage = () => {
           )}
         </QueryBoundary>
       </DataPanel>
+      {calculatedAt && <p className="text-sm text-muted">Saldos calculados el {formatDateTime(calculatedAt, countryCode)}.</p>}
     </div>
   )
 }

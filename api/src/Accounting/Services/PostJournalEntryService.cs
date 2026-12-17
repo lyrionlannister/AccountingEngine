@@ -84,6 +84,9 @@ public sealed class PostJournalEntryService
             throw new AccountingPeriodClosedException(period.Id);
         if (!period.Contains(request.EntryDate))
             throw new ArgumentException("Entry date is outside the accounting period.", nameof(request));
+        if (await _periods.HasClosedPeriodEndingOnOrAfterAsync(
+                request.CompanyId, request.EntryDate, period.Id, cancellationToken))
+            throw new EntryBackdatedAfterClosedPeriodException(request.EntryDate);
 
         await EnsureLineReferencesBelongToCompanyAsync(request.CompanyId, request.Lines, cancellationToken);
 

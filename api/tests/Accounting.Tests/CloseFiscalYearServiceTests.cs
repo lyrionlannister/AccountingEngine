@@ -232,4 +232,67 @@ public class CloseFiscalYearServiceTests
             setup.Service.CloseAsync(CompanyId, setup.Request(), CancellationToken.None));
         Assert.Null(setup.Closings.LastCall);
     }
+
+    [Fact]
+    public async Task CloseAsync_WithPriorYearUnclosed_ThrowsAndClosesNothing()
+    {
+        var setup = Build();
+        setup.Closings.State = setup.Closings.State with { PriorUnclosedYear = Year - 1, HasPriorPeriods = true };
+
+        var ex = await Assert.ThrowsAsync<FiscalYearPriorYearNotClosedException>(() =>
+            setup.Service.CloseAsync(CompanyId, setup.Request(), CancellationToken.None));
+        Assert.Equal(Year - 1, ex.PriorYear);
+        Assert.Equal(PeriodStatus.Open, setup.SecondHalf.Status);
+    }
+
+    [Fact]
+    public async Task CloseAsync_WithCoverageGap_ThrowsWithTheMissingRange()
+    {
+        var setup = Build();
+        var gapped = AccountingPeriod.Create(CompanyId, "2026-S2", new DateOnly(2026, 8, 1), new DateOnly(2026, 12, 31)).WithIds(13);
+        setup.Closings.State = setup.Closings.State with { Periods = [setup.FirstHalf, gapped] };
+
+        var ex = await Assert.ThrowsAsync<FiscalYearPeriodCoverageGapException>(() =>
+            setup.Service.CloseAsync(CompanyId, setup.Request(), CancellationToken.None));
+        Assert.Equal(new DateOnly(2026, 7, 1), ex.GapStart);
+        Assert.Equal(new DateOnly(2026, 7, 31), ex.GapEnd);
+    }
+
+    [Fact]
+    public async Task CloseAsync_FirstYearStartingMidYear_WithoutPriorPeriods_IsAllowed()
+    {
+        var setup = Build();
+        var secondHalfOnly = AccountingPeriod.Create(
+            CompanyId, "2026-S2", new DateOnly(2026, 7, 1), new DateOnly(2026, 12, 31)).WithIds(14);
+        setup.Closings.State = setup.Closings.State with { Periods = [secondHalfOnly], HasPriorPeriods = false };
+
+        await setup.Service.CloseAsync(CompanyId, setup.Request(), CancellationToken.None);
+
+        Assert.Equal(PeriodStatus.Closed, secondHalfOnly.Status);
+    }
+
+    [Fact]
+    public async Task CloseAsync_WithPriorPeriodsButYearNotCoveredFromJanuary_Throws()
+    {
+        var setup = Build();
+        var secondHalfOnly = AccountingPeriod.Create(
+            CompanyId, "2026-S2", new DateOnly(2026, 7, 1), new DateOnly(2026, 12, 31)).WithIds(15);
+        setup.Closings.State = setup.Closings.State with { Periods = [secondHalfOnly], HasPriorPeriods = true };
+
+        var ex = await Assert.ThrowsAsync<FiscalYearPeriodCoverageGapException>(() =>
+            setup.Service.CloseAsync(CompanyId, setup.Request(), CancellationToken.None));
+        Assert.Equal(new DateOnly(2026, 1, 1), ex.GapStart);
+        Assert.Equal(new DateOnly(2026, 6, 30), ex.GapEnd);
+    }
+
+    [Fact]
+    public async Task CloseAsync_WithDraftsInAnEarlierClosedPeriod_Throws()
+    {
+        var setup = Build();
+        setup.WithState(drafts: new HashSet<long> { setup.FirstHalf.Id });
+
+        await Assert.ThrowsAsync<AccountingPeriodHasDraftEntriesException>(() =>
+            setup.Service.CloseAsync(CompanyId, setup.Request(), CancellationToken.None));
+        Assert.Equal(PeriodStatus.Open, setup.SecondHalf.Status);
+    }
 }

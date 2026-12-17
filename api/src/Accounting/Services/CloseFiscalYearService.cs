@@ -56,9 +56,11 @@ public sealed class CloseFiscalYearService(
                 i.AccountingPeriodPublicId, i.ClosedAt, i.ClosedBy, i.JournalEntryPublicIds))
             .ToList();
 
-    // Condiciones del cierre, verificadas con los períodos del año bloqueados: año sin cerrar, ningún período cruza
-    // el cambio de año, existe el período que termina el 31/12, está abierto y sin borradores, y los demás ya están
-    // cerrados.
+    // Condiciones del cierre, verificadas con los períodos del año bloqueados: año sin cerrar, ningún período
+    // cruza el cambio de año, los ejercicios se cierran en orden (ningún año anterior con períodos sin cerrar),
+    // los períodos cubren el año sin huecos (desde el 1 de enero si la empresa ya tenía períodos antes; el primer
+    // año puede arrancar a mitad de año), existe el período que termina el 31/12, está abierto, los demás ya
+    // están cerrados y no queda ningún borrador en el año.
     private static AccountingPeriod RequireClosingPeriod(FiscalYearState state, int year)
     {
         if (state.AlreadyClosed)
@@ -70,21 +72,35 @@ public sealed class CloseFiscalYearService(
         if (crossing is not null)
             throw new FiscalYearPeriodCrossesYearException(crossing.Name, year);
 
-        var closingPeriod = state.Periods.SingleOrDefault(p => p.EndDate == lastDay)
+        if (state.PriorUnclosedYear is { } priorYear)
+            throw new FiscalYearPriorYearNotClosedException(year, priorYear);
+
+        var ordered = state.Periods.OrderBy(p => p.StartDate).ToList();
+        var closingPeriod = ordered.SingleOrDefault(p => p.EndDate == lastDay)
             ?? throw new FiscalYearWithoutClosingPeriodException(year);
+
+        if (state.HasPriorPeriods && ordered[0].StartDate != firstDay)
+            throw new FiscalYearPeriodCoverageGapException(year, firstDay, ordered[0].StartDate.AddDays(-1));
+        for (var i = 1; i < ordered.Count; i++)
+        {
+            var expectedStart = ordered[i - 1].EndDate.AddDays(1);
+            if (ordered[i].StartDate != expectedStart)
+                throw new FiscalYearPeriodCoverageGapException(year, expectedStart, ordered[i].StartDate.AddDays(-1));
+        }
+
         if (closingPeriod.Status != PeriodStatus.Open)
             throw new FiscalYearClosingPeriodClosedException(closingPeriod.Id);
 
-        var stillOpen = state.Periods
+        var stillOpen = ordered
             .Where(p => p.Id != closingPeriod.Id && p.Status == PeriodStatus.Open)
-            .OrderBy(p => p.StartDate)
             .Select(p => p.Name)
             .ToList();
         if (stillOpen.Count > 0)
             throw new FiscalYearHasOpenPeriodsException(stillOpen);
 
-        if (state.PeriodIdsWithDrafts.Contains(closingPeriod.Id))
-            throw new AccountingPeriodHasDraftEntriesException(closingPeriod.Id);
+        var draftPeriod = ordered.FirstOrDefault(p => state.PeriodIdsWithDrafts.Contains(p.Id));
+        if (draftPeriod is not null)
+            throw new AccountingPeriodHasDraftEntriesException(draftPeriod.Id);
 
         return closingPeriod;
     }

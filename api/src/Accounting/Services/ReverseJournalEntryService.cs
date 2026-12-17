@@ -45,6 +45,9 @@ public sealed class ReverseJournalEntryService
             throw new AccountingPeriodClosedException(period.Id);
         if (!period.Contains(request.EntryDate))
             throw new ArgumentException("Entry date is outside the accounting period.", nameof(request));
+        if (await _periods.HasClosedPeriodEndingOnOrAfterAsync(
+                request.CompanyId, request.EntryDate, period.Id, cancellationToken))
+            throw new EntryBackdatedAfterClosedPeriodException(request.EntryDate);
 
         // La reversa también es un asiento de la empresa: solo se revierte en moneda base. Un asiento legado
         // en otra moneda se corrige con un asiento nuevo en moneda base, no con su espejo.

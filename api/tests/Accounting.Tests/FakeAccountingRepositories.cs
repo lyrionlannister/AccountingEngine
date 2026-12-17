@@ -106,6 +106,17 @@ internal sealed class FakeAccountingPeriodRepository : IAccountingPeriodReposito
         return Task.FromResult<(IReadOnlyList<AccountingPeriod>, int)>((paged, filtered.Count));
     }
 
+    public Task<bool> HasClosedPeriodEndingOnOrAfterAsync(
+        long companyId, DateOnly date, long exceptPeriodId, CancellationToken cancellationToken) =>
+        Task.FromResult(Periods.Any(p => p.CompanyId == companyId && p.Id != exceptPeriodId
+            && p.Status == PeriodStatus.Closed && p.EndDate >= date));
+
+    public Task<IReadOnlyList<string>> ListOpenPeriodNamesStartingBeforeAsync(
+        long companyId, DateOnly startDate, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<string>>(Periods
+            .Where(p => p.CompanyId == companyId && p.Status == PeriodStatus.Open && p.StartDate < startDate)
+            .OrderBy(p => p.StartDate).Select(p => p.Name).ToList());
+
     public async Task<AccountingPeriod> CloseAsync(
         long companyId, long accountingPeriodId, Func<AccountingPeriod, CancellationToken, Task> closeAction, CancellationToken cancellationToken)
     {
@@ -383,9 +394,27 @@ internal sealed class FakeAuditTrailRepository : IAuditTrailRepository
 internal sealed class FakeOpeningBalanceRepository : IOpeningBalanceRepository
 {
     public List<OpeningBalance> OpeningBalances { get; } = new();
+    public bool HasPostedEntries { get; set; }
 
     public Task AddOpeningAsync(long companyId, long accountingPeriodId, IReadOnlyList<OpeningBalance> opening, CancellationToken cancellationToken)
     {
+        if (HasPostedEntries)
+            throw new OpeningAfterPostingException();
+        if (OpeningBalances.Any(o => o.CompanyId == companyId && o.IsCurrent))
+            throw new CompanyOpeningAlreadyLoadedException(companyId);
+        OpeningBalances.AddRange(opening);
+        return Task.CompletedTask;
+    }
+
+    public Task ReplaceOpeningAsync(long companyId, long accountingPeriodId, IReadOnlyList<OpeningBalance> opening, CancellationToken cancellationToken)
+    {
+        if (HasPostedEntries)
+            throw new OpeningAfterPostingException();
+        var current = OpeningBalances.Where(o => o.CompanyId == companyId && o.IsCurrent).ToList();
+        if (current.Count == 0)
+            throw new OpeningNotLoadedException();
+        foreach (var superseded in current)
+            superseded.MarkSuperseded();
         OpeningBalances.AddRange(opening);
         return Task.CompletedTask;
     }

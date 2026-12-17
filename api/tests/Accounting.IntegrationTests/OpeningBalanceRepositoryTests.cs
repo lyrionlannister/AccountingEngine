@@ -142,4 +142,52 @@ public sealed class OpeningBalanceRepositoryTests : IAsyncLifetime
         await using var verify = database.NewContext();
         Assert.Single(await verify.OpeningBalances.Select(o => o.AccountingPeriodId).Distinct().ToListAsync());
     }
+
+    [Fact]
+    public async Task ReplaceOpeningAsync_BeforePosting_SupersedesPreviousRowsAndListsOnlyCurrent()
+    {
+        await using var database = await TestDatabase.CreateAsync(_postgres);
+        Seed seed;
+        await using (var setup = database.NewContext())
+            seed = await SeedAsync(setup);
+        await using (var first = database.NewContext())
+            await new OpeningBalanceRepository(first).AddOpeningAsync(1, seed.January, Opening(seed, seed.January), CancellationToken.None);
+
+        await using var context = database.NewContext();
+        var repository = new OpeningBalanceRepository(context);
+        await repository.ReplaceOpeningAsync(1, seed.January, Opening(seed, seed.January, 2000m), CancellationToken.None);
+
+        var (items, total) = await repository.ListByPeriodAsync(1, seed.January, 1, 50, CancellationToken.None);
+        Assert.Equal(2, total);
+        Assert.Equal(2000m, items[0].DebitAmount);
+
+        await using var verify = database.NewContext();
+        Assert.Equal(4, await verify.OpeningBalances.CountAsync());
+        Assert.Equal(2, await verify.OpeningBalances.CountAsync(o => o.IsCurrent));
+        Assert.Equal(2, await verify.OpeningBalances.CountAsync(o => !o.IsCurrent));
+    }
+
+    [Fact]
+    public async Task AddOpeningAsync_AfterPostingAnEntry_ThrowsOpeningAfterPosting()
+    {
+        await using var database = await TestDatabase.CreateAsync(_postgres);
+        Seed seed;
+        await using (var setup = database.NewContext())
+        {
+            seed = await SeedAsync(setup);
+            var voucherType = VoucherType.Create(1, "DIA", "Diario", VoucherNumberingMode.Automatic);
+            setup.VoucherTypes.Add(voucherType);
+            await setup.SaveChangesAsync();
+            var entry = JournalEntry.Create(1, voucherType.Id, seed.January, new DateOnly(2027, 1, 10), "Venta");
+            entry.AddLine(seed.Cash, null, null, seed.Currency, 100m, 0m);
+            entry.AddLine(seed.Capital, null, null, seed.Currency, 0m, 100m);
+            entry.Post(DateTimeOffset.UtcNow, "tester");
+            setup.JournalEntries.Add(entry);
+            await setup.SaveChangesAsync();
+        }
+
+        await using var context = database.NewContext();
+        await Assert.ThrowsAsync<OpeningAfterPostingException>(() => new OpeningBalanceRepository(context)
+            .AddOpeningAsync(1, seed.January, Opening(seed, seed.January), CancellationToken.None));
+    }
 }

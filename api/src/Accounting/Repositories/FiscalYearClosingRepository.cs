@@ -37,8 +37,10 @@ public sealed class FiscalYearClosingRepository : IFiscalYearClosingRepository
             .ToListAsync(cancellationToken)).ToHashSet();
         var alreadyClosed = await _context.FiscalYearClosings.AnyAsync(c => c.CompanyId == companyId && c.Year == year, cancellationToken);
         var balances = alreadyClosed ? [] : await ProfitAndLossBalancesAsync(companyId, periodIds, cancellationToken);
+        var (priorUnclosedYear, hasPriorPeriods) = await PriorYearsAsync(companyId, year, firstDay, cancellationToken);
 
-        var result = plan(new FiscalYearState(periods, periodIdsWithDrafts, alreadyClosed, balances));
+        var result = plan(new FiscalYearState(
+            periods, periodIdsWithDrafts, alreadyClosed, balances, priorUnclosedYear, hasPriorPeriods));
 
         if (result.Entries.Count > 0)
         {
@@ -90,6 +92,30 @@ public sealed class FiscalYearClosingRepository : IFiscalYearClosingRepository
             entriesByYear[c.Year.ToString(System.Globalization.CultureInfo.InvariantCulture)].Select(e => e.PublicId).ToList())).ToList();
     }
 
+    // Años anteriores con períodos: el cierre va en orden, así que el primer año anterior con períodos y sin
+    // cierre bloquea. Un año sin períodos (empresa que arranca después) no bloquea.
+    private async Task<(int? PriorUnclosedYear, bool HasPriorPeriods)> PriorYearsAsync(
+        long companyId, int year, DateOnly firstDay, CancellationToken cancellationToken)
+    {
+        var priorPeriods = await _context.AccountingPeriods.AsNoTracking()
+            .Where(p => p.CompanyId == companyId && p.StartDate < firstDay)
+            .Select(p => new { p.StartDate, p.EndDate })
+            .ToListAsync(cancellationToken);
+        if (priorPeriods.Count == 0)
+            return (null, false);
+
+        var closedYears = (await _context.FiscalYearClosings.AsNoTracking()
+            .Where(c => c.CompanyId == companyId && c.Year < year)
+            .Select(c => c.Year)
+            .ToListAsync(cancellationToken)).ToHashSet();
+
+        var candidateYears = priorPeriods
+            .SelectMany(p => Enumerable.Range(p.StartDate.Year, Math.Min(p.EndDate.Year, year - 1) - p.StartDate.Year + 1))
+            .Distinct()
+            .Order();
+        return (candidateYears.FirstOrDefault(y => !closedYears.Contains(y), -1) is var prior && prior != -1 ? prior : null, true);
+    }
+
     private static bool TryGetClosingYear(string? sourceReference, out int year)
     {
         year = 0;
@@ -130,7 +156,7 @@ public sealed class FiscalYearClosingRepository : IFiscalYearClosingRepository
             .ToListAsync(cancellationToken);
 
         var fromOpening = await _context.OpeningBalances
-            .Where(o => o.CompanyId == companyId && periodIds.Contains(o.AccountingPeriodId)
+            .Where(o => o.CompanyId == companyId && periodIds.Contains(o.AccountingPeriodId) && o.IsCurrent
                 && profitAndLossAccounts.Contains(o.AccountId) && o.CurrencyId == baseCurrencyId)
             .GroupBy(o => new { o.AccountId, o.CurrencyId })
             .Select(g => new { g.Key.AccountId, g.Key.CurrencyId, Net = g.Sum(o => o.DebitAmount - o.CreditAmount) })

@@ -10,6 +10,6 @@ export const pendingReopenRequests = (events: AuditTrailEntry[]): PendingReopenR
   )
   return events
     .filter((e) => e.operation === 'PeriodReopenRequested' && e.periodReopenRequestPublicId && !resolved.has(e.periodReopenRequestPublicId))
-    .map((e) => ({ publicId: e.periodReopenRequestPublicId!, requestedBy: e.actor, requestedAt: e.occurredAt }))
+    .map((e) => ({ publicId: e.periodReopenRequestPublicId!, requestedBy: e.actor, requestedAt: e.occurredAt, accountingPeriodPublicId: e.accountingPeriodPublicId, reason: e.notes }))
     .sort((a, b) => a.requestedAt.localeCompare(b.requestedAt))
 }

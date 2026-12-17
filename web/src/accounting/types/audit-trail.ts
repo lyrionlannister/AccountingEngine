@@ -34,6 +34,8 @@ export type PendingReopenRequest = {
   publicId: string
   requestedBy: string
   requestedAt: string
+  accountingPeriodPublicId: string | null
+  reason: string | null
 }
 
 export type PeriodReopenRequestResult = {

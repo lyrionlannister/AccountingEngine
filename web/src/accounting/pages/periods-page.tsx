@@ -137,7 +137,11 @@ export const PeriodsPage = () => {
               return (
                 <li key={r.publicId} className="flex flex-wrap items-center gap-3 py-2.5 text-[12.5px]">
                   <span className="tabular-nums text-muted">{formatDate(r.requestedAt.slice(0, 10))}</span>
-                  <span className="min-w-0 flex-1 text-text">Pedida por {requester}</span>
+                  <span className="min-w-0 flex-1 text-text">
+                    Pedida por {requester}
+                    {(() => { const p = periods.find((x) => x.publicId === r.accountingPeriodPublicId); return p ? ` · Período ${p.name}` : '' })()}
+                    {r.reason ? ` · Motivo: ${r.reason}` : ' · Sin motivo registrado'}
+                  </span>
                   {admin && !own && (
                     <span className="flex gap-2">
                       <Button size="sm" variant="secondary" onClick={() => setResolving({ request: r, approve: false })}>

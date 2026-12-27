@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Accounting.Domain.Invoicing;
+using Accounting.Domain.Notifications;
+using Accounting.Notifications;
 using Accounting.Services;
 using Shared;
 
@@ -34,7 +36,8 @@ public sealed class FiscalDocumentsService(
     ICompanyInvoicingConfigurationRepository configurations,
     ElectronicInvoiceProviderRegistry providers,
     ICredentialProtector credentials,
-    ICurrentCompanyContext currentCompany)
+    ICurrentCompanyContext currentCompany,
+    ISystemNotifier? notifier = null)
 {
     public async Task<InvoicingConfigurationDto> UpsertConfigurationAsync(UpsertInvoicingConfigurationInput input, CancellationToken ct)
     {
@@ -100,7 +103,15 @@ public sealed class FiscalDocumentsService(
         if (result.Accepted && !string.IsNullOrWhiteSpace(result.ExternalId))
             doc.MarkAccepted(result.ExternalId, result.Consecutive, result.XmlReference, result.PdfReference, actor);
         else
+        {
             doc.MarkRejected(result.Error ?? "El proveedor rechazó el documento sin detalle.", actor);
+            await documents.SaveAsync(ct);
+            if (notifier is not null)
+                await notifier.NotifyAdminsAsync(doc.CompanyId, NotificationKind.InvoiceRejected,
+                    "Factura electrónica rechazada",
+                    doc.ProviderError, "/facturacion", $"invoice-rejected:{doc.PublicId}", ct);
+            return ToDto(doc);
+        }
         await documents.SaveAsync(ct);
         return ToDto(doc);
     }
@@ -154,7 +165,8 @@ public sealed class FiscalDocumentsService(
 
     private static string ContentHash(CreateFiscalDocumentInput input)
     {
-        var json = JsonSerializer.Serialize(input);
+        // El actor no es contenido: un reintento de otro usuario con la misma clave no es conflicto.
+        var json = JsonSerializer.Serialize(input with { Actor = "" });
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json))).ToLowerInvariant();
     }
 

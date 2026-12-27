@@ -1,5 +1,7 @@
 using Accounting.Domain;
+using Accounting.Billing;
 using Accounting.Invoicing;
+using Accounting.Notifications;
 using Accounting.Services;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -212,6 +214,46 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status422UnprocessableEntity,
                 "Documento de otro país",
                 $"El documento es de {mismatch.DocumentCountry} y la empresa es de {mismatch.CompanyCountry}."),
+            BillingGatewayNotAvailableException gateway => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Pasarela no disponible para el país",
+                $"Todavía no hay pasarela de pago configurada para empresas de {gateway.CountryCode}."),
+            BillingGatewayNotConfiguredException notConfigured => (
+                StatusCodes.Status503ServiceUnavailable,
+                "Pasarela de pago no configurada",
+                notConfigured.Message),
+            BillingPlanNotFoundException plan => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Plan no disponible",
+                $"El plan '{plan.PlanKey}' no existe o no está activo para el país de la empresa."),
+            SubscriptionNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Sin suscripción",
+                "La empresa activa todavía no tiene suscripción."),
+            PaymentMethodNotReadyException paymentMethod => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Método de pago no disponible",
+                paymentMethod.Message),
+            BillingWebhookSignatureException => (
+                StatusCodes.Status400BadRequest,
+                "Firma de evento inválida",
+                "La firma del evento de pago no es válida; el evento fue rechazado."),
+            ReminderNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Recordatorio no encontrado",
+                "El recordatorio no existe o no es tuyo en la empresa activa."),
+            NotificationNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Notificación no encontrada",
+                "La notificación no existe en la empresa activa."),
+            ReminderAssigneeNotMemberException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Asignado no es miembro",
+                "La persona asignada no es miembro activo de esta empresa."),
+            ArgumentException argument => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Datos no válidos",
+                argument.Message),
             _ => ((int?)null, (string?)null, (string?)null)
         };
 

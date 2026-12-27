@@ -33,6 +33,7 @@ public static class DependencyInjection
 
         services.AddScoped<CurrentCompanyContext>();
         services.AddScoped<ICurrentCompanyContext>(sp => sp.GetRequiredService<CurrentCompanyContext>());
+        services.AddScoped<ICompanyMemberDirectory, CompanyMemberDirectory>();
 
         services.AddScoped<CreateTenantWithFirstCompanyService>();
         services.AddScoped<AddMembershipService>();

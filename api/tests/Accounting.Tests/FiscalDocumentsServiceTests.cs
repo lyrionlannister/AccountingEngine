@@ -75,7 +75,7 @@ public class FiscalDocumentsServiceTests
 
     private static CreateFiscalDocumentInput Input(string key = "k-1") => new(
         FiscalDocumentType.Invoice, "A", key, "AAA010101AAA", "Emisor SA", "BBB020202BBB", "Receptor SA",
-        DateTimeOffset.UtcNow, new[] { new FiscalLineInput("Servicio", "84111506", 2, 100m, null, null) }, "actor-1");
+        new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero), new[] { new FiscalLineInput("Servicio", "84111506", 2, 100m, null, null) }, "actor-1");
 
     private static async Task ConfigureAsync(FiscalDocumentsService service, string providerKey = "pac") =>
         await service.UpsertConfigurationAsync(new UpsertInvoicingConfigurationInput(

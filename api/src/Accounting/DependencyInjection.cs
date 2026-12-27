@@ -1,9 +1,12 @@
 using Accounting.Domain.Enums;
 using Accounting.Persistence;
 using Accounting.Repositories;
+using Accounting.Billing;
+using Accounting.Billing.Colombia;
 using Accounting.Invoicing;
 using Accounting.Invoicing.Colombia;
 using Accounting.Invoicing.Mexico;
+using Accounting.Notifications;
 using Accounting.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -86,6 +89,28 @@ public static class DependencyInjection
         services.AddScoped<IElectronicInvoiceCanceller>(sp => sp.GetRequiredService<ColombiaDianInvoiceProvider>());
         services.AddScoped<IElectronicInvoiceStatusQuery>(sp => sp.GetRequiredService<ColombiaDianInvoiceProvider>());
         services.AddScoped<IElectronicInvoiceRepresentationDownloader>(sp => sp.GetRequiredService<ColombiaDianInvoiceProvider>());
+
+        services.Configure<BillingOptions>(configuration.GetSection(BillingOptions.SectionName));
+        services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
+        services.AddScoped<IPaymentWebhookRepository, PaymentWebhookRepository>();
+        services.AddScoped<IWompiClient, HttpWompiClient>();
+        services.AddScoped<WompiGateway>();
+        services.AddScoped<IPaymentMethodRegistrar>(sp => sp.GetRequiredService<WompiGateway>());
+        services.AddScoped<ISubscriptionCharger>(sp => sp.GetRequiredService<WompiGateway>());
+        services.AddScoped<PaymentGatewayRegistry>();
+        services.AddScoped<SubscriptionsService>();
+        services.AddScoped<PaymentWebhookService>();
+
+        services.Configure<NotificationOptions>(configuration.GetSection(NotificationOptions.SectionName));
+        services.AddScoped<IReminderRepository, ReminderRepository>();
+        services.AddScoped<IUserNotificationRepository, UserNotificationRepository>();
+        services.AddScoped<INotificationPreferenceRepository, NotificationPreferenceRepository>();
+        services.AddScoped<IDueReminderClaimer, DueReminderClaimer>();
+        services.AddScoped<INotificationChannel, InAppNotificationChannel>();
+        services.AddScoped<ISystemNotifier, SystemNotifier>();
+        services.AddScoped<RemindersService>();
+        services.AddScoped<NotificationsService>();
+        services.AddScoped<ReminderDispatchService>();
 
         return services;
     }

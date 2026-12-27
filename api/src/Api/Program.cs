@@ -5,6 +5,7 @@ using Api.ExceptionHandling;
 using Api.Hubs;
 using Api.Middleware;
 using Api.Security;
+using Api.Workers;
 using Auth;
 using Auth.Services;
 using Companies;
@@ -68,6 +69,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddScoped<Api.Security.CompanyContextFilter>();
 builder.Services.AddControllers(options => options.Filters.AddService<Api.Security.CompanyContextFilter>());
 builder.Services.AddSignalR();
+builder.Services.AddHostedService<ReminderWorker>();
 
 builder.Services.AddExceptionHandler<AccountingExceptionHandler>();
 builder.Services.AddExceptionHandler<CompaniesExceptionHandler>();
@@ -87,6 +89,15 @@ builder.Services.AddRateLimiter(options =>
         {
             Window = TimeSpan.FromMinutes(15),
             PermitLimit = 10,
+            QueueLimit = 0
+        }));
+
+    options.AddPolicy("webhooks", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromMinutes(1),
+            PermitLimit = 120,
             QueueLimit = 0
         }));
 

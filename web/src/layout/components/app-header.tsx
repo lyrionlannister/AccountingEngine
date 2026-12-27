@@ -7,6 +7,7 @@ import { Button } from '../../ui/components/button'
 import { DropdownMenu } from '../../ui/components/dropdown-menu'
 import { useSidebar } from '../../ui/hooks/use-sidebar'
 import { useAuth } from '../../auth/hooks/use-auth'
+import { NotificationBell } from '../../notifications/components/notification-bell'
 import type { DropdownMenuItem } from '../../ui/types/dropdown-menu'
 
 export const AppHeader = () => {
@@ -70,6 +71,7 @@ export const AppHeader = () => {
           </>
         )}
 
+        <NotificationBell />
         <DropdownMenu
           aria-label="Menú de usuario"
           trigger={

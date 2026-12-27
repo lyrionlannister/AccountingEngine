@@ -1,4 +1,4 @@
-import { BookText, CalendarRange, Database, History, LayoutGrid, ListTree, Scale, Sunrise } from 'lucide-react'
+import { Bell, BookText, CalendarRange, CreditCard, Database, History, LayoutGrid, ListTree, Scale, Sunrise } from 'lucide-react'
 import type { NavItem } from '../types/nav-item'
 
 export const NAV_ITEMS: NavItem[] = [
@@ -10,6 +10,8 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'apertura', label: 'Apertura', term: 'opening', to: '/apertura', icon: Sunrise, group: 'Contabilidad', zone: true },
   { key: 'periodos', label: 'Períodos', to: '/periodos', icon: CalendarRange, group: 'Contabilidad', zone: true },
   { key: 'auditoria', label: 'Auditoría', to: '/auditoria', icon: History, group: 'Contabilidad', zone: true },
+  { key: 'suscripcion', label: 'Suscripción', to: '/suscripcion', icon: CreditCard, group: 'Cuenta' },
+  { key: 'recordatorios', label: 'Recordatorios', to: '/recordatorios', icon: Bell, group: 'Cuenta' },
 ]
 
 export const NAV_GROUP_START_KEYS = new Set(

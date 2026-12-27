@@ -1,17 +1,18 @@
+import type { Terminology } from '../../companies/types/terminology'
 import type { AccountNature, AccountType } from '../types/account'
 
-export const ACCOUNT_NATURE_LABELS: Record<AccountNature, string> = {
-  Debit: 'Deudora',
-  Credit: 'Acreedora',
-}
+export const accountNatureLabels = (terms: Terminology): Record<AccountNature, string> => ({
+  Debit: terms.debitNature,
+  Credit: terms.creditNature,
+})
 
-export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
+export const accountTypeLabels = (terms: Terminology): Record<AccountType, string> => ({
   Asset: 'Activo',
   Liability: 'Pasivo',
-  Equity: 'Capital',
+  Equity: terms.equity,
   Revenue: 'Ingresos',
   Expense: 'Gastos',
-}
+})
 
 /** Naturaleza habitual de cada tipo: activos y gastos son deudores; pasivo, capital e ingresos, acreedores. */
 export const DEFAULT_NATURE_BY_TYPE: Record<AccountType, AccountNature> = {

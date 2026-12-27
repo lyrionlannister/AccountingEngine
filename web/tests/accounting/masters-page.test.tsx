@@ -27,6 +27,6 @@ describe('Maestros', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Tipos de comprobante' }))
     await waitFor(() => expect(screen.getByText('Diario')).toBeInTheDocument())
     expect(screen.getByText('Automática')).toBeInTheDocument()
-    expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/voucher-types?page=1&pageSize=50')
+    expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/voucher-types?page=1&pageSize=100')
   })
 })

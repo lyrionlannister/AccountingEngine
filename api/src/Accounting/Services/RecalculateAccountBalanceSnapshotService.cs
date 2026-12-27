@@ -34,6 +34,6 @@ public sealed class RecalculateAccountBalanceSnapshotService
                 AuditOperation.AccountBalanceRecalculated, request.CompanyId, request.TriggeredBy, recalculated, recalculated.CalculatedAt),
             cancellationToken);
 
-        return new AccountBalanceSnapshotResult(snapshot.AccountingPeriodId, snapshot.AccountId, snapshot.DebitTotal, snapshot.CreditTotal, snapshot.CalculatedAt);
+        return new AccountBalanceSnapshotResult(snapshot.AccountingPeriodId, snapshot.AccountId, snapshot.DebitTotal, snapshot.CreditTotal, snapshot.CalculatedAt, _currentCompany.BaseCurrencyCode);
     }
 }

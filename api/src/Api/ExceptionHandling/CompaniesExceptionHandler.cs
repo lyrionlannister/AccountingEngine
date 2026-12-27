@@ -10,18 +10,42 @@ public sealed class CompaniesExceptionHandler(ILogger<CompaniesExceptionHandler>
     {
         var (status, title, detail) = exception switch
         {
+            UnsupportedCountryException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "País no soportado",
+                (string?)"Solo se admiten empresas de México (MX) y Colombia (CO); cada una contabiliza en su moneda base (MXN o COP)."),
             NotCompanyAdminException => (
-                (int?)StatusCodes.Status403Forbidden,
-                "Sin permiso de administrador",
-                (string?)"Solo un administrador de la empresa puede hacer esto."),
+                StatusCodes.Status403Forbidden,
+                "Se requiere rol Admin",
+                "Tu rol en esta empresa no es Admin."),
+            MembershipAlreadyExistsException => (
+                StatusCodes.Status409Conflict,
+                "Ya es miembro de la empresa",
+                "Ese usuario ya tiene una membresía activa en esta empresa."),
+            MembershipTargetUserNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Usuario no encontrado",
+                "No hay un usuario registrado con ese correo o identificador."),
+            NoAdminTenantException => (
+                StatusCodes.Status403Forbidden,
+                "Se requiere ser Admin de una empresa",
+                "Para crear otra empresa debes ser Admin de alguna empresa existente."),
+            AmbiguousTenantException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Varios tenants posibles",
+                "Eres Admin en varios tenants; indica la empresa de referencia para elegir en cuál crear la nueva."),
+            CompanyMembershipNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Empresa no encontrada",
+                "No tienes una membresía activa en esta empresa."),
             MembershipTargetNotFoundException => (
-                (int?)StatusCodes.Status404NotFound,
+                StatusCodes.Status404NotFound,
                 "No encontrado",
-                (string?)"La cuenta o membresía no existe o no está verificada."),
+                "La cuenta o membresía no existe o no está verificada."),
             MembershipRuleException rule => (
-                (int?)StatusCodes.Status409Conflict,
+                StatusCodes.Status409Conflict,
                 "Operación no permitida",
-                (string?)rule.Message),
+                rule.Message),
             _ => ((int?)null, (string?)null, (string?)null)
         };
 
@@ -29,6 +53,7 @@ public sealed class CompaniesExceptionHandler(ILogger<CompaniesExceptionHandler>
             return false;
 
         logger.LogWarning(exception, "Excepción de Companies mapeada en {Path}", httpContext.Request.Path);
+
         httpContext.Response.StatusCode = status.Value;
         await httpContext.Response.WriteAsJsonAsync(new ProblemDetails
         {
@@ -36,6 +61,7 @@ public sealed class CompaniesExceptionHandler(ILogger<CompaniesExceptionHandler>
             Title = title,
             Detail = detail
         }, cancellationToken);
+
         return true;
     }
 }

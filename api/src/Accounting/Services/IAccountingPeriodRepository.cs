@@ -29,4 +29,15 @@ public interface IAccountingPeriodRepository
     Task UpdateAsync(AccountingPeriod period, CancellationToken cancellationToken);
 
     Task<AccountingPeriod> CloseAsync(long companyId, long accountingPeriodId, Func<AccountingPeriod, CancellationToken, Task> closeAction, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// ¿Hay un período cerrado (distinto de <paramref name="exceptPeriodId"/>) que termina en o después de
+    /// <paramref name="date"/>? Es la guarda contra retrodatación tras un cierre.
+    /// </summary>
+    Task<bool> HasClosedPeriodEndingOnOrAfterAsync(
+        long companyId, DateOnly date, long exceptPeriodId, CancellationToken cancellationToken);
+
+    /// <summary>Nombres de los períodos abiertos que empiezan antes de <paramref name="startDate"/>, en orden.</summary>
+    Task<IReadOnlyList<string>> ListOpenPeriodNamesStartingBeforeAsync(
+        long companyId, DateOnly startDate, CancellationToken cancellationToken);
 }

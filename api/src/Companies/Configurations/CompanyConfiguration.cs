@@ -8,7 +8,8 @@ public sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
 {
     public void Configure(EntityTypeBuilder<Company> builder)
     {
-        builder.ToTable("empresas");
+        builder.ToTable("empresas", t =>
+            t.HasCheckConstraint("ck_empresas_codigo_pais", "codigo_pais IN ('MX', 'CO')"));
 
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).HasColumnName("id").UseIdentityAlwaysColumn();

@@ -33,6 +33,7 @@ public static class DependencyInjection
 
         services.AddScoped<CurrentCompanyContext>();
         services.AddScoped<ICurrentCompanyContext>(sp => sp.GetRequiredService<CurrentCompanyContext>());
+        services.AddScoped<ICompanyMemberDirectory, CompanyMemberDirectory>();
 
         services.AddScoped<CreateTenantWithFirstCompanyService>();
         services.AddScoped<AddMembershipService>();
@@ -44,6 +45,9 @@ public static class DependencyInjection
         services.AddScoped<ActivateAfterEmailVerificationService>();
         services.AddScoped<ISecurityAuditWriter, SecurityAuditWriter>();
         services.AddScoped<ManageMembershipsService>();
+        services.AddScoped<CreateAdditionalCompanyService>();
+        services.AddScoped<InviteMembershipService>();
+        services.AddScoped<ListCompanyMembersService>();
 
         return services;
     }

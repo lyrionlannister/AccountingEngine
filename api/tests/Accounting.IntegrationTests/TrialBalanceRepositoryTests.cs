@@ -32,8 +32,9 @@ public sealed class TrialBalanceRepositoryTests : IAsyncLifetime
         await context.SaveChangesAsync();
 
         var calculatedAt = DateTimeOffset.UtcNow;
+        var currency = await context.Currencies.SingleAsync(c => c.Code == "MXN");
         context.AccountBalanceSnapshots.Add(
-            AccountBalanceSnapshot.Create(companyId, period.Id, withSnapshot.Id, 100m, 0m, calculatedAt));
+            AccountBalanceSnapshot.Create(companyId, period.Id, withSnapshot.Id, currency.Id, 100m, 0m, calculatedAt));
         await context.SaveChangesAsync();
 
         var repository = new AccountBalanceSnapshotRepository(context);
@@ -69,8 +70,8 @@ public sealed class TrialBalanceRepositoryTests : IAsyncLifetime
 
         context.OpeningBalances.Add(OpeningBalance.Create(companyId, period.Id, cash.Id, currency.Id, 500m, 0m));
         context.OpeningBalances.Add(OpeningBalance.Create(companyId, otherPeriod.Id, cash.Id, currency.Id, 999m, 0m));
-        context.AccountBalanceSnapshots.Add(AccountBalanceSnapshot.Create(companyId, period.Id, cash.Id, 200m, 50m, DateTimeOffset.UtcNow));
-        context.AccountBalanceSnapshots.Add(AccountBalanceSnapshot.Create(companyId, period.Id, revenue.Id, 0m, 150m, DateTimeOffset.UtcNow));
+        context.AccountBalanceSnapshots.Add(AccountBalanceSnapshot.Create(companyId, period.Id, cash.Id, currency.Id, 200m, 50m, DateTimeOffset.UtcNow));
+        context.AccountBalanceSnapshots.Add(AccountBalanceSnapshot.Create(companyId, period.Id, revenue.Id, currency.Id, 0m, 150m, DateTimeOffset.UtcNow));
         await context.SaveChangesAsync();
 
         var repository = new AccountBalanceSnapshotRepository(context);
@@ -115,11 +116,11 @@ public sealed class TrialBalanceRepositoryTests : IAsyncLifetime
             OpeningBalance.Create(companyId, january.Id, cash.Id, currency.Id, 500m, 0m),
             OpeningBalance.Create(companyId, january.Id, capital.Id, currency.Id, 0m, 500m));
         context.AccountBalanceSnapshots.AddRange(
-            AccountBalanceSnapshot.Create(companyId, january.Id, cash.Id, 200m, 50m, now),
-            AccountBalanceSnapshot.Create(companyId, january.Id, revenue.Id, 0m, 150m, now),
-            AccountBalanceSnapshot.Create(companyId, february.Id, cash.Id, 0m, 400m, now),
-            AccountBalanceSnapshot.Create(companyId, february.Id, expense.Id, 400m, 0m, now),
-            AccountBalanceSnapshot.Create(companyId, march.Id, cash.Id, 10m, 0m, now));
+            AccountBalanceSnapshot.Create(companyId, january.Id, cash.Id, currency.Id, 200m, 50m, now),
+            AccountBalanceSnapshot.Create(companyId, january.Id, revenue.Id, currency.Id, 0m, 150m, now),
+            AccountBalanceSnapshot.Create(companyId, february.Id, cash.Id, currency.Id, 0m, 400m, now),
+            AccountBalanceSnapshot.Create(companyId, february.Id, expense.Id, currency.Id, 400m, 0m, now),
+            AccountBalanceSnapshot.Create(companyId, march.Id, cash.Id, currency.Id, 10m, 0m, now));
         await context.SaveChangesAsync();
 
         var repository = new AccountBalanceSnapshotRepository(context);
@@ -157,7 +158,8 @@ public sealed class TrialBalanceRepositoryTests : IAsyncLifetime
         context.Accounts.Add(bank);
         context.AccountingPeriods.AddRange(january, february);
         await context.SaveChangesAsync();
-        context.AccountBalanceSnapshots.Add(AccountBalanceSnapshot.Create(companyId, january.Id, bank.Id, 100m, 130m, DateTimeOffset.UtcNow));
+        var currency = await context.Currencies.SingleAsync(c => c.Code == "MXN");
+        context.AccountBalanceSnapshots.Add(AccountBalanceSnapshot.Create(companyId, january.Id, bank.Id, currency.Id, 100m, 130m, DateTimeOffset.UtcNow));
         await context.SaveChangesAsync();
 
         var (items, _) = await new AccountBalanceSnapshotRepository(context)

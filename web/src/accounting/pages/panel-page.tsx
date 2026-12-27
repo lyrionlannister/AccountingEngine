@@ -15,17 +15,17 @@ import { Alert } from '../../ui/components/alert'
 import { Badge } from '../../ui/components/badge'
 import { BUTTON_BASE, BUTTON_SIZE_CLASSES, BUTTON_VARIANT_CLASSES } from '../../ui/constants/button-styles'
 import { KpiCard } from '../components/kpi-card'
-import { JOURNAL_ENTRY_STATUS_LABELS, JOURNAL_ENTRY_STATUS_TONES } from '../constants/journal-entry-labels'
+import { journalEntryStatusLabels, JOURNAL_ENTRY_STATUS_TONES } from '../constants/journal-entry-labels'
 import { RECENT_ENTRIES_COUNT } from '../constants/page-sizes'
 import { useCurrentPeriod } from '../hooks/use-current-period'
 import type { JournalEntryListItem } from '../types/journal-entry'
 import type { TrialBalanceLine } from '../types/trial-balance'
-import { formatDate, formatTime } from '../utils/formatters'
+import { formatDate, formatDateTime, formatTime } from '../utils/formatters'
 import { incomeKpis } from '../utils/income-kpis'
 
 export const PanelPage = () => {
   const { activeCompany } = useAuth()
-  const { terms } = useActiveCompany()
+  const { company, terms } = useActiveCompany()
   const { current } = useCurrentPeriod()
   const period = current?.publicId
 
@@ -45,6 +45,7 @@ export const PanelPage = () => {
   }
   const loadedAt = [balance.loadedAt, recent.loadedAt].filter((t): t is number => t !== null)
   const updatedAt = loadedAt.length === 2 ? Math.min(...loadedAt) : null
+  const balancesCalculatedAt = balance.items.map((l) => l.calculatedAt).filter(Boolean).sort()[0]
 
   return (
     <div className="grid content-start gap-5">
@@ -56,7 +57,7 @@ export const PanelPage = () => {
           <>
             {current && (
               <span className="flex items-center gap-2 text-[11.5px] text-muted">
-                {updatedAt !== null && <span>Actualizado a las {formatTime(updatedAt)}</span>}
+                {balancesCalculatedAt ? <span>Saldos calculados el {formatDateTime(balancesCalculatedAt, company?.countryCode)}</span> : updatedAt !== null && <span>Datos descargados a las {formatTime(updatedAt, company?.countryCode)}; saldos sin calcular</span>}
                 <Button size="md" variant="ghost" onClick={refresh} loading={refreshing} aria-label="Actualizar panel">
                   <RefreshCw className="size-3.5" aria-hidden />
                   Actualizar
@@ -71,11 +72,11 @@ export const PanelPage = () => {
             )}
             <Link to="/balanza" className={quickLink}>
               <Scale className="size-3.5" aria-hidden />
-              Balanza
+              {terms.trialBalanceShort}
             </Link>
             <Link to="/cuentas" className={quickLink}>
               <ListTree className="size-3.5" aria-hidden />
-              Cuentas
+              {terms.accountsNav}
             </Link>
           </>
         }
@@ -96,10 +97,20 @@ export const PanelPage = () => {
                 <KpiCard label="Gastos del período" cents={kpis.expenseCents} testId="kpi-expense" />
                 <KpiCard label="Utilidad del período" cents={kpis.profitCents} testId="kpi-profit" />
               </div>
+              <div className="grid gap-1.5" aria-label="Ingresos contra gastos del período">
+                {([['Ingresos', kpis.revenueCents], ['Gastos', kpis.expenseCents]] as const).map(([label, cents]) => (
+                  <div key={label} className="flex items-center gap-2 text-[11.5px] text-muted">
+                    <span className="w-16">{label}</span>
+                    <div className="h-2.5 flex-1 rounded bg-bg">
+                      <div className="h-2.5 rounded bg-accent" style={{ width: `${Math.min(100, Math.abs(cents) / Math.max(1, Math.abs(kpis.revenueCents), Math.abs(kpis.expenseCents)) * 100)}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
               {pendingRecalculation && (
                 <Alert tone="warning">
                   Algunas cuentas de ingresos o gastos todavía no tienen su saldo calculado en este período: sus
-                  movimientos aparecen en cero. Consulta la balanza.
+                  movimientos aparecen en cero. Consulta {terms.trialBalanceShort.toLowerCase()}.
                 </Alert>
               )}
             </div>
@@ -108,7 +119,7 @@ export const PanelPage = () => {
       )}
 
       {current && (
-        <Card title={`${terms.entries} recientes`} description="Las más recientes del período en curso.">
+        <Card title={`${terms.entries} recientes`} description={terms.recentEntriesDescription}>
           <QueryBoundary loading={recent.loading && !recent.data} error={recent.error} onRetry={recent.reload}>
             {(recent.data?.items ?? []).length === 0 ? (
               <p className="text-[12.5px] text-muted">Todavía no hay {terms.entries.toLowerCase()} en este período.</p>
@@ -123,7 +134,7 @@ export const PanelPage = () => {
                         {e.voucherTypeCode} {e.sequenceNumber ?? ''}
                       </span>
                       <span className="min-w-0 flex-1 truncate">{e.description}</span>
-                      <Badge tone={JOURNAL_ENTRY_STATUS_TONES[e.status]}>{JOURNAL_ENTRY_STATUS_LABELS[e.status]}</Badge>
+                      <Badge tone={JOURNAL_ENTRY_STATUS_TONES[e.status]}>{journalEntryStatusLabels(terms)[e.status]}</Badge>
                     </Link>
                   </li>
                 ))}

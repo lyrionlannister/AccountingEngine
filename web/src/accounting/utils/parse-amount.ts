@@ -14,7 +14,28 @@ export const AMOUNT_FORMAT_ERROR = 'Escribe solo números, con punto decimal: 1,
  * reinterpreta en silencio: "100,50" no se convierte en 10050 ni en 100.50, se rechaza con un mensaje que explica la
  * regla. Vacío es 0 sin error (la línea todavía no tiene importe).
  */
-export const parseAmount = (raw: string): ParsedAmount => {
+export const AMOUNT_POINT_ERROR = 'Usa coma para los decimales (100,50). El punto solo separa miles: 1.500,50.'
+export const AMOUNT_FORMAT_ERROR_CO = 'Escribe solo números, con coma decimal: 1.500,50.'
+
+/** Colombia: punto de miles y coma decimal ("1.500,50"); "1.500" son mil quinientos, nunca 1.50. */
+const parseAmountCo = (raw: string): ParsedAmount => {
+  const text = raw.trim()
+  if (text === '') return { cents: 0, error: null }
+  const plain = /^\d+(,\d+)?$/.test(text) || /^,\d+$/.test(text)
+  const grouped = /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(text)
+  if (!plain && !grouped) {
+    if (text.includes('.') && /^[\d.,]+$/.test(text)) return { cents: 0, error: AMOUNT_POINT_ERROR }
+    return { cents: 0, error: AMOUNT_FORMAT_ERROR_CO }
+  }
+  const [integerPart, decimals = ''] = text.replace(/\./g, '').split(',')
+  if (decimals.length > 2) return { cents: 0, error: AMOUNT_DECIMALS_ERROR }
+  const cents = Number(integerPart || '0') * 100 + Number(decimals.padEnd(2, '0'))
+  if (!Number.isSafeInteger(cents)) return { cents: 0, error: AMOUNT_FORMAT_ERROR_CO }
+  return { cents, error: null }
+}
+
+export const parseAmount = (raw: string, countryCode?: string | null): ParsedAmount => {
+  if (countryCode === 'CO') return parseAmountCo(raw)
   const text = raw.trim()
   if (text === '') return { cents: 0, error: null }
 

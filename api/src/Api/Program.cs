@@ -5,6 +5,7 @@ using Api.ExceptionHandling;
 using Api.Hubs;
 using Api.Middleware;
 using Api.Security;
+using Api.Workers;
 using Auth;
 using Auth.Services;
 using Companies;
@@ -74,10 +75,11 @@ builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 
 builder.Services.AddScoped<Api.Security.CompanyContextFilter>();
 builder.Services.AddControllers(options => options.Filters.AddService<Api.Security.CompanyContextFilter>());
 builder.Services.AddSignalR();
+builder.Services.AddHostedService<ReminderWorker>();
 
 builder.Services.AddExceptionHandler<AccountingExceptionHandler>();
-builder.Services.AddExceptionHandler<UsersExceptionHandler>();
 builder.Services.AddExceptionHandler<CompaniesExceptionHandler>();
+builder.Services.AddExceptionHandler<UsersExceptionHandler>();
 builder.Services.AddExceptionHandler<AuthExceptionHandler>();
 builder.Services.AddExceptionHandler<ApiContractExceptionHandler>();
 builder.Services.AddExceptionHandler<FallbackExceptionHandler>();
@@ -126,6 +128,15 @@ builder.Services.AddRateLimiter(options =>
         {
             Window = TimeSpan.FromHours(1),
             PermitLimit = 5,
+            QueueLimit = 0
+        }));
+
+    options.AddPolicy("webhooks", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromMinutes(1),
+            PermitLimit = 120,
             QueueLimit = 0
         }));
 

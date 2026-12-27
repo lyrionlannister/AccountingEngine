@@ -47,7 +47,7 @@ describe('Apertura', () => {
     expect(save).toBeDisabled()
 
     await setLine(2, '3105 · Capital', '', '1500')
-    expect(screen.getByText('Cuadrada')).toBeInTheDocument()
+    expect(screen.getByText('Cuadra')).toBeInTheDocument()
     expect(save).toBeEnabled()
   })
 

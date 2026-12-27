@@ -25,6 +25,7 @@ public class OpeningBalancesServiceTests
         accounts.Accounts.AddRange([cash, capital, grouping]);
         var currencies = new FakeCurrencyRepository();
         currencies.Currencies.Add(Currency.Create("MXN", "Peso mexicano", 2));
+        currencies.Currencies.Add(Currency.Create("COP", "Peso colombiano", 2));
         var openingBalances = new FakeOpeningBalanceRepository();
         var auditTrail = new FakeAuditTrailWriter();
         var service = new OpeningBalancesService(
@@ -119,5 +120,97 @@ public class OpeningBalancesServiceTests
         await Assert.ThrowsAsync<InsufficientRoleException>(() =>
             setup.Service.CreateAsync(CompanyId, Request(setup), CancellationToken.None));
         Assert.Empty(setup.OpeningBalances.OpeningBalances);
+    }
+
+    [Fact]
+    public async Task CreateAsync_InNonBaseCurrency_ThrowsAndSavesNothing()
+    {
+        var setup = Build();
+
+        var ex = await Assert.ThrowsAsync<CurrencyNotBaseCurrencyException>(() =>
+            setup.Service.CreateAsync(CompanyId, Request(setup, currencyCode: "COP"), CancellationToken.None));
+        Assert.Equal("COP", ex.CurrencyCode);
+        Assert.Equal("MXN", ex.BaseCurrencyCode);
+        Assert.Empty(setup.OpeningBalances.OpeningBalances);
+        Assert.Empty(setup.AuditTrail.Records);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithLowercaseCurrencyCodeWithSpaces_NormalizesAndAccepts()
+    {
+        var setup = Build();
+
+        var created = await setup.Service.CreateAsync(
+            CompanyId, Request(setup, currencyCode: "  mxn "), CancellationToken.None);
+
+        Assert.All(created, c => Assert.Equal("MXN", c.CurrencyCode));
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithMoreDecimalsThanTheCurrencyAdmits_ThrowsAndSavesNothing()
+    {
+        var setup = Build();
+
+        await Assert.ThrowsAsync<AmountExceedsCurrencyDecimalsException>(() => setup.Service.CreateAsync(CompanyId,
+            Request(setup, [new(setup.Cash.PublicId, 10.001m, 0m), new(setup.Capital.PublicId, 0m, 10.001m)]),
+            CancellationToken.None));
+        Assert.Empty(setup.OpeningBalances.OpeningBalances);
+    }
+
+    [Fact]
+    public async Task CorrectAsync_BeforePosting_ReplacesCurrentOpeningAndAuditsWithReason()
+    {
+        var setup = Build();
+        await setup.Service.CreateAsync(CompanyId, Request(setup), CancellationToken.None);
+
+        var corrected = await setup.Service.CorrectAsync(CompanyId, new CorrectOpeningRequest(
+            setup.Period.PublicId, "MXN",
+            [new(setup.Cash.PublicId, 2000m, 0m), new(setup.Capital.PublicId, 0m, 2000m)],
+            "Error de captura", "user-1"), CancellationToken.None);
+
+        Assert.Contains(corrected, c => c.DebitAmount == 2000m);
+        Assert.Equal(2, setup.OpeningBalances.OpeningBalances.Count(o => o.IsCurrent));
+        Assert.Equal(2, setup.OpeningBalances.OpeningBalances.Count(o => !o.IsCurrent));
+        var corrections = setup.AuditTrail.Records
+            .Where(r => r.Operation == AuditOperation.OpeningBalanceCorrected).ToList();
+        Assert.Equal(2, corrections.Count);
+        Assert.All(corrections, r => Assert.Equal("Error de captura", r.Notes));
+    }
+
+    [Fact]
+    public async Task CorrectAsync_WithoutReason_Throws()
+    {
+        var setup = Build();
+        await setup.Service.CreateAsync(CompanyId, Request(setup), CancellationToken.None);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => setup.Service.CorrectAsync(CompanyId, new CorrectOpeningRequest(
+            setup.Period.PublicId, "MXN",
+            [new(setup.Cash.PublicId, 1m, 0m), new(setup.Capital.PublicId, 0m, 1m)],
+            "  ", "user-1"), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CreateAndCorrect_AfterPosting_ThrowOpeningAfterPosting()
+    {
+        var setup = Build();
+        setup.OpeningBalances.HasPostedEntries = true;
+
+        await Assert.ThrowsAsync<OpeningAfterPostingException>(() =>
+            setup.Service.CreateAsync(CompanyId, Request(setup), CancellationToken.None));
+        await Assert.ThrowsAsync<OpeningAfterPostingException>(() => setup.Service.CorrectAsync(CompanyId,
+            new CorrectOpeningRequest(setup.Period.PublicId, "MXN",
+                [new(setup.Cash.PublicId, 1m, 0m), new(setup.Capital.PublicId, 0m, 1m)], "Motivo", "user-1"),
+            CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CorrectAsync_WithoutLoadedOpening_ThrowsOpeningNotLoaded()
+    {
+        var setup = Build();
+
+        await Assert.ThrowsAsync<OpeningNotLoadedException>(() => setup.Service.CorrectAsync(CompanyId,
+            new CorrectOpeningRequest(setup.Period.PublicId, "MXN",
+                [new(setup.Cash.PublicId, 1m, 0m), new(setup.Capital.PublicId, 0m, 1m)], "Motivo", "user-1"),
+            CancellationToken.None));
     }
 }

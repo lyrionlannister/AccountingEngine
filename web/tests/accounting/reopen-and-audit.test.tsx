@@ -72,8 +72,8 @@ describe('Reapertura de períodos', () => {
     ])
     renderAs('/periodos', '9')
 
-    await screen.findByText('Pedida por Usuario 7')
-    expect(screen.getByText('Pedida por Tú')).toBeInTheDocument()
+    await screen.findByText(/^Pedida por Usuario 7/)
+    expect(screen.getByText(/^Pedida por Tú/)).toBeInTheDocument()
     expect(screen.getByText('Tu solicitud: la resuelve otro administrador.')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Aprobar' })).toHaveLength(1)
 

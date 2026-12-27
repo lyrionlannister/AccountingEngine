@@ -2,6 +2,7 @@ using Companies.Domain.Enums;
 using Companies.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Users.Persistence;
 
 namespace Companies.IntegrationTests;
 
@@ -21,6 +22,11 @@ internal sealed class TestDatabase : IAsyncDisposable
 
         await using var migrationContext = database.NewContext();
         await migrationContext.Database.MigrateAsync();
+
+        // Users es dueño de usuarios (mismo orden que el arranque del Api: Companies y luego Users).
+        await using var usersContext = new UsersDbContext(
+            new DbContextOptionsBuilder<UsersDbContext>().UseNpgsql(connectionString).Options);
+        await usersContext.Database.MigrateAsync();
 
         return database;
     }

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Accounting.Services;
 using Api.Security;
 using Auth.Services;
 using Companies.DTOs;
@@ -15,6 +16,8 @@ namespace Api.Controllers;
 public sealed class UsersController : ControllerBase
 {
     private readonly RegisterTenantWithOwnerService _register;
+    private readonly ChartOfAccountsTemplateService _chartTemplate;
+    private readonly CurrentCompanyContext _currentCompany;
     private readonly ActivateAfterEmailVerificationService _verification;
     private readonly AccountSecurityService _accountSecurity;
     private readonly ISessionStore _sessions;
@@ -23,6 +26,8 @@ public sealed class UsersController : ControllerBase
 
     public UsersController(
         RegisterTenantWithOwnerService register,
+        ChartOfAccountsTemplateService chartTemplate,
+        CurrentCompanyContext currentCompany,
         ActivateAfterEmailVerificationService verification,
         AccountSecurityService accountSecurity,
         ISessionStore sessions,
@@ -30,6 +35,8 @@ public sealed class UsersController : ControllerBase
         ISecurityAuditWriter audit)
     {
         _register = register;
+        _chartTemplate = chartTemplate;
+        _currentCompany = currentCompany;
         _verification = verification;
         _accountSecurity = accountSecurity;
         _sessions = sessions;
@@ -52,8 +59,8 @@ public sealed class UsersController : ControllerBase
         [Required(ErrorMessage = "El nombre de la empresa es obligatorio.")]
         [MaxLength(200)]
         string CompanyName,
+        // Se normaliza en el servicio (trim + mayúsculas); solo se admiten MX y CO.
         [Required(ErrorMessage = "El código de país es obligatorio.")]
-        [RegularExpression("^[A-Z]{2}$", ErrorMessage = "El código de país debe tener 2 letras mayúsculas (ISO 3166-1 alpha-2).")]
         string CountryCode,
         string? CaptchaToken = null);
 
@@ -89,10 +96,16 @@ public sealed class UsersController : ControllerBase
 
         try
         {
-            await _register.RegisterAsync(
+            var result = await _register.RegisterAsync(
                 new RegisterTenantWithOwnerRequest(
                     body.Email, body.Password, body.TenantName, body.CompanyName, body.CountryCode),
                 cancellationToken);
+
+            // La empresa nace con la plantilla de cuentas de su país; si esto fallara, se puede reaplicar con
+            // POST /api/companies/{id}/accounts/template (idempotente).
+            _currentCompany.BeginProvisioning(result.CompanyId, result.CountryCode);
+            await _chartTemplate.ApplyAsync(
+                result.CompanyId, result.CountryCode, result.OwnerPublicId.ToString(), cancellationToken);
         }
         catch (DuplicateEmailException)
         {

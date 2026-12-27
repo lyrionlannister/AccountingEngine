@@ -24,7 +24,9 @@ public sealed class ListMembershipsForUserService
         var companiesById = companies.ToDictionary(c => c.Id);
 
         return memberships
-            .Select(m => new MembershipSummary(companiesById[m.CompanyId].PublicId, companiesById[m.CompanyId].Name, m.Role))
+            .Select(m => new MembershipSummary(
+                companiesById[m.CompanyId].PublicId, companiesById[m.CompanyId].Name, m.Role,
+                companiesById[m.CompanyId].CountryCode, companiesById[m.CompanyId].BaseCurrencyCode))
             .ToList();
     }
 }

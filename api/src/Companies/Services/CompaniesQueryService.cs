@@ -22,12 +22,12 @@ public sealed class CompaniesQueryService(
             && await membershipRepository.FindActiveAsync(userId.Value, company.Id, cancellationToken) is null)
             return null;
 
-        return new CompanyDto(company.PublicId, company.Name, company.CountryCode, company.IsActive);
+        return new CompanyDto(company.PublicId, company.Name, company.CountryCode, company.BaseCurrencyCode, company.IsActive);
     }
 
     public async Task<IReadOnlyList<CompanyMembershipDto>> GetMyMembershipsAsync(long userId, CancellationToken cancellationToken)
     {
         var summaries = await memberships.ListActiveAsync(userId, cancellationToken);
-        return summaries.Select(m => new CompanyMembershipDto(m.CompanyPublicId, m.CompanyName, m.Role.ToString())).ToList();
+        return summaries.Select(m => new CompanyMembershipDto(m.CompanyPublicId, m.CompanyName, m.Role.ToString(), m.CountryCode, m.BaseCurrencyCode)).ToList();
     }
 }

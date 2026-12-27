@@ -71,7 +71,7 @@ describe('Panel', () => {
     ])
     const balanceCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]).includes('/trial-balance')).length
     renderAppAt('/panel')
-    await screen.findByText(/Actualizado a las/)
+    await screen.findByText(/Datos descargados a las|Saldos calculados el/)
     expect(balanceCalls()).toBe(1)
 
     window.dispatchEvent(new Event('focus'))

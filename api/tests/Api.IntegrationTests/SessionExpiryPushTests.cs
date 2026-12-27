@@ -35,12 +35,15 @@ public sealed class SessionExpiryPushTests : IClassFixture<AuthApiFactory>
         var userId = jwt.Claims.First(c => c.Type == JwtRegisteredClaimNames.Sub).Value;
         var sessionId = jwt.Claims.First(c => c.Type == "sid").Value;
 
+        using var ticketRequest = new HttpRequestMessage(HttpMethod.Post, "/api/auth/hub-ticket");
+        ticketRequest.Headers.Authorization = new("Bearer", login.AccessToken);
+        var ticketResponse = await client.SendAsync(ticketRequest);
+        ticketResponse.EnsureSuccessStatusCode();
+        var ticket = (await ticketResponse.Content.ReadFromJsonAsync<AuthController.HubTicketResponse>())!.Ticket;
+
         await using var connection = new HubConnectionBuilder()
-            .WithUrl(new Uri(_factory.Server.BaseAddress, "/hubs/sessions"), options =>
-            {
-                options.HttpMessageHandlerFactory = _ => _factory.Server.CreateHandler();
-                options.AccessTokenProvider = () => Task.FromResult<string?>(login.AccessToken);
-            })
+            .WithUrl(new Uri(_factory.Server.BaseAddress, $"/hubs/sessions?ticket={ticket}"), options =>
+                options.HttpMessageHandlerFactory = _ => _factory.Server.CreateHandler())
             .Build();
 
         var eventReceived = new TaskCompletionSource<string>();

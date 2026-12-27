@@ -2,6 +2,7 @@ using Accounting.Models;
 using Accounting.Persistence;
 using Accounting.Services;
 using Microsoft.EntityFrameworkCore;
+using Shared;
 
 namespace Accounting.Repositories;
 
@@ -21,10 +22,12 @@ public sealed class ExchangeRateRepository : IExchangeRateRepository
             .Join(_context.Currencies.AsNoTracking(), x => x.rate.ToCurrencyId, currency => currency.Id,
                 (x, currency) => new { x.rate, x.FromCode, ToCode = currency.Code });
 
-        if (fromCurrencyCode is not null)
-            query = query.Where(x => x.FromCode == fromCurrencyCode);
-        if (toCurrencyCode is not null)
-            query = query.Where(x => x.ToCode == toCurrencyCode);
+        var from = CurrencyCodes.NormalizeOptional(fromCurrencyCode);
+        var to = CurrencyCodes.NormalizeOptional(toCurrencyCode);
+        if (from is not null)
+            query = query.Where(x => x.FromCode == from);
+        if (to is not null)
+            query = query.Where(x => x.ToCode == to);
         if (effectiveDate is not null)
             query = query.Where(x => x.rate.EffectiveDate == effectiveDate.Value);
 

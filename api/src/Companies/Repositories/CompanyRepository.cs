@@ -25,4 +25,20 @@ public sealed class CompanyRepository : ICompanyRepository
         _context.Companies.Update(company);
         await _context.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<(Company Company, Membership Membership)> AddWithMembershipAsync(
+        Company company, Func<long, Membership> createMembership, CancellationToken cancellationToken)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        _context.Companies.Add(company);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        var membership = createMembership(company.Id);
+        _context.Memberships.Add(membership);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return (company, membership);
+    }
 }

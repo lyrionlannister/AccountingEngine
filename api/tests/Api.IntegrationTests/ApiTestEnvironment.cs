@@ -1,5 +1,9 @@
+using Accounting.Domain.Enums;
+using Accounting.Persistence;
 using Companies.Domain.Enums;
 using Companies.Persistence;
+using Companies.Repositories;
+using Companies.Services;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Testcontainers.PostgreSql;
@@ -39,6 +43,25 @@ public sealed class ApiTestEnvironment : IAsyncLifetime
         await using var authContext = new Auth.Persistence.AuthDbContext(
             new DbContextOptionsBuilder<Auth.Persistence.AuthDbContext>().UseNpgsql(PostgresConnectionString).Options);
         await authContext.Database.MigrateAsync();
+
+        // El registro siembra el plan de cuentas de la empresa nueva: también hace falta el esquema contable.
+        Environment.SetEnvironmentVariable("ACCOUNTING_APP_DB_PASSWORD", "test-app-role-password");
+        var accountingSourceBuilder = new NpgsqlDataSourceBuilder(PostgresConnectionString);
+        accountingSourceBuilder.MapEnum<AccountNature>("naturaleza_cuenta");
+        accountingSourceBuilder.MapEnum<AccountType>("tipo_cuenta");
+        accountingSourceBuilder.MapEnum<PeriodStatus>("estado_periodo");
+        accountingSourceBuilder.MapEnum<JournalEntryStatus>("estado_asiento");
+        await using var accountingSource = accountingSourceBuilder.Build();
+        await using var accountingContext = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(accountingSource, b =>
+            {
+                b.MapEnum<AccountNature>("naturaleza_cuenta");
+                b.MapEnum<AccountType>("tipo_cuenta");
+                b.MapEnum<PeriodStatus>("estado_periodo");
+                b.MapEnum<JournalEntryStatus>("estado_asiento");
+            }).Options,
+            new CurrentCompanyContext(new MembershipRepository(companiesContext), new CompanyRepository(companiesContext)));
+        await accountingContext.Database.MigrateAsync();
     }
 
     public async Task DisposeAsync() =>

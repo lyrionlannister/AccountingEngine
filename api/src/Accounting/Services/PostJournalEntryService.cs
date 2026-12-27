@@ -13,6 +13,7 @@ public sealed class PostJournalEntryService
     private readonly IAccountRepository _accounts;
     private readonly ICostCenterRepository _costCenters;
     private readonly IPartyRepository _parties;
+    private readonly ICurrencyRepository _currencies;
     private readonly IAuditTrailWriter _auditTrail;
     private readonly ICurrentCompanyContext _currentCompany;
 
@@ -23,6 +24,7 @@ public sealed class PostJournalEntryService
         IAccountRepository accounts,
         ICostCenterRepository costCenters,
         IPartyRepository parties,
+        ICurrencyRepository currencies,
         IAuditTrailWriter auditTrail,
         ICurrentCompanyContext currentCompany)
     {
@@ -32,6 +34,7 @@ public sealed class PostJournalEntryService
         _accounts = accounts;
         _costCenters = costCenters;
         _parties = parties;
+        _currencies = currencies;
         _auditTrail = auditTrail;
         _currentCompany = currentCompany;
     }
@@ -39,6 +42,14 @@ public sealed class PostJournalEntryService
     public async Task<JournalEntryResult> PostAsync(PostJournalEntryRequest request, CancellationToken cancellationToken)
     {
         RoleGuard.Require(_currentCompany.Role, "Admin", "Accountant");
+
+        // Antes de la idempotencia: ni siquiera reintentando el contenido exacto se puede suplantar al cierre.
+        ReservedSourceModuleGuard.EnsureNotReserved(request.SourceModule);
+        request = request with
+        {
+            SourceModule = ReservedSourceModuleGuard.Normalize(request.SourceModule),
+            SourceReference = string.IsNullOrWhiteSpace(request.SourceReference) ? null : request.SourceReference.Trim()
+        };
 
         if (!string.IsNullOrWhiteSpace(request.SourceReference))
         {
@@ -54,9 +65,18 @@ public sealed class PostJournalEntryService
             }
         }
 
-        // Opción A de multimoneda: se rechaza antes de tocar la persistencia; el dominio lo vuelve a exigir en Post().
+        // Moneda base única: una sola moneda en el asiento y esa moneda es la base de la empresa
+        // (MX → MXN, CO → COP). Se rechaza antes de tocar la persistencia; el dominio exige una sola en Post().
         if (request.Lines.Select(l => l.CurrencyId).Distinct().Count() > 1)
             throw new JournalEntryMixedCurrenciesException();
+        if (request.Lines.Count > 0)
+        {
+            var currencyId = request.Lines[0].CurrencyId;
+            var currency = (await _currencies.FindManyByIdAsync([currencyId], cancellationToken)).FirstOrDefault()
+                ?? throw new JournalEntryLineReferenceNotFoundException(nameof(Currency), request.CompanyId, currencyId);
+            BaseCurrencyGuard.EnsureUsableForAmounts(
+                currency, _currentCompany, request.Lines.SelectMany(l => new[] { l.DebitAmount, l.CreditAmount }));
+        }
 
         var period = await _periods.FindByIdAsync(request.CompanyId, request.AccountingPeriodId, cancellationToken)
             ?? throw new InvalidOperationException($"Accounting period {request.AccountingPeriodId} not found.");
@@ -64,6 +84,9 @@ public sealed class PostJournalEntryService
             throw new AccountingPeriodClosedException(period.Id);
         if (!period.Contains(request.EntryDate))
             throw new ArgumentException("Entry date is outside the accounting period.", nameof(request));
+        if (await _periods.HasClosedPeriodEndingOnOrAfterAsync(
+                request.CompanyId, request.EntryDate, period.Id, cancellationToken))
+            throw new EntryBackdatedAfterClosedPeriodException(request.EntryDate);
 
         await EnsureLineReferencesBelongToCompanyAsync(request.CompanyId, request.Lines, cancellationToken);
 

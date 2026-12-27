@@ -25,7 +25,7 @@ public sealed class AuditTrailFixupTests : IAsyncLifetime
 
         const long companyId = 1;
 
-        var currency = await context.Currencies.SingleAsync(c => c.Code == "USD");
+        var currency = await context.Currencies.SingleAsync(c => c.Code == "MXN");
 
         var debitAccount = Account.Create(companyId, "1000", "Cash", AccountNature.Debit, AccountType.Asset, null, true);
         var creditAccount = Account.Create(companyId, "4000", "Revenue", AccountNature.Credit, AccountType.Revenue, null, true);

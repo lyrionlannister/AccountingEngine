@@ -34,7 +34,7 @@ public sealed class CompanyIsolationTests : IAsyncLifetime
     {
         await using var companiesContext = await MigratedCompaniesContextAsync();
 
-        var sut = new CurrentCompanyContext(new MembershipRepository(companiesContext));
+        var sut = new CurrentCompanyContext(new MembershipRepository(companiesContext), new CompanyRepository(companiesContext));
 
         await Assert.ThrowsAsync<CompanyMembershipNotFoundException>(
             () => sut.ResolveAsync(userId: 999, companyId: 999, CancellationToken.None));
@@ -91,7 +91,7 @@ public sealed class CompanyIsolationTests : IAsyncLifetime
         await contextA.SaveChangesAsync();
 
         await using var contextB = database.NewContext(companyB);
-        var currency = await contextB.Currencies.SingleAsync(c => c.Code == "USD");
+        var currency = await contextB.Currencies.SingleAsync(c => c.Code == "MXN");
         var ownAccountOfCompanyB = Account.Create(companyB, "4000", "Revenue", AccountNature.Credit, AccountType.Revenue, null, true);
         contextB.Accounts.Add(ownAccountOfCompanyB);
         var voucherType = VoucherType.Create(companyB, "GEN", "General", VoucherNumberingMode.Automatic);
@@ -102,7 +102,7 @@ public sealed class CompanyIsolationTests : IAsyncLifetime
 
         var service = new PostJournalEntryService(
             new JournalEntryRepository(contextB), new AccountingPeriodRepository(contextB), new VoucherTypeRepository(contextB),
-            new AccountRepository(contextB), new CostCenterRepository(contextB), new PartyRepository(contextB), new AuditTrailWriter(contextB),
+            new AccountRepository(contextB), new CostCenterRepository(contextB), new PartyRepository(contextB), new CurrencyRepository(contextB), new AuditTrailWriter(contextB),
             new FixedCurrentCompanyContext(companyB));
 
         var request = new PostJournalEntryRequest(
@@ -145,8 +145,8 @@ public sealed class CompanyIsolationTests : IAsyncLifetime
     {
         await using var context = database.NewContext(companyId);
 
-        var currency = await context.Currencies.FirstOrDefaultAsync(c => c.Code == "USD")
-            ?? Currency.Create("USD", "US Dollar", 2);
+        var currency = await context.Currencies.FirstOrDefaultAsync(c => c.Code == "MXN")
+            ?? Currency.Create("MXN", "Peso mexicano", 2);
         if (currency.Id == 0)
             context.Currencies.Add(currency);
 
@@ -165,7 +165,7 @@ public sealed class CompanyIsolationTests : IAsyncLifetime
 
         var service = new PostJournalEntryService(
             new JournalEntryRepository(context), new AccountingPeriodRepository(context), new VoucherTypeRepository(context),
-            new AccountRepository(context), new CostCenterRepository(context), new PartyRepository(context), new AuditTrailWriter(context),
+            new AccountRepository(context), new CostCenterRepository(context), new PartyRepository(context), new CurrencyRepository(context), new AuditTrailWriter(context),
             new FixedCurrentCompanyContext(companyId));
 
         var request = new PostJournalEntryRequest(

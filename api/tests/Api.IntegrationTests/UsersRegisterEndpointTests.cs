@@ -29,8 +29,8 @@ public sealed class UsersRegisterEndpointTests
     [Theory]
     [InlineData("", "s3cret-password", "Acme", "Acme MX", "MX")]
     [InlineData("not-an-email", "s3cret-password", "Acme", "Acme MX", "MX")]
-    [InlineData("valid@acme.test", "s3cret-password", "Acme", "Acme MX", "mx")]
-    [InlineData("valid@acme.test", "s3cret-password", "Acme", "Acme MX", "MEX")]
+    [InlineData("valid@acme.test", "s3cret-password", "Acme", "Acme MX", "")]
+    [InlineData("valid@acme.test", "corta", "Acme", "Acme MX", "MX")]
     public async Task Register_InvalidBody_Returns400(
         string email, string password, string tenantName, string companyName, string countryCode)
     {
@@ -41,5 +41,21 @@ public sealed class UsersRegisterEndpointTests
             email, password, tenantName, companyName, countryCode));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Register_UnsupportedCountry_Returns422WhetherOrNotTheEmailExists()
+    {
+        using var factory = new AuthApiFactory(_environment);
+        using var client = factory.CreateClient();
+        UsersController.RegisterBody Body(string email, string country) =>
+            new(email, "s3cret-password", "Acme", "Acme", country);
+        (await client.PostAsJsonAsync("/api/users/register", Body("country-taken@acme.test", " mx "))).EnsureSuccessStatusCode();
+
+        var taken = await client.PostAsJsonAsync("/api/users/register", Body("country-taken@acme.test", "US"));
+        var free = await client.PostAsJsonAsync("/api/users/register", Body("country-free@acme.test", "US"));
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, taken.StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, free.StatusCode);
     }
 }

@@ -19,24 +19,7 @@ public sealed class MembershipsController(
     ManageMembershipsService memberships,
     ISessionStore sessions) : ControllerBase
 {
-    public sealed record AddMembershipBody(
-        [Required] [EmailAddress] [MaxLength(320)] string Email,
-        [Required] CompanyMembershipRole Role);
-
     public sealed record ChangeRoleBody([Required] CompanyMembershipRole Role);
-
-    [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<MembershipAdminDto>>> List(CancellationToken cancellationToken) =>
-        Ok(await memberships.ListAsync(UserIdFromToken(), currentCompany.CompanyId, cancellationToken));
-
-    [HttpPost]
-    public async Task<ActionResult<MembershipAdminDto>> Add(
-        [FromBody] AddMembershipBody body, CancellationToken cancellationToken)
-    {
-        var dto = await memberships.AddByEmailAsync(
-            UserIdFromToken(), currentCompany.CompanyId, body.Email, body.Role, RemoteIp(), cancellationToken);
-        return StatusCode(StatusCodes.Status201Created, dto);
-    }
 
     [HttpPatch("{membershipPublicId:guid}/role")]
     public async Task<IActionResult> ChangeRole(

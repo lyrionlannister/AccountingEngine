@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useAuth } from '../../auth/hooks/use-auth'
+import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { useSubmit } from '../../lib/hooks/use-submit'
 import { Alert } from '../../ui/components/alert'
 import { Button } from '../../ui/components/button'
@@ -8,7 +9,7 @@ import { Dialog } from '../../ui/components/dialog'
 import { Field } from '../../ui/components/field'
 import { Input } from '../../ui/components/input'
 import { Select } from '../../ui/components/select'
-import { MASTER_DATA_SINGULAR } from '../constants/master-data-labels'
+import { masterDataSingular } from '../constants/master-data-labels'
 import { NUMBERING_MODE_LABELS } from '../constants/master-data-tabs'
 import type { CreateMasterDataDialogProps } from '../props/create-master-data-dialog-props'
 import { createMasterData } from '../utils/masters-api'
@@ -16,6 +17,7 @@ import { createMasterData } from '../utils/masters-api'
 /** Alta de un centro de costo, tercero o tipo de comprobante: código y nombre (y numeración, en los tipos). */
 export const CreateMasterDataDialog = ({ kind, onClose, onCreated }: CreateMasterDataDialogProps) => {
   const { accessToken, activeCompany } = useAuth()
+  const { terms } = useActiveCompany()
   const { submitting, error, fieldError, run } = useSubmit()
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
@@ -35,7 +37,7 @@ export const CreateMasterDataDialog = ({ kind, onClose, onCreated }: CreateMaste
     <Dialog
       open
       onClose={onClose}
-      title={MASTER_DATA_SINGULAR[kind].title}
+      title={masterDataSingular(terms)[kind].title}
       description="El código no se puede repetir dentro de la empresa."
       footer={
         <>
@@ -62,7 +64,7 @@ export const CreateMasterDataDialog = ({ kind, onClose, onCreated }: CreateMaste
           <Field
             id="master-numbering"
             label="Numeración"
-            help={numberingMode === 'Automatic' ? 'El folio se asigna solo al contabilizar.' : 'El folio lo captura quien contabiliza.'}
+            help={numberingMode === 'Automatic' ? `El ${terms.sequence.toLowerCase()} se asigna solo al contabilizar.` : `El ${terms.sequence.toLowerCase()} lo captura quien contabiliza.`}
           >
             <Select id="master-numbering" value={numberingMode} onChange={(e) => setNumberingMode(e.target.value as 'Automatic' | 'Manual')}>
               {Object.entries(NUMBERING_MODE_LABELS).map(([value, label]) => (

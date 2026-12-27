@@ -65,7 +65,10 @@ namespace Companies.Persistence.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.ToTable("empresas", (string)null);
+                    b.ToTable("empresas", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_empresas_codigo_pais", "codigo_pais IN ('MX', 'CO')");
+                        });
                 });
 
             modelBuilder.Entity("Companies.Domain.Membership", b =>

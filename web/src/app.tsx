@@ -12,6 +12,9 @@ import { NewJournalEntryPage } from './accounting/pages/new-journal-entry-page'
 import { MastersPage } from './accounting/pages/masters-page'
 import { AuditTrailPage } from './accounting/pages/audit-trail-page'
 import { OpeningPage } from './accounting/pages/opening-page'
+import { InvoicingPage } from './invoicing/pages/invoicing-page'
+import { SubscriptionPage } from './billing/pages/subscription-page'
+import { RemindersPage } from './notifications/pages/reminders-page'
 import { RegisterPage } from './users/pages/register-page'
 import { ActiveCompanyRoute } from './companies/components/active-company-route'
 import { SelectCompanyPage } from './companies/pages/select-company-page'
@@ -37,6 +40,9 @@ export const App = () => {
             <Route path="/balanza" element={<TrialBalancePage />} />
             <Route path="/maestros" element={<MastersPage />} />
             <Route path="/auditoria" element={<AuditTrailPage />} />
+            <Route path="/facturacion" element={<InvoicingPage />} />
+            <Route path="/suscripcion" element={<SubscriptionPage />} />
+            <Route path="/recordatorios" element={<RemindersPage />} />
           </Route>
         </Route>
       </Route>

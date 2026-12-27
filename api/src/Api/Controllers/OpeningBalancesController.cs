@@ -21,9 +21,20 @@ public sealed class OpeningBalancesController(
 {
     public sealed record CreateOpeningBody(
         [Required(ErrorMessage = "El período contable es obligatorio.")] Guid? AccountingPeriodPublicId,
+        // Se normaliza en el servicio (trim + mayúsculas) y debe ser la moneda base de la empresa.
         [Required(ErrorMessage = "El código de moneda es obligatorio.")]
-        [StringLength(3, MinimumLength = 3, ErrorMessage = "El código de moneda debe tener 3 letras.")]
         string CurrencyCode,
+        [Required(ErrorMessage = "Las líneas de la apertura son obligatorias.")]
+        [MinLength(1, ErrorMessage = "La apertura necesita al menos una línea.")]
+        [MaxLength(5000, ErrorMessage = "La apertura admite hasta 5000 líneas.")]
+        IReadOnlyList<OpeningLineBody> Lines);
+
+    public sealed record CorrectOpeningBody(
+        [Required(ErrorMessage = "El período contable es obligatorio.")] Guid? AccountingPeriodPublicId,
+        [Required(ErrorMessage = "El código de moneda es obligatorio.")] string CurrencyCode,
+        [Required(ErrorMessage = "El motivo de la corrección es obligatorio.")]
+        [MaxLength(1000, ErrorMessage = "El motivo admite como máximo 1000 caracteres.")]
+        string Reason,
         [Required(ErrorMessage = "Las líneas de la apertura son obligatorias.")]
         [MinLength(1, ErrorMessage = "La apertura necesita al menos una línea.")]
         [MaxLength(5000, ErrorMessage = "La apertura admite hasta 5000 líneas.")]
@@ -60,14 +71,7 @@ public sealed class OpeningBalancesController(
     [HttpPost]
     public async Task<ActionResult<IReadOnlyList<OpeningBalanceDto>>> Post([FromBody] CreateOpeningBody body, CancellationToken cancellationToken)
     {
-        for (var i = 0; i < body.Lines.Count; i++)
-        {
-            var line = body.Lines[i];
-            if ((line.DebitAmount > 0) == (line.CreditAmount > 0))
-                ModelState.AddModelError($"lines[{i}]", "Indica un importe mayor que cero en el débito o en el crédito, no en ambos.");
-        }
-        if (body.Lines.GroupBy(l => l.AccountPublicId).Any(g => g.Count() > 1))
-            ModelState.AddModelError(nameof(body.Lines), "Cada cuenta puede aparecer una sola vez en la apertura.");
+        ValidateLines(body.Lines);
         if (!ModelState.IsValid)
             return ValidationProblem(ModelState);
 
@@ -77,5 +81,37 @@ public sealed class OpeningBalancesController(
             User.FindFirstValue(JwtRegisteredClaimNames.Sub)!), cancellationToken);
 
         return StatusCode(StatusCodes.Status201Created, created);
+    }
+
+    /// <summary>
+    /// Corrección de la apertura ya cargada: reemplaza sus saldos, solo antes de contabilizar el primer asiento
+    /// y con motivo obligatorio que queda auditado. Solo rol Admin.
+    /// </summary>
+    [HttpPut]
+    public async Task<ActionResult<IReadOnlyList<OpeningBalanceDto>>> Put([FromBody] CorrectOpeningBody body, CancellationToken cancellationToken)
+    {
+        ValidateLines(body.Lines);
+        if (!ModelState.IsValid)
+            return ValidationProblem(ModelState);
+
+        var corrected = await openingBalances.CorrectAsync(currentCompany.CompanyId, new CorrectOpeningRequest(
+            body.AccountingPeriodPublicId!.Value, body.CurrencyCode,
+            body.Lines.Select(l => new OpeningLineRequest(l.AccountPublicId!.Value, l.DebitAmount, l.CreditAmount)).ToList(),
+            body.Reason,
+            User.FindFirstValue(JwtRegisteredClaimNames.Sub)!), cancellationToken);
+
+        return Ok(corrected);
+    }
+
+    private void ValidateLines(IReadOnlyList<OpeningLineBody> lines)
+    {
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var line = lines[i];
+            if ((line.DebitAmount > 0) == (line.CreditAmount > 0))
+                ModelState.AddModelError($"lines[{i}]", "Indica un importe mayor que cero en el débito o en el crédito, no en ambos.");
+        }
+        if (lines.GroupBy(l => l.AccountPublicId).Any(g => g.Count() > 1))
+            ModelState.AddModelError("lines", "Cada cuenta puede aparecer una sola vez en la apertura.");
     }
 }

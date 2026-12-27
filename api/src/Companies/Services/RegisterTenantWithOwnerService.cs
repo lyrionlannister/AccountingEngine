@@ -29,6 +29,9 @@ public sealed class RegisterTenantWithOwnerService
     public async Task<RegisterTenantWithOwnerResult> RegisterAsync(
         RegisterTenantWithOwnerRequest request, CancellationToken cancellationToken)
     {
+        // Antes de tocar el correo: si no, un país inválido respondería distinto según el correo ya exista o no.
+        var countryCode = SupportedCountryGuard.NormalizeOrThrow(request.CountryCode);
+
         // Con verificación obligatoria, empresa y membresía nacen inactivas:
         // el tenant no opera hasta que el dueño confirma su correo.
         var requireVerification = SecurityOptions.RequireEmailVerification(_configuration);
@@ -45,7 +48,8 @@ public sealed class RegisterTenantWithOwnerService
             },
             createTenant: () => Tenant.Create(request.TenantName),
             createCompany: tenantId => Company.Create(
-                tenantId, request.CompanyName, request.CountryCode, isActive: !requireVerification),
+                tenantId, request.CompanyName, countryCode,
+                isActive: !requireVerification),
             createMembership: companyId => Membership.Create(
                 ownerUserId, companyId, CompanyMembershipRole.Admin, DateTimeOffset.UtcNow,
                 isActive: !requireVerification),
@@ -56,6 +60,7 @@ public sealed class RegisterTenantWithOwnerService
             await _accountSecurity.SendEmailVerificationAsync(ownerUserId, request.Email, cancellationToken);
 
         return new RegisterTenantWithOwnerResult(
-            result.OwnerPublicId, result.Tenant.PublicId, result.Company.PublicId, result.Membership.PublicId);
+            result.OwnerPublicId, result.Tenant.PublicId, result.Company.PublicId, result.Membership.PublicId,
+            result.Company.Id, result.Company.CountryCode);
     }
 }

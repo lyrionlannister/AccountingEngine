@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { useAuth } from '../../auth/hooks/use-auth'
+import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { isAdmin } from '../../companies/utils/role-permissions'
 import { DataPanel } from '../../layout/components/data-panel'
 import { PageTitle } from '../../layout/components/page-title'
@@ -16,7 +17,7 @@ import { Pagination } from '../../ui/components/pagination'
 import { Select } from '../../ui/components/select'
 import { Table } from '../../ui/components/table'
 import { CreateAccountDialog } from '../components/create-account-dialog'
-import { ACCOUNT_NATURE_LABELS, ACCOUNT_TYPE_LABELS } from '../constants/account-labels'
+import { accountNatureLabels, accountTypeLabels } from '../constants/account-labels'
 import { ACCOUNTS_PAGE_SIZE } from '../constants/page-sizes'
 import type { Account } from '../types/account'
 
@@ -27,13 +28,22 @@ export const AccountsPage = () => {
   const type = get('type')
   const isActive = get('isActive')
   const { activeCompany } = useAuth()
+  const { terms } = useActiveCompany()
   const admin = isAdmin(activeCompany)
   const [creating, setCreating] = useState(false)
 
   // El catálogo completo con los filtros del API; la búsqueda por código o nombre y la paginación son locales, porque
   // el API no busca por texto.
   const { items, error, loading, reload, loadedAt } = useApiCatalog<Account>('/accounts', { nature, type, isActive })
-  const filtered = useMemo(() => items.filter((a) => matchesSearch(q, a.code, a.name)), [items, q])
+  const depthOf = useMemo(() => {
+    const byId = new Map(items.map((a) => [a.publicId, a]))
+    const depth = (a: Account): number => (a.parentPublicId && byId.has(a.parentPublicId) ? depth(byId.get(a.parentPublicId)!) + 1 : 0)
+    return new Map(items.map((a) => [a.publicId, depth(a)]))
+  }, [items])
+  const filtered = useMemo(
+    () => items.filter((a) => matchesSearch(q, a.code, a.name)).sort((x, y) => x.code.localeCompare(y.code)),
+    [items, q],
+  )
   const pageCount = Math.max(1, Math.ceil(filtered.length / ACCOUNTS_PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
   const rows = filtered.slice((currentPage - 1) * ACCOUNTS_PAGE_SIZE, currentPage * ACCOUNTS_PAGE_SIZE)
@@ -42,7 +52,7 @@ export const AccountsPage = () => {
     <div className="grid content-start gap-5">
       <PageTitle
         section="Contabilidad"
-        title="Catálogo de cuentas"
+        title={terms.chartOfAccounts}
         description="Cuentas de la empresa, ordenadas por código."
         actions={
           admin ? (
@@ -69,7 +79,7 @@ export const AccountsPage = () => {
             <Field id="accounts-nature" label="Naturaleza" className="w-40">
               <Select id="accounts-nature" value={nature} onChange={(e) => setFilter('nature', e.target.value)}>
                 <option value="">Todas</option>
-                {Object.entries(ACCOUNT_NATURE_LABELS).map(([value, label]) => (
+                {Object.entries(accountNatureLabels(terms)).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
@@ -79,7 +89,7 @@ export const AccountsPage = () => {
             <Field id="accounts-type" label="Tipo" className="w-40">
               <Select id="accounts-type" value={type} onChange={(e) => setFilter('type', e.target.value)}>
                 <option value="">Todos</option>
-                {Object.entries(ACCOUNT_TYPE_LABELS).map(([value, label]) => (
+                {Object.entries(accountTypeLabels(terms)).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
@@ -115,9 +125,9 @@ export const AccountsPage = () => {
           <Table
             columns={[
               { key: 'code', header: 'Código', render: (a) => <span className="font-mono tabular-nums">{a.code}</span> },
-              { key: 'name', header: 'Nombre', render: (a) => a.name },
-              { key: 'nature', header: 'Naturaleza', render: (a) => ACCOUNT_NATURE_LABELS[a.nature] },
-              { key: 'type', header: 'Tipo', render: (a) => ACCOUNT_TYPE_LABELS[a.type] },
+              { key: 'name', header: 'Nombre', render: (a) => <span style={{ paddingLeft: `${(depthOf.get(a.publicId) ?? 0) * 16}px` }}>{a.allowsPosting ? a.name : <strong>{a.name}</strong>}</span> },
+              { key: 'nature', header: 'Naturaleza', render: (a) => accountNatureLabels(terms)[a.nature] },
+              { key: 'type', header: 'Tipo', render: (a) => accountTypeLabels(terms)[a.type] },
               { key: 'posting', header: 'Movimientos', render: (a) => (a.allowsPosting ? 'Admite' : 'Agrupación') },
               {
                 key: 'active',

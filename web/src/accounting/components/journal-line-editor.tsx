@@ -3,6 +3,7 @@ import { Button } from '../../ui/components/button'
 import { Input } from '../../ui/components/input'
 import { Combobox } from '../../ui/components/combobox'
 import type { JournalLineEditorProps } from '../props/journal-line-editor-props'
+import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { amountError, lineError } from '../utils/journal-balance'
 
 /** Una línea de póliza en captura. Centro de costo y tercero aparecen solo si la cuenta los exige. */
@@ -18,7 +19,8 @@ export const JournalLineEditor = ({
   onRemove,
 }: JournalLineEditorProps) => {
   const account = accounts.find((a) => a.publicId === line.accountPublicId)
-  const error = lineError(line, account)
+  const { company, terms } = useActiveCompany()
+  const error = lineError(line, account, company?.countryCode, terms)
   const n = index + 1
 
   return (
@@ -38,20 +40,20 @@ export const JournalLineEditor = ({
           onChange={(e) => onChange({ ...line, description: e.target.value })}
         />
         <Input
-          aria-label={`Debe de la línea ${n}`}
+          aria-label={`${terms.debit} de la línea ${n}`}
           inputMode="decimal"
           numeric
-          placeholder="Debe"
-          invalid={amountError(line.debit) !== null}
+          placeholder={terms.debit}
+          invalid={amountError(line.debit, company?.countryCode) !== null}
           value={line.debit}
           onChange={(e) => onChange({ ...line, debit: e.target.value })}
         />
         <Input
-          aria-label={`Haber de la línea ${n}`}
+          aria-label={`${terms.credit} de la línea ${n}`}
           inputMode="decimal"
           numeric
-          placeholder="Haber"
-          invalid={amountError(line.credit) !== null}
+          placeholder={terms.credit}
+          invalid={amountError(line.credit, company?.countryCode) !== null}
           value={line.credit}
           onChange={(e) => onChange({ ...line, credit: e.target.value })}
         />
@@ -64,8 +66,8 @@ export const JournalLineEditor = ({
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
           {account.requiresCostCenter && (
             <Combobox
-              aria-label={`Centro de costo de la línea ${n}`}
-              placeholder="Centro de costo…"
+              aria-label={`${terms.costCenter} de la línea ${n}`}
+              placeholder={`${terms.costCenter}…`}
               options={costCenterOptions}
               value={line.costCenterPublicId}
               onChange={(costCenterPublicId) => onChange({ ...line, costCenterPublicId })}
@@ -73,8 +75,8 @@ export const JournalLineEditor = ({
           )}
           {account.requiresParty && (
             <Combobox
-              aria-label={`Tercero de la línea ${n}`}
-              placeholder="Tercero…"
+              aria-label={`${terms.thirdParty} de la línea ${n}`}
+              placeholder={`${terms.thirdParty}…`}
               options={partyOptions}
               value={line.partyPublicId}
               onChange={(partyPublicId) => onChange({ ...line, partyPublicId })}

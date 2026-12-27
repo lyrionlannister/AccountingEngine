@@ -61,7 +61,8 @@ public sealed class CompaniesEndpointTests : IClassFixture<AccountingApiFactory>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<PagedResult<CompanyMembershipDto>>();
-        Assert.Contains(body!.Items, m => m.CompanyPublicId.ToString() == fixture.CompanyPublicId && m.Role == "Admin");
+        Assert.Contains(body!.Items, m => m.CompanyPublicId.ToString() == fixture.CompanyPublicId && m.Role == "Admin"
+            && m.CountryCode == "CO" && m.BaseCurrencyCode == "COP");
     }
 
     [Fact]
@@ -75,6 +76,7 @@ public sealed class CompaniesEndpointTests : IClassFixture<AccountingApiFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var dto = await response.Content.ReadFromJsonAsync<CompanyDto>();
         Assert.Equal("CO", dto!.CountryCode);
+        Assert.Equal("COP", dto.BaseCurrencyCode);
     }
 
     [Fact]

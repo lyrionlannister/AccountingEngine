@@ -42,7 +42,7 @@ public sealed class PostingUpdatesBalancesTests : IAsyncLifetime
 
     private static PostJournalEntryService PostService(AppDbContext context) => new(
         new JournalEntryRepository(context), new AccountingPeriodRepository(context), new VoucherTypeRepository(context),
-        new AccountRepository(context), new CostCenterRepository(context), new PartyRepository(context), new AuditTrailWriter(context),
+        new AccountRepository(context), new CostCenterRepository(context), new PartyRepository(context), new CurrencyRepository(context), new AuditTrailWriter(context),
         new FixedCurrentCompanyContext(CompanyId));
 
     private static PostJournalEntryRequest Sale(Seed seed, decimal amount, long? voucherType = null, long? sequence = null) => new(
@@ -105,11 +105,12 @@ public sealed class PostingUpdatesBalancesTests : IAsyncLifetime
         await using (var context = database.NewContext())
         {
             var posted = await PostService(context).PostAsync(Sale(seed, 100m), CancellationToken.None);
+            var postedId = await context.JournalEntries.Where(e => e.PublicId == posted.PublicId).Select(e => e.Id).SingleAsync();
             var reverse = new ReverseJournalEntryService(
                 new JournalEntryRepository(context), new AccountingPeriodRepository(context), new VoucherTypeRepository(context),
-                new AuditTrailWriter(context), new FixedCurrentCompanyContext(CompanyId));
+                new CurrencyRepository(context), new AuditTrailWriter(context), new FixedCurrentCompanyContext(CompanyId));
             await reverse.ReverseAsync(
-                new ReverseJournalEntryRequest(CompanyId, posted.Id, new DateOnly(2027, 1, 16), "Reversa", "tester"), CancellationToken.None);
+                new ReverseJournalEntryRequest(CompanyId, postedId, new DateOnly(2027, 1, 16), "Reversa", "tester"), CancellationToken.None);
         }
 
         Assert.Equal((100m, 100m), await SnapshotAsync(database, seed.Period, seed.Cash));
@@ -125,7 +126,7 @@ public sealed class PostingUpdatesBalancesTests : IAsyncLifetime
         {
             seed = await SeedAsync(setup);
             // Snapshot desactualizado de antes del cambio: no coincide con ninguna línea.
-            setup.AccountBalanceSnapshots.Add(AccountBalanceSnapshot.Create(CompanyId, seed.Period, seed.Cash, 999m, 1m, DateTimeOffset.UtcNow));
+            setup.AccountBalanceSnapshots.Add(AccountBalanceSnapshot.Create(CompanyId, seed.Period, seed.Cash, currencyId: null, 999m, 1m, DateTimeOffset.UtcNow));
             await setup.SaveChangesAsync();
         }
 

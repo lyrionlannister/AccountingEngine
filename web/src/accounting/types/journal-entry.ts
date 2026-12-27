@@ -39,4 +39,6 @@ export type JournalEntryListItem = {
   description: string
   sourceModule: string | null
   sourceReference: string | null
+  totalAmount?: number | null
+  currencyCode?: string | null
 }

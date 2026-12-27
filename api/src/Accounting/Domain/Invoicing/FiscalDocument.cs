@@ -45,10 +45,20 @@ public sealed class FiscalDocument
         if (list.Count == 0) throw new ArgumentException("El documento fiscal necesita al menos una línea.", nameof(lines));
         var doc = new FiscalDocument
         {
-            CompanyId = companyId, CountryCode = countryCode, CurrencyCode = currencyCode, Type = type,
-            Status = FiscalDocumentStatus.Draft, Series = series.Trim(), IdempotencyKey = idempotencyKey.Trim(),
-            ContentHash = contentHash, IssuerTaxId = issuerTaxId.Trim(), IssuerName = issuerName.Trim(),
-            ReceiverTaxId = receiverTaxId.Trim(), ReceiverName = receiverName.Trim(), IssuedAt = issuedAt, Lines = list
+            CompanyId = companyId,
+            CountryCode = countryCode,
+            CurrencyCode = currencyCode,
+            Type = type,
+            Status = FiscalDocumentStatus.Draft,
+            Series = series.Trim(),
+            IdempotencyKey = idempotencyKey.Trim(),
+            ContentHash = contentHash,
+            IssuerTaxId = issuerTaxId.Trim(),
+            IssuerName = issuerName.Trim(),
+            ReceiverTaxId = receiverTaxId.Trim(),
+            ReceiverName = receiverName.Trim(),
+            IssuedAt = issuedAt,
+            Lines = list
         };
         doc.RecordEvent("created", actor, null);
         return doc;
@@ -108,8 +118,15 @@ public sealed class FiscalDocumentLine
         if (quantity <= 0) throw new ArgumentException("La cantidad debe ser mayor que cero.");
         if (unitPrice < 0) throw new ArgumentException("El precio unitario no puede ser negativo.");
         if (taxRate < 0 || taxRate > 1) throw new ArgumentException("La tasa de impuesto debe estar entre 0 y 1.");
-        return new FiscalDocumentLine { Description = description.Trim(), ProductCode = productCode?.Trim(),
-            Quantity = quantity, UnitPrice = unitPrice, TaxRate = taxRate, TaxCode = taxCode.Trim() };
+        return new FiscalDocumentLine
+        {
+            Description = description.Trim(),
+            ProductCode = productCode?.Trim(),
+            Quantity = quantity,
+            UnitPrice = unitPrice,
+            TaxRate = taxRate,
+            TaxCode = taxCode.Trim()
+        };
     }
 }
 
@@ -144,10 +161,17 @@ public sealed class CompanyInvoicingConfiguration
     private CompanyInvoicingConfiguration() { }
     public static CompanyInvoicingConfiguration Create(long companyId, string countryCode, string providerKey,
         string endpoint, string encryptedCredentials, string settingsJson, decimal defaultTaxRate) =>
-        new() { CompanyId = companyId, CountryCode = countryCode, ProviderKey = providerKey.Trim().ToLowerInvariant(),
-            Endpoint = endpoint.Trim(), EncryptedCredentials = encryptedCredentials,
+        new()
+        {
+            CompanyId = companyId,
+            CountryCode = countryCode,
+            ProviderKey = providerKey.Trim().ToLowerInvariant(),
+            Endpoint = endpoint.Trim(),
+            EncryptedCredentials = encryptedCredentials,
             SettingsJson = string.IsNullOrWhiteSpace(settingsJson) ? "{}" : settingsJson,
-            DefaultTaxRate = defaultTaxRate, IsActive = true };
+            DefaultTaxRate = defaultTaxRate,
+            IsActive = true
+        };
     public void Update(string providerKey, string endpoint, string? encryptedCredentials, string settingsJson, decimal defaultTaxRate)
     {
         ProviderKey = providerKey.Trim().ToLowerInvariant(); Endpoint = endpoint.Trim();

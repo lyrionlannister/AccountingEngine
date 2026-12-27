@@ -85,6 +85,8 @@ public sealed class InvoicingController(FiscalDocumentsService invoicing) : Cont
 
     private ObjectResult NotFoundProblem(string title) => new(new ProblemDetails
     {
-        Status = StatusCodes.Status404NotFound, Title = title
-    }) { StatusCode = StatusCodes.Status404NotFound };
+        Status = StatusCodes.Status404NotFound,
+        Title = title
+    })
+    { StatusCode = StatusCodes.Status404NotFound };
 }

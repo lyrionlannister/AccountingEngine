@@ -64,14 +64,14 @@ public sealed class AuthController : ControllerBase
         IReadOnlyList<string>? RecoveryCodes = null);
 
     public sealed record MfaVerifyBody(
-        [Required] [MaxLength(500)] string Challenge,
-        [Required] [MaxLength(32)] string Code);
+        [Required][MaxLength(500)] string Challenge,
+        [Required][MaxLength(32)] string Code);
 
-    public sealed record MfaEnrollStartBody([Required] [MaxLength(500)] string Challenge);
+    public sealed record MfaEnrollStartBody([Required][MaxLength(500)] string Challenge);
 
     public sealed record MfaEnrollStartResponse(string Secret, string OtpAuthUri);
 
-    public sealed record MfaCodeBody([Required] [MaxLength(32)] string Code);
+    public sealed record MfaCodeBody([Required][MaxLength(32)] string Code);
 
     [HttpPost("login")]
     [AllowAnonymous]

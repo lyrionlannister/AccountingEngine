@@ -24,7 +24,7 @@ public sealed class AccountingPeriodsController(
     AccountingPeriodsService accountingPeriodsQuery) : ControllerBase
 {
     public sealed record RequestReopenBody(
-        [Required(ErrorMessage = "El motivo es obligatorio.")] [MaxLength(1000)] string Reason);
+        [Required(ErrorMessage = "El motivo es obligatorio.")][MaxLength(1000)] string Reason);
 
     [HttpGet]
     public async Task<ActionResult<PagedResult<AccountingPeriodDto>>> Get(

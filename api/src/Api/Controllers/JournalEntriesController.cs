@@ -63,7 +63,7 @@ public sealed class JournalEntriesController(
         Guid AccountPublicId,
         Guid? CostCenterPublicId,
         Guid? PartyPublicId,
-        [Required(ErrorMessage = "El código de moneda es obligatorio.")] [StringLength(3, MinimumLength = 3)] string CurrencyCode,
+        [Required(ErrorMessage = "El código de moneda es obligatorio.")][StringLength(3, MinimumLength = 3)] string CurrencyCode,
         decimal DebitAmount,
         decimal CreditAmount,
         [MaxLength(500)] string? Description = null);
@@ -72,7 +72,7 @@ public sealed class JournalEntriesController(
         Guid VoucherTypePublicId,
         Guid AccountingPeriodPublicId,
         DateOnly EntryDate,
-        [Required(ErrorMessage = "La descripción es obligatoria.")] [MaxLength(500)] string Description,
+        [Required(ErrorMessage = "La descripción es obligatoria.")][MaxLength(500)] string Description,
         [Required(ErrorMessage = "El asiento debe tener al menos una línea.")]
         [MinLength(1, ErrorMessage = "El asiento debe tener al menos una línea.")]
         [MaxLength(1000, ErrorMessage = "El asiento admite hasta 1000 líneas.")]
@@ -83,7 +83,7 @@ public sealed class JournalEntriesController(
 
     public sealed record ReverseJournalEntryBody(
         DateOnly EntryDate,
-        [Required(ErrorMessage = "La descripción es obligatoria.")] [MaxLength(500)] string Description);
+        [Required(ErrorMessage = "La descripción es obligatoria.")][MaxLength(500)] string Description);
 
     private sealed class ReferenceNotFoundException(string referenceKind) : Exception
     {

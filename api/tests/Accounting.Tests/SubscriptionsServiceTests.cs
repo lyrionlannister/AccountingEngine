@@ -88,8 +88,11 @@ public class SubscriptionsServiceTests
         },
         Wompi = new WompiOptions
         {
-            Environment = "sandbox", PublicKey = "pub_test_x", PrivateKey = "prv_test_x",
-            EventsSecret = "test_events_secret", IntegritySecret = "test_integrity_secret"
+            Environment = "sandbox",
+            PublicKey = "pub_test_x",
+            PrivateKey = "prv_test_x",
+            EventsSecret = "test_events_secret",
+            IntegritySecret = "test_integrity_secret"
         }
     };
 

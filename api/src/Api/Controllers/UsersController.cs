@@ -86,13 +86,13 @@ public sealed class UsersController : ControllerBase
         bool SessionStarted = false,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AccessToken = null);
 
-    public sealed record TokenBody([Required] [MaxLength(200)] string Token);
+    public sealed record TokenBody([Required][MaxLength(200)] string Token);
 
     public sealed record EmailBody(
-        [Required] [EmailAddress] [MaxLength(320)] string Email);
+        [Required][EmailAddress][MaxLength(320)] string Email);
 
     public sealed record ResetPasswordBody(
-        [Required] [MaxLength(200)] string Token,
+        [Required][MaxLength(200)] string Token,
         [Required]
         [MinLength(PasswordPolicy.MinLength, ErrorMessage = "La contraseña debe tener al menos 12 caracteres.")]
         [MaxLength(PasswordPolicy.MaxLength)]

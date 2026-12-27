@@ -45,11 +45,20 @@ public sealed class Reminder
         _ = ResolveTimeZone(timeZoneId);
         return new Reminder
         {
-            CompanyId = companyId, OwnerUserId = ownerUserId, AssignedUserId = assignedUserId,
-            Title = title.Trim(), Detail = string.IsNullOrWhiteSpace(detail) ? null : detail.Trim(),
-            DueAtUtc = dueAtUtc.ToUniversalTime(), TimeZoneId = timeZoneId.Trim(), Recurrence = recurrence,
-            Status = ReminderStatus.Scheduled, Urgent = urgent, Source = source,
-            SeriesId = seriesId ?? Guid.NewGuid(), CreatedAt = now, UpdatedAt = now
+            CompanyId = companyId,
+            OwnerUserId = ownerUserId,
+            AssignedUserId = assignedUserId,
+            Title = title.Trim(),
+            Detail = string.IsNullOrWhiteSpace(detail) ? null : detail.Trim(),
+            DueAtUtc = dueAtUtc.ToUniversalTime(),
+            TimeZoneId = timeZoneId.Trim(),
+            Recurrence = recurrence,
+            Status = ReminderStatus.Scheduled,
+            Urgent = urgent,
+            Source = source,
+            SeriesId = seriesId ?? Guid.NewGuid(),
+            CreatedAt = now,
+            UpdatedAt = now
         };
     }
 
@@ -146,12 +155,16 @@ public sealed class UserNotification
 
     public static UserNotification Create(long companyId, long userId, NotificationKind kind, string title,
         string? body, string? link, string dedupeKey, DateTimeOffset now) => new()
-    {
-        CompanyId = companyId, UserId = userId, Kind = kind, Title = title.Trim(),
-        Body = string.IsNullOrWhiteSpace(body) ? null : body.Trim(),
-        Link = string.IsNullOrWhiteSpace(link) ? null : link.Trim(),
-        DedupeKey = dedupeKey.Trim(), CreatedAt = now
-    };
+        {
+            CompanyId = companyId,
+            UserId = userId,
+            Kind = kind,
+            Title = title.Trim(),
+            Body = string.IsNullOrWhiteSpace(body) ? null : body.Trim(),
+            Link = string.IsNullOrWhiteSpace(link) ? null : link.Trim(),
+            DedupeKey = dedupeKey.Trim(),
+            CreatedAt = now
+        };
 
     public void MarkRead(DateTimeOffset now)
     {
@@ -180,7 +193,10 @@ public sealed class NotificationPreference
         _ = Reminder.ResolveTimeZone(timeZoneId);
         return new NotificationPreference
         {
-            CompanyId = companyId, UserId = userId, TimeZoneId = timeZoneId.Trim(), UpdatedAt = now
+            CompanyId = companyId,
+            UserId = userId,
+            TimeZoneId = timeZoneId.Trim(),
+            UpdatedAt = now
         };
     }
 

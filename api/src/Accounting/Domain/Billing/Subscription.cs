@@ -51,13 +51,20 @@ public sealed class Subscription
         ValidatePlan(price, periodMonths);
         var subscription = new Subscription
         {
-            CompanyId = companyId, CountryCode = countryCode, CurrencyCode = currencyCode,
-            PlanKey = planKey.Trim(), PlanName = planName.Trim(), Price = price, PeriodMonths = periodMonths,
+            CompanyId = companyId,
+            CountryCode = countryCode,
+            CurrencyCode = currencyCode,
+            PlanKey = planKey.Trim(),
+            PlanName = planName.Trim(),
+            Price = price,
+            PeriodMonths = periodMonths,
             Status = trialDays > 0 ? SubscriptionStatus.Trial : SubscriptionStatus.Grace,
-            ProviderKey = providerKey, ProviderEnvironment = providerEnvironment,
+            ProviderKey = providerKey,
+            ProviderEnvironment = providerEnvironment,
             TrialEndsAt = trialDays > 0 ? now.AddDays(trialDays) : null,
             NextChargeAt = trialDays > 0 ? now.AddDays(trialDays) : now,
-            CreatedAt = now, UpdatedAt = now
+            CreatedAt = now,
+            UpdatedAt = now
         };
         subscription.RecordEvent("created", actor, planKey, now);
         return subscription;
@@ -199,8 +206,12 @@ public sealed class SubscriptionCharge
         if (amount <= 0) throw new ArgumentException("El monto del cobro debe ser mayor que cero.", nameof(amount));
         return new SubscriptionCharge
         {
-            CompanyId = companyId, SubscriptionId = subscriptionId, Reference = reference.Trim(),
-            Amount = amount, CurrencyCode = currencyCode, Status = SubscriptionChargeStatus.Pending,
+            CompanyId = companyId,
+            SubscriptionId = subscriptionId,
+            Reference = reference.Trim(),
+            Amount = amount,
+            CurrencyCode = currencyCode,
+            Status = SubscriptionChargeStatus.Pending,
             CreatedAt = now
         };
     }
@@ -264,7 +275,12 @@ public sealed class PaymentWebhookEvent
         string? transactionId, string? reference, string outcome, DateTimeOffset now) =>
         new()
         {
-            ProviderKey = providerKey, Environment = environment, EventKey = eventKey,
-            TransactionId = transactionId, Reference = reference, Outcome = outcome, ReceivedAt = now
+            ProviderKey = providerKey,
+            Environment = environment,
+            EventKey = eventKey,
+            TransactionId = transactionId,
+            Reference = reference,
+            Outcome = outcome,
+            ReceivedAt = now
         };
 }

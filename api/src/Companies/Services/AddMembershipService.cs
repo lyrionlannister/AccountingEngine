@@ -19,6 +19,6 @@ public sealed class AddMembershipService
         var membership = Membership.Create(request.TargetUserId, request.CompanyId, request.Role, DateTimeOffset.UtcNow);
         await _memberships.AddAsync(membership, cancellationToken);
 
-        return new AddMembershipResult(membership.Id, membership.PublicId, membership.UserId, membership.CompanyId, membership.Role);
+        return new AddMembershipResult(membership.PublicId, membership.Role);
     }
 }

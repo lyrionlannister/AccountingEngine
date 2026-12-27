@@ -38,4 +38,60 @@ public sealed class UserRepository : IUserRepository
             throw new DuplicateEmailException(user.Email);
         }
     }
+
+    public async Task UpdateAsync(User user, CancellationToken cancellationToken)
+    {
+        _context.Users.Update(user);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task AddSecurityTokenAsync(UserSecurityToken token, CancellationToken cancellationToken)
+    {
+        _context.SecurityTokens.Add(token);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<UserSecurityToken?> FindSecurityTokenByHashAsync(string tokenHash, CancellationToken cancellationToken) =>
+        _context.SecurityTokens.FirstOrDefaultAsync(t => t.TokenHash == tokenHash, cancellationToken);
+
+    public async Task InvalidateSecurityTokensAsync(
+        long userId, string purpose, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var pending = await _context.SecurityTokens
+            .Where(t => t.UserId == userId && t.Purpose == purpose && t.UsedAt == null)
+            .ToListAsync(cancellationToken);
+
+        foreach (var token in pending)
+            token.MarkUsed(now);
+
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task SaveSecurityTokenAsync(UserSecurityToken token, CancellationToken cancellationToken)
+    {
+        _context.SecurityTokens.Update(token);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task ReplaceRecoveryCodesAsync(
+        long userId, IReadOnlyList<UserRecoveryCode> codes, CancellationToken cancellationToken)
+    {
+        var existing = await _context.RecoveryCodes
+            .Where(c => c.UserId == userId)
+            .ToListAsync(cancellationToken);
+        _context.RecoveryCodes.RemoveRange(existing);
+        _context.RecoveryCodes.AddRange(codes);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<UserRecoveryCode?> FindUnusedRecoveryCodeAsync(
+        long userId, string codeHash, CancellationToken cancellationToken) =>
+        _context.RecoveryCodes.FirstOrDefaultAsync(
+            c => c.UserId == userId && c.CodeHash == codeHash && c.UsedAt == null, cancellationToken);
+
+    public async Task SaveRecoveryCodeAsync(UserRecoveryCode code, CancellationToken cancellationToken)
+    {
+        _context.RecoveryCodes.Update(code);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
 }

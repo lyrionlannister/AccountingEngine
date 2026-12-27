@@ -12,7 +12,7 @@ public sealed class UsersRegisterErrorHandlingTests
     public UsersRegisterErrorHandlingTests(ApiTestEnvironment environment) => _environment = environment;
 
     [Fact]
-    public async Task Register_DuplicateEmail_Returns409()
+    public async Task Register_DuplicateEmail_ReturnsSameNeutral202()
     {
         using var factory = new AuthApiFactory(_environment);
         using var client = factory.CreateClient();
@@ -21,7 +21,7 @@ public sealed class UsersRegisterErrorHandlingTests
 
         var response = await client.PostAsJsonAsync("/api/users/register", body);
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
     }
 
     [Fact]

@@ -45,5 +45,5 @@ public sealed class RequestPeriodReopenService
     }
 
     internal static PeriodReopenRequestResult ToResult(PeriodReopenRequest request) =>
-        new(request.Id, request.PublicId, request.Status.ToString(), request.RequestedBy, request.RequestedAt, request.ResolvedBy, request.ResolvedAt, request.ResolutionNotes);
+        new(request.PublicId, request.Status.ToString(), request.RequestedBy, request.RequestedAt, request.ResolvedBy, request.ResolvedAt, request.ResolutionNotes);
 }

@@ -136,5 +136,5 @@ public sealed class PostJournalEntryService
     }
 
     internal static JournalEntryResult ToResult(JournalEntry entry) =>
-        new(entry.Id, entry.PublicId, entry.SequenceNumber, entry.Status.ToString(), entry.PostedAt);
+        new(entry.PublicId, entry.SequenceNumber, entry.Status.ToString(), entry.PostedAt);
 }

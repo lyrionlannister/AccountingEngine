@@ -29,7 +29,7 @@ public sealed class CompaniesController(CompaniesQueryService companies) : Contr
     [HttpGet("{companyPublicId:guid}")]
     public async Task<ActionResult<CompanyDto>> GetByPublicId(Guid companyPublicId, CancellationToken cancellationToken)
     {
-        var dto = await companies.GetByPublicIdAsync(companyPublicId, cancellationToken);
+        var dto = await companies.GetByPublicIdForUserAsync(UserIdFromToken(), companyPublicId, cancellationToken);
         return dto is null ? NotFoundProblem() : Ok(dto);
     }
 

@@ -12,7 +12,7 @@ public sealed class UsersRegisterEndpointTests
     public UsersRegisterEndpointTests(ApiTestEnvironment environment) => _environment = environment;
 
     [Fact]
-    public async Task Register_ValidBody_Returns201WithOnlyGuidIds()
+    public async Task Register_ValidBody_Returns202NeutralMessage()
     {
         using var factory = new AuthApiFactory(_environment);
         using var client = factory.CreateClient();
@@ -20,16 +20,10 @@ public sealed class UsersRegisterEndpointTests
         var response = await client.PostAsJsonAsync("/api/users/register", new UsersController.RegisterBody(
             "new-owner@acme.test", "s3cret-password", "Acme", "Acme MX", "MX"));
 
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<UsersController.RegisterResponse>();
         Assert.NotNull(body);
-        Assert.NotEqual(Guid.Empty, body!.OwnerPublicId);
-        Assert.NotEqual(Guid.Empty, body.TenantPublicId);
-        Assert.NotEqual(Guid.Empty, body.CompanyPublicId);
-        Assert.NotEqual(Guid.Empty, body.MembershipPublicId);
-
-        var raw = await response.Content.ReadAsStringAsync();
-        Assert.DoesNotContain("\"id\"", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.False(string.IsNullOrWhiteSpace(body!.Message));
     }
 
     [Theory]

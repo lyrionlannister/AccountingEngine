@@ -4,6 +4,7 @@ using Accounting.DTOs;
 using Accounting.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Shared;
 
 namespace Api.Controllers;
@@ -38,6 +39,7 @@ public sealed class AccountBalanceSnapshotsController(
     }
 
     [HttpPost("recalculation")]
+    [EnableRateLimiting("expensive")]
     public async Task<ActionResult<AccountBalanceSnapshotResult>> Recalculate(
         Guid periodPublicId, Guid accountPublicId, CancellationToken cancellationToken)
     {

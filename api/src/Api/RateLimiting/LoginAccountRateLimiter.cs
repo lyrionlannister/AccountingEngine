@@ -1,18 +1,56 @@
-using System.Threading.RateLimiting;
+using System.Collections.Concurrent;
 
 namespace Api.RateLimiting;
 
-public sealed class LoginAccountRateLimiter : IDisposable
+/// <summary>
+/// Límite por cuenta contando SOLO fallos (10 en 15 minutos): un login
+/// correcto no consume cupo ni se autobloquea, y el éxito limpia el contador.
+/// El límite por IP del middleware sigue contando todo intento.
+/// </summary>
+public sealed class LoginAccountRateLimiter
 {
-    private readonly PartitionedRateLimiter<string> _limiter = PartitionedRateLimiter.Create<string, string>(email =>
-        RateLimitPartition.GetFixedWindowLimiter(email, _ => new FixedWindowRateLimiterOptions
+    private const int MaxFailures = 10;
+    private static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
+
+    private readonly ConcurrentDictionary<string, Queue<DateTimeOffset>> _failures = new();
+
+    public bool IsBlocked(string email)
+    {
+        var queue = Prune(email);
+        return queue is not null && queue.Count >= MaxFailures;
+    }
+
+    public void RecordFailure(string email)
+    {
+        var key = Normalize(email);
+        var queue = _failures.GetOrAdd(key, _ => new Queue<DateTimeOffset>());
+        lock (queue)
         {
-            Window = TimeSpan.FromMinutes(15),
-            PermitLimit = 10,
-            QueueLimit = 0
-        }));
+            queue.Enqueue(DateTimeOffset.UtcNow);
+            PruneLocked(queue);
+        }
+    }
 
-    public bool TryAcquire(string email) => _limiter.AttemptAcquire(email.Trim().ToLowerInvariant()).IsAcquired;
+    public void RecordSuccess(string email) => _failures.TryRemove(Normalize(email), out _);
 
-    public void Dispose() => _limiter.Dispose();
+    private Queue<DateTimeOffset>? Prune(string email)
+    {
+        if (!_failures.TryGetValue(Normalize(email), out var queue))
+            return null;
+
+        lock (queue)
+        {
+            PruneLocked(queue);
+            return queue;
+        }
+    }
+
+    private static void PruneLocked(Queue<DateTimeOffset> queue)
+    {
+        var cutoff = DateTimeOffset.UtcNow.Subtract(Window);
+        while (queue.Count > 0 && queue.Peek() < cutoff)
+            queue.Dequeue();
+    }
+
+    private static string Normalize(string email) => email.Trim().ToLowerInvariant();
 }

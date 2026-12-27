@@ -53,6 +53,29 @@ namespace Auth.Persistence.Migrations
 
                     b.ToTable("sesiones_usuario", (string)null);
                 });
+
+            modelBuilder.Entity("Auth.Domain.RevokedSession", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("sesion_id");
+
+                    b.Property<DateTimeOffset>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revocada_en");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("SessionId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("sesiones_revocadas", (string)null);
+                });
+
 #pragma warning restore 612, 618
         }
     }

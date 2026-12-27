@@ -12,7 +12,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddAuthModule(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("Default")
+        var connectionString = configuration.GetConnectionString("Auth") ?? configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("Missing connection string 'Default'.");
 
         services.AddDbContext<AuthDbContext>(options => options.UseNpgsql(connectionString));
@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<PostgresSessionFallbackStore>();
         services.AddScoped<ISessionStore, FailoverSessionStore>();
 
+        services.AddSingleton<MfaChallengeService>();
         services.AddScoped<LoginService>();
         services.AddScoped<LogoutService>();
 

@@ -1,5 +1,7 @@
 using Accounting.Domain;
+using Accounting.Domain.Billing;
 using Accounting.Domain.Invoicing;
+using Accounting.Domain.Notifications;
 using Accounting.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Shared;
@@ -36,6 +38,13 @@ public sealed class AppDbContext : DbContext
     public DbSet<AuditTrailEntry> AuditTrailEntries => Set<AuditTrailEntry>();
     public DbSet<FiscalDocument> FiscalDocuments => Set<FiscalDocument>();
     public DbSet<CompanyInvoicingConfiguration> CompanyInvoicingConfigurations => Set<CompanyInvoicingConfiguration>();
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<SubscriptionCharge> SubscriptionCharges => Set<SubscriptionCharge>();
+    public DbSet<SubscriptionEvent> SubscriptionEvents => Set<SubscriptionEvent>();
+    public DbSet<PaymentWebhookEvent> PaymentWebhookEvents => Set<PaymentWebhookEvent>();
+    public DbSet<Reminder> Reminders => Set<Reminder>();
+    public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -6,10 +6,11 @@ using Shared;
 
 namespace Accounting.Tests;
 
-internal sealed class FakeCurrentCompanyContext(long companyId = 1, string role = "Admin", string countryCode = "MX")
+internal sealed class FakeCurrentCompanyContext(long companyId = 1, string role = "Admin", string countryCode = "MX", long userId = 10)
     : ICurrentCompanyContext
 {
     public long CompanyId => companyId;
+    public long UserId => userId;
     public string Role => role;
     public string CountryCode => countryCode;
     public string BaseCurrencyCode => CompanyCountry.BaseCurrencyCodeFor(countryCode);

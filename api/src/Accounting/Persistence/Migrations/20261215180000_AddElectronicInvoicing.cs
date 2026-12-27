@@ -1,3 +1,5 @@
+using Accounting.Persistence;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -5,6 +7,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Accounting.Persistence.Migrations
 {
     /// <summary>Facturación electrónica por interfaces: documentos fiscales, líneas, eventos y configuración por empresa.</summary>
+    [DbContext(typeof(AppDbContext))]
+    [Migration("20261215180000_AddElectronicInvoicing")]
     public partial class AddElectronicInvoicing : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -93,6 +97,8 @@ namespace Accounting.Persistence.Migrations
                 },
                 constraints: table => table.PrimaryKey("PK_configuracion_facturacion_empresa", x => x.id));
 
+            migrationBuilder.CreateIndex("IX_eventos_documento_fiscal_documento_fiscal_id", "eventos_documento_fiscal", "documento_fiscal_id");
+            migrationBuilder.CreateIndex("IX_lineas_documento_fiscal_documento_fiscal_id", "lineas_documento_fiscal", "documento_fiscal_id");
             migrationBuilder.CreateIndex("IX_documentos_fiscales_id_publico", "documentos_fiscales", "id_publico", unique: true);
             migrationBuilder.CreateIndex("IX_documentos_fiscales_empresa_id_clave_idempotencia", "documentos_fiscales",
                 new[] { "empresa_id", "clave_idempotencia" }, unique: true);

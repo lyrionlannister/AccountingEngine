@@ -82,7 +82,7 @@ const parseBody = (text: string): { ok: true; data: unknown } | { ok: false } =>
  * (REQUEST_TIMEOUT_MS) o una respuesta que no es JSON. La única excepción es la cancelación pedida por quien llama
  * (`signal`), que se propaga tal cual para que nadie la muestre como error.
  */
-const request = async <TResponse>(method: 'GET' | 'POST', path: string, options: RequestOptions): Promise<TResponse> => {
+const request = async <TResponse>(method: 'GET' | 'POST' | 'PUT', path: string, options: RequestOptions): Promise<TResponse> => {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (options.accessToken) headers.Authorization = `Bearer ${options.accessToken}`
 
@@ -144,6 +144,9 @@ export const getJson = <TResponse>(path: string, accessToken: string, signal?: A
 
 export const postJson = <TResponse>(path: string, body?: unknown, accessToken?: string): Promise<TResponse> =>
   request<TResponse>('POST', path, { body, accessToken })
+
+export const putJson = <TResponse>(path: string, body?: unknown, accessToken?: string): Promise<TResponse> =>
+  request<TResponse>('PUT', path, { body, accessToken })
 
 export const firstFieldError = (fieldErrors: Record<string, string[]>, field: string): string | undefined => {
   const key = Object.keys(fieldErrors).find((k) => k.toLowerCase() === field.toLowerCase())

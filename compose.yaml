@@ -42,6 +42,11 @@ services:
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=motor_contable_app;Password=${ACCOUNTING_APP_DB_PASSWORD}
       ConnectionStrings__Redis: redis:6379,password=${REDIS_PASSWORD}
       Jwt__SigningKey: ${JWT_SIGNING_KEY}
+      Billing__Wompi__Environment: ${WOMPI_ENVIRONMENT:-sandbox}
+      Billing__Wompi__PublicKey: ${WOMPI_PUBLIC_KEY:-}
+      Billing__Wompi__PrivateKey: ${WOMPI_PRIVATE_KEY:-}
+      Billing__Wompi__EventsSecret: ${WOMPI_EVENTS_SECRET:-}
+      Billing__Wompi__IntegritySecret: ${WOMPI_INTEGRITY_SECRET:-}
       PlatformAdmin__Email: ${PLATFORM_ADMIN_EMAIL}
       PlatformAdmin__Password: ${PLATFORM_ADMIN_PASSWORD}
     depends_on:

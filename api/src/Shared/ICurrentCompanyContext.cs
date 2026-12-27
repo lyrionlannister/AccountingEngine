@@ -8,6 +8,9 @@ public interface ICurrentCompanyContext
 {
     long CompanyId { get; }
 
+    /// <summary>Usuario autenticado de la petición (0 en contextos de sistema sin usuario).</summary>
+    long UserId => 0;
+
     string Role { get; }
 
     string CountryCode { get; }

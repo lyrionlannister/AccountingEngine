@@ -2,6 +2,7 @@ using Companies.Domain;
 using Companies.Domain.Enums;
 using Companies.DTOs;
 using Microsoft.Extensions.Configuration;
+using Shared.Auditing;
 using Users.DTOs;
 using Users.Services;
 
@@ -11,17 +12,20 @@ public sealed class RegisterTenantWithOwnerService
 {
     private readonly ITenantRepository _tenants;
     private readonly IUserRepositoryFactory _userRepositoryFactory;
+    private readonly ISystemAuditWriter _audit;
     private readonly AccountSecurityService? _accountSecurity;
     private readonly IConfiguration? _configuration;
 
     public RegisterTenantWithOwnerService(
         ITenantRepository tenants,
         IUserRepositoryFactory userRepositoryFactory,
+        ISystemAuditWriter audit,
         AccountSecurityService? accountSecurity = null,
         IConfiguration? configuration = null)
     {
         _tenants = tenants;
         _userRepositoryFactory = userRepositoryFactory;
+        _audit = audit;
         _accountSecurity = accountSecurity;
         _configuration = configuration;
     }
@@ -48,12 +52,17 @@ public sealed class RegisterTenantWithOwnerService
             },
             createTenant: () => Tenant.Create(request.TenantName),
             createCompany: tenantId => Company.Create(
-                tenantId, request.CompanyName, countryCode,
-                isActive: !requireVerification),
+                tenantId, request.CompanyName, countryCode, isActive: !requireVerification),
             createMembership: companyId => Membership.Create(
                 ownerUserId, companyId, CompanyMembershipRole.Admin, DateTimeOffset.UtcNow,
                 isActive: !requireVerification),
-            cancellationToken);
+            cancellationToken,
+            // Si la auditoría falla, el alta completa se revierte: no hay cuentas sin su evento de registro.
+            beforeCommit: (connection, transaction, companyId, ct) => _audit.WriteAsync(
+                new SystemAuditEvent(
+                    SystemAuditEventType.UserRegistered, ownerUserId, request.Email, ownerUserId, request.Email, companyId, request.Ip,
+                    new Dictionary<string, string> { ["empresa"] = request.CompanyName, ["grupo"] = request.TenantName }),
+                connection, transaction, ct));
 
         // Post-commit: nunca enviar el correo dentro de la transacción.
         if (_accountSecurity is not null)

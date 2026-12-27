@@ -29,8 +29,7 @@ public sealed class RedisUnavailableAtStartupTests : IClassFixture<RedisUnavaila
         var response = await client.PostAsJsonAsync("/api/auth/login", new AuthController.LoginBody(email, "s3cret-password"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<AuthController.LoginResponse>();
-        Assert.NotNull(body?.AccessToken);
+        Assert.Contains(response.Headers.GetValues("Set-Cookie"), c => c.StartsWith("ae_access=", StringComparison.Ordinal));
     }
 
     public sealed class Factory : WebApplicationFactory<Program>

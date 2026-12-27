@@ -31,15 +31,15 @@ public sealed class ActivateAfterEmailVerificationService
         var memberships = await _memberships.ListByUserAsync(userId.Value, cancellationToken);
         foreach (var membership in memberships.Where(m => !m.IsActive))
         {
+            // Solo el alta pendiente (empresa también inactiva): una membresía revocada no se recupera verificando.
+            var company = await _companies.FindByIdAsync(membership.CompanyId, cancellationToken);
+            if (company is null || company.IsActive)
+                continue;
+
             membership.Activate();
             await _memberships.SaveAsync(membership, cancellationToken);
-
-            var company = await _companies.FindByIdAsync(membership.CompanyId, cancellationToken);
-            if (company is not null && !company.IsActive)
-            {
-                company.Activate();
-                await _companies.SaveAsync(company, cancellationToken);
-            }
+            company.Activate();
+            await _companies.SaveAsync(company, cancellationToken);
         }
 
         return true;

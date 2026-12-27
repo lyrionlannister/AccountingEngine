@@ -24,7 +24,7 @@ type Paged = { items: FiscalDocument[]; totalItems: number }
 /** Facturación electrónica con terminología por país: MX factura/CFDI/UUID, CO factura electrónica/CUFE. */
 export const InvoicingPage = () => {
   const { company } = useActiveCompany()
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const [busy, setBusy] = useState<string | null>(null)
   const { data, error, loading, reload } = useApiQuery<Paged>('/invoicing/documents?page=1&pageSize=50')
 
@@ -35,11 +35,11 @@ export const InvoicingPage = () => {
   const cancelLabel = isColombia ? 'Anular (nota crédito)' : 'Cancelar CFDI'
 
   const act = async (doc: FiscalDocument, action: 'emit' | 'cancel') => {
-    if (!accessToken || !activeCompany) return
+    if (!activeCompany) return
     setBusy(doc.publicId)
     try {
       const path = `/companies/${activeCompany.companyPublicId}/invoicing/documents/${doc.publicId}/${action}`
-      await postJson(path, action === 'cancel' ? { reason: 'Anulación solicitada por el usuario' } : undefined, accessToken)
+      await postJson(path, action === 'cancel' ? { reason: 'Anulación solicitada por el usuario' } : undefined)
       reload()
     } finally {
       setBusy(null)

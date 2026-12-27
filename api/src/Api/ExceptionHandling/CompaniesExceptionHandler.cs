@@ -25,7 +25,7 @@ public sealed class CompaniesExceptionHandler(ILogger<CompaniesExceptionHandler>
             MembershipTargetUserNotFoundException => (
                 StatusCodes.Status404NotFound,
                 "Usuario no encontrado",
-                "No hay un usuario registrado con ese correo o identificador."),
+                "No hay un usuario registrado y verificado con ese correo o identificador."),
             NoAdminTenantException => (
                 StatusCodes.Status403Forbidden,
                 "Se requiere ser Admin de una empresa",
@@ -38,10 +38,14 @@ public sealed class CompaniesExceptionHandler(ILogger<CompaniesExceptionHandler>
                 StatusCodes.Status404NotFound,
                 "Empresa no encontrada",
                 "No tienes una membresía activa en esta empresa."),
-            MembershipTargetNotFoundException => (
+            CompanyMemberNotFoundException => (
                 StatusCodes.Status404NotFound,
-                "No encontrado",
-                "La cuenta o membresía no existe o no está verificada."),
+                "Miembro no encontrado",
+                "Esa membresía no existe o ya fue revocada."),
+            LastCompanyAdminException => (
+                StatusCodes.Status409Conflict,
+                "Operación no permitida",
+                "La empresa no puede quedarse sin administrador."),
             MembershipRuleException rule => (
                 StatusCodes.Status409Conflict,
                 "Operación no permitida",

@@ -31,7 +31,7 @@ const Panel = ({ title, children }: { title: string; children: React.ReactNode }
 /** Recordatorios propios y asignados, con preferencias de horas silenciosas. */
 export const RemindersPage = () => {
   const { company } = useActiveCompany()
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const { data, error, loading, reload } = useApiQuery<Reminder[]>('/reminders')
   const [title, setTitle] = useState('')
   const [detail, setDetail] = useState('')
@@ -50,14 +50,14 @@ export const RemindersPage = () => {
   const groups = groupReminders(data ?? [])
 
   useEffect(() => {
-    if (!base || !accessToken) return
-    getJson<NotificationPreference>(`${base}/notifications/preferences`, accessToken)
+    if (!base) return
+    getJson<NotificationPreference>(`${base}/notifications/preferences`)
       .then(setPreference)
       .catch(() => undefined)
     if (isAdmin(activeCompany)) {
-      getJson<CompanyMember[]>(`${base}/memberships`, accessToken).then(setMembers).catch(() => undefined)
+      getJson<CompanyMember[]>(`${base}/memberships`).then(setMembers).catch(() => undefined)
     }
-  }, [base, accessToken, activeCompany])
+  }, [base, activeCompany])
 
   const run = async (action: () => Promise<unknown>, ok: string) => {
     setBusy(true); setFormError(null); setMessage(null)
@@ -73,7 +73,7 @@ export const RemindersPage = () => {
   }
 
   const submit = () => {
-    if (!base || !accessToken || !title.trim() || !dueLocal) return
+    if (!base || !title.trim() || !dueLocal) return
     const body = {
       title: title.trim(),
       detail: detail.trim() || null,
@@ -84,8 +84,8 @@ export const RemindersPage = () => {
       assignedUserPublicId: assignee || null,
     }
     void run(async () => {
-      if (editing) await putJson(`${base}/reminders/${editing.publicId}`, body, accessToken)
-      else await postJson(`${base}/reminders`, body, accessToken)
+      if (editing) await putJson(`${base}/reminders/${editing.publicId}`, body)
+      else await postJson(`${base}/reminders`, body)
       setTitle(''); setDetail(''); setDueLocal(''); setRecurrence('None'); setUrgent(false); setAssignee(''); setEditing(null)
     }, editing ? 'Recordatorio actualizado.' : 'Recordatorio creado.')
   }
@@ -100,13 +100,13 @@ export const RemindersPage = () => {
   }
 
   const action = (reminder: Reminder, name: string, body?: unknown) => {
-    if (!base || !accessToken) return
-    void run(() => postJson(`${base}/reminders/${reminder.publicId}/${name}`, body, accessToken), 'Listo.')
+    if (!base) return
+    void run(() => postJson(`${base}/reminders/${reminder.publicId}/${name}`, body), 'Listo.')
   }
 
   const savePreference = () => {
-    if (!base || !accessToken || !preference) return
-    void run(() => putJson(`${base}/notifications/preferences`, preference, accessToken), 'Preferencias guardadas.')
+    if (!base || !preference) return
+    void run(() => putJson(`${base}/notifications/preferences`, preference), 'Preferencias guardadas.')
   }
 
   const renderList = (items: Reminder[], empty: string) => (

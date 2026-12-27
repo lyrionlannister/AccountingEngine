@@ -1,10 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text.Json.Serialization;
 using Accounting.Services;
 using Api.Contracts;
-using Companies.Domain.Enums;
 using Companies.DTOs;
 using Companies.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -20,8 +18,6 @@ namespace Api.Controllers;
 public sealed class CompaniesController(
     CompaniesQueryService companies,
     CreateAdditionalCompanyService createAdditionalCompany,
-    InviteMembershipService inviteMembership,
-    ListCompanyMembersService listMembers,
     ChartOfAccountsTemplateService chartTemplate,
     CurrentCompanyContext currentCompany) : ControllerBase
 {
@@ -71,40 +67,6 @@ public sealed class CompaniesController(
     {
         var dto = await companies.GetByPublicIdForUserAsync(UserIdFromToken(), companyPublicId, cancellationToken);
         return dto is null ? NotFoundProblem() : Ok(dto);
-    }
-
-    public sealed record InviteMembershipBody(
-        string? Email,
-        Guid? UserPublicId,
-        [Required(ErrorMessage = "El rol es obligatorio.")]
-        [EnumDataType(typeof(CompanyMembershipRole), ErrorMessage = "El rol no es válido.")]
-        [property: JsonConverter(typeof(JsonStringEnumConverter<CompanyMembershipRole>))]
-        CompanyMembershipRole? Role);
-
-    /// <summary>Miembros activos de la empresa. Solo rol Admin.</summary>
-    [HttpGet("{companyPublicId:guid}/memberships")]
-    public async Task<ActionResult<IReadOnlyList<CompanyMemberDto>>> GetMemberships(CancellationToken cancellationToken) =>
-        Ok(await listMembers.ListAsync(UserIdFromToken(), currentCompany.CompanyId, cancellationToken));
-
-    /// <summary>
-    /// Invita a la empresa a un usuario ya registrado, por correo o por su PublicId, con el rol indicado.
-    /// Solo rol Admin. Si ya era miembro activo responde 409; si su membresía estaba revocada, la reactiva.
-    /// </summary>
-    [HttpPost("{companyPublicId:guid}/memberships")]
-    public async Task<ActionResult<CompanyMemberDto>> PostMembership(
-        [FromBody] InviteMembershipBody body, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(body.Email) && body.UserPublicId is null)
-        {
-            ModelState.AddModelError(nameof(body.Email), "Indica el correo o el identificador del usuario a invitar.");
-            return ValidationProblem(ModelState);
-        }
-
-        var member = await inviteMembership.InviteAsync(new InviteMembershipRequest(
-            UserIdFromToken(), currentCompany.CompanyId, body.Email, body.UserPublicId, body.Role!.Value),
-            cancellationToken);
-
-        return StatusCode(StatusCodes.Status201Created, member);
     }
 
     private long UserIdFromToken() => long.Parse(User.FindFirstValue(JwtRegisteredClaimNames.Sub)!);

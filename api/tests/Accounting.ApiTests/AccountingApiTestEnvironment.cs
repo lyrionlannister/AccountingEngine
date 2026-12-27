@@ -112,6 +112,14 @@ public sealed class AccountingApiFactory : WebApplicationFactory<Program>
         builder.ConfigureServices(services =>
             services.AddTransient<IStartupFilter, FakeRemoteIpStartupFilter>());
 
+    // Estas pruebas se autentican con header Bearer, como el cliente de escritorio:
+    // el login solo devuelve el token en el cuerpo cuando la petición se identifica así.
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.DefaultRequestHeaders.Add("X-Client", "desktop");
+    }
+
     private sealed class FakeRemoteIpStartupFilter : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>

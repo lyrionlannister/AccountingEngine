@@ -59,10 +59,16 @@ builder.Services
         {
             OnMessageReceived = context =>
             {
-                // Solo ticket efímero de hub (60 s, scope=hub); nunca el JWT de acceso.
+                // Ticket efímero de hub (60 s, scope=hub): lo único que se acepta por query string.
                 var ticket = context.Request.Query["ticket"];
                 if (!string.IsNullOrEmpty(ticket) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
                     context.Token = ticket;
+                // El header Authorization (escritorio) tiene prioridad; el navegador usa la cookie HttpOnly.
+                // El JWT de acceso nunca se acepta en la query string: quedaría en logs de proxies.
+                else if (string.IsNullOrEmpty(context.Request.Headers.Authorization)
+                    && context.Request.Cookies.TryGetValue(AuthCookie.Name, out var cookieToken)
+                    && !string.IsNullOrEmpty(cookieToken))
+                    context.Token = cookieToken;
 
                 return Task.CompletedTask;
             }
@@ -178,6 +184,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseMiddleware<OriginCheckMiddleware>();
 app.UseRateLimiter();
 
 app.UseAuthentication();

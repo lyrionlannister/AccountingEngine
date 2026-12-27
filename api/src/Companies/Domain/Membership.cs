@@ -37,11 +37,20 @@ public sealed class Membership
 
     public void Activate() => IsActive = true;
 
-    public void ChangeRole(CompanyMembershipRole role) => Role = role;
+    public void ChangeRole(CompanyMembershipRole role)
+    {
+        if (!IsActive)
+            throw new InvalidOperationException("Cannot change the role of a revoked membership.");
 
-    /// <summary>Reactiva una membresía revocada con el rol nuevo (volver a invitar a la misma persona).</summary>
+        Role = role;
+    }
+
+    /// <summary>Vuelve a dar acceso a una membresía revocada (la fila es única por usuario y empresa).</summary>
     public void Reactivate(CompanyMembershipRole role, DateTimeOffset grantedAt)
     {
+        if (IsActive)
+            throw new InvalidOperationException("Membership is already active.");
+
         Role = role;
         IsActive = true;
         GrantedAt = grantedAt;

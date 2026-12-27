@@ -46,7 +46,8 @@ public sealed class TenantRepository : ITenantRepository
         Func<Tenant> createTenant,
         Func<long, Company> createCompany,
         Func<long, Membership> createMembership,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<DbConnection, DbTransaction, long, CancellationToken, Task>? beforeCommit = null)
     {
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
@@ -65,6 +66,10 @@ public sealed class TenantRepository : ITenantRepository
         var membership = createMembership(company.Id);
         _context.Memberships.Add(membership);
         await _context.SaveChangesAsync(cancellationToken);
+
+        // Lo que deba confirmarse junto con el alta (p. ej. su evento de auditoría) va en esta misma transacción.
+        if (beforeCommit is not null)
+            await beforeCommit(connection, dbTransaction, company.Id, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
 

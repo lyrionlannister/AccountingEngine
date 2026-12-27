@@ -1,15 +1,16 @@
 using Companies.Domain;
 using Companies.DTOs;
+using Shared.Auditing;
 
 namespace Companies.Services;
 
 public sealed class GrantPlatformAdministratorService
 {
     private readonly IPlatformAdministratorRepository _administrators;
-    private readonly ISecurityAuditWriter? _audit;
+    private readonly ISystemAuditWriter? _audit;
 
     public GrantPlatformAdministratorService(
-        IPlatformAdministratorRepository administrators, ISecurityAuditWriter? audit = null)
+        IPlatformAdministratorRepository administrators, ISystemAuditWriter? audit = null)
     {
         _administrators = administrators;
         _audit = audit;
@@ -25,8 +26,10 @@ public sealed class GrantPlatformAdministratorService
         await _administrators.AddAsync(administrator, cancellationToken);
         if (_audit is not null)
             await _audit.WriteAsync(
-                "platform_admin.granted", request.GrantedByUserId, request.TargetUserId,
-                null, null, null, cancellationToken);
+                new SystemAuditEvent(
+                    SystemAuditEventType.PlatformAdministratorGranted,
+                    request.GrantedByUserId, null, request.TargetUserId, null, null, null),
+                cancellationToken);
 
         return new GrantPlatformAdministratorResult(administrator.PublicId, administrator.GrantedAt);
     }

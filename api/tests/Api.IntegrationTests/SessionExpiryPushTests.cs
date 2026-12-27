@@ -26,6 +26,7 @@ public sealed class SessionExpiryPushTests : IClassFixture<AuthApiFactory>
             .RegisterAsync(new RegisterUserRequest(email, "s3cret-password"), CancellationToken.None);
 
         using var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Client", "desktop");
         var loginResponse = await client.PostAsJsonAsync(
             "/api/auth/login", new AuthController.LoginBody(email, "s3cret-password"));
         loginResponse.EnsureSuccessStatusCode();

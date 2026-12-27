@@ -8,6 +8,7 @@ public sealed class JwtTokenIssuer
 {
     public const string Issuer = "AccountingEngine.Api";
     public const string Audience = "AccountingEngine.Api";
+    public static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
 
     private readonly SymmetricSecurityKey _signingKey;
 
@@ -23,7 +24,7 @@ public sealed class JwtTokenIssuer
     }
 
     public string IssueAccessToken(long userId, Guid sessionId) =>
-        Issue(userId, sessionId, TimeSpan.FromHours(1), scope: null);
+        Issue(userId, sessionId, Lifetime, scope: null);
 
     /// <summary>Ticket efímero (60 s) solo para el hub de SignalR: si queda en un log, no sirve para la API.</summary>
     public string IssueHubTicket(long userId, Guid sessionId) =>

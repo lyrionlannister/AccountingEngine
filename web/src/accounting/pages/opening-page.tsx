@@ -35,7 +35,7 @@ import { unavailableAccountsMessage } from '../utils/unavailable-accounts-messag
  * siguientes arrastran los saldos solos. Solo se guarda si cuadra.
  */
 export const OpeningPage = () => {
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const { company, terms } = useActiveCompany()
   const { periods, loading: periodsLoading } = useCurrentPeriod()
   const admin = isAdmin(activeCompany)
@@ -82,14 +82,13 @@ export const OpeningPage = () => {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!canSubmit || !accessToken || !activeCompany || !effectivePeriod) return
+    if (!canSubmit || !activeCompany || !effectivePeriod) return
     setSubmitting(true)
     setError(null)
     try {
       const unavailable = await findUnavailableAccounts(
         activeCompany.companyPublicId,
         lines.map((l) => ({ publicId: l.accountPublicId, label: accountOptions.find((o) => o.value === l.accountPublicId)?.label ?? l.accountPublicId })),
-        accessToken,
       )
       if (unavailable.length > 0) {
         setError(
@@ -115,7 +114,6 @@ export const OpeningPage = () => {
             creditAmount: amountToCents(l.credit, company?.countryCode) / 100,
           })),
         },
-        accessToken,
       )
       setSubmitting(false)
       saved.reload()

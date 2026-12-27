@@ -25,7 +25,7 @@ import {
  */
 export const SubscriptionPage = () => {
   const { company } = useActiveCompany()
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const { data, error, loading, reload } = useApiQuery<BillingOverview>('/billing/overview')
   const [planKey, setPlanKey] = useState<string>('')
   const [email, setEmail] = useState('')
@@ -48,18 +48,18 @@ export const SubscriptionPage = () => {
   const selectedPlan = data?.plans.find((p) => p.key === (planKey || subscription?.planKey)) ?? data?.plans[0]
 
   useEffect(() => {
-    if (!isColombia || !accessToken || !activeCompany) return
-    getJson<CheckoutConfig>(`/companies/${activeCompany.companyPublicId}/billing/checkout-config`, accessToken)
+    if (!isColombia || !activeCompany) return
+    getJson<CheckoutConfig>(`/companies/${activeCompany.companyPublicId}/billing/checkout-config`)
       .then(setConfig)
       .catch((err: unknown) => setFormError(err instanceof ApiError ? err.message : 'No se pudo cargar la pasarela de pago.'))
-  }, [isColombia, accessToken, activeCompany])
+  }, [isColombia, activeCompany])
 
   useEffect(() => {
-    if (!polling || !accessToken || !activeCompany) return
+    if (!polling || !activeCompany) return
     const timer = window.setInterval(async () => {
       try {
         const result = await postJson<CheckoutResult>(
-          `/companies/${activeCompany.companyPublicId}/billing/payment-method/refresh`, undefined, accessToken)
+          `/companies/${activeCompany.companyPublicId}/billing/payment-method/refresh`)
         if (result.paymentSourceStatus !== 'PENDING') {
           setPolling(false)
           setThreeDsHtml(null)
@@ -73,10 +73,10 @@ export const SubscriptionPage = () => {
       }
     }, 3000)
     return () => window.clearInterval(timer)
-  }, [polling, accessToken, activeCompany, reload])
+  }, [polling, activeCompany, reload])
 
   const checkout = async () => {
-    if (!accessToken || !activeCompany || !config || !selectedPlan) return
+    if (!activeCompany || !config || !selectedPlan) return
     setBusy(true)
     setFormError(null)
     setMessage(null)
@@ -104,7 +104,6 @@ export const SubscriptionPage = () => {
           acceptanceToken: config.acceptanceToken,
           personalAuthToken: config.personalAuthToken,
         },
-        accessToken,
       )
       setCardNumber('')
       setCvc('')
@@ -122,14 +121,13 @@ export const SubscriptionPage = () => {
   }
 
   const act = async (action: 'charge-now' | 'cancel') => {
-    if (!accessToken || !activeCompany) return
+    if (!activeCompany) return
     setBusy(true)
     setFormError(null)
     try {
       await postJson(
         `/companies/${activeCompany.companyPublicId}/billing/${action}`,
         action === 'cancel' ? { atPeriodEnd: true } : undefined,
-        accessToken,
       )
       setMessage(action === 'cancel' ? 'Cancelación programada al fin del periodo.' : 'Cobro intentado; revisa el estado.')
       reload()

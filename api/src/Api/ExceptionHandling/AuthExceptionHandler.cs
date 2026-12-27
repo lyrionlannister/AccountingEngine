@@ -24,6 +24,10 @@ public sealed class AuthExceptionHandler(ILogger<AuthExceptionHandler> logger) :
                 StatusCodes.Status401Unauthorized,
                 "Código no válido",
                 (string?)"El código de verificación no es válido."),
+            SystemAuditAccessDeniedException => (
+                StatusCodes.Status403Forbidden,
+                "Sin acceso a esta auditoría",
+                "No tienes permiso para consultar esta auditoría del sistema."),
             _ => ((int?)null, (string?)null, (string?)null)
         };
 

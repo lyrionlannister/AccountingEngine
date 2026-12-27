@@ -1,6 +1,8 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using Api.Security;
 using Auth.Services;
+using Microsoft.AspNetCore.Authorization;
 using Users.Services;
 
 namespace Api.Middleware;
@@ -18,6 +20,11 @@ public sealed class SessionValidationMiddleware
 
     public async Task InvokeAsync(HttpContext context, ISessionStore sessions, IUserRepository users)
     {
+        // La cookie viaja también al login y al registro: si su sesión ya fue revocada, rechazarla aquí impediría volver
+        // a entrar hasta que venciera el JWT. Un endpoint anónimo atiende la petición como anónima.
+        if (context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            context.User = new ClaimsPrincipal(new ClaimsIdentity());
+
         if (context.User.Identity?.IsAuthenticated == true)
         {
             // Un ticket de hub no sirve para la API general.

@@ -12,19 +12,20 @@ import { useRevalidateOnFocus } from './use-revalidate-on-focus'
  * de ruta, así una respuesta tardía nunca pisa el estado de otra pantalla o de otra empresa.
  */
 export const useApiQuery = <T,>(path: string | null, options: ApiQueryOptions = {}): ApiQueryState<T> => {
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany, sessionExpired } = useAuth()
   const [result, setResult] = useState<ApiQueryResult<T> | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
 
   const companyPublicId = activeCompany?.companyPublicId
   const fullPath =
-    path === null || !accessToken ? null : options.global ? path : companyPublicId ? `/companies/${companyPublicId}${path}` : null
+    path === null ? null : options.global ? path : companyPublicId ? `/companies/${companyPublicId}${path}` : null
 
   useEffect(() => {
-    if (fullPath === null || !accessToken) return
+    // Con la sesión vencida no se consulta; al volver a entrar se repite la consulta.
+    if (fullPath === null || sessionExpired) return
 
     const controller = new AbortController()
-    getJson<T>(fullPath, accessToken, controller.signal)
+    getJson<T>(fullPath, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) setResult({ path: fullPath, reloadToken, data, error: null, loadedAt: Date.now() })
       })
@@ -35,7 +36,7 @@ export const useApiQuery = <T,>(path: string | null, options: ApiQueryOptions = 
       })
 
     return () => controller.abort()
-  }, [fullPath, accessToken, reloadToken])
+  }, [fullPath, sessionExpired, reloadToken])
 
   const reload = useCallback(() => setReloadToken((n) => n + 1), [])
 

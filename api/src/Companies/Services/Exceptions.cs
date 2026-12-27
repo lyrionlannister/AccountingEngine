@@ -24,14 +24,6 @@ public sealed class NotPlatformAdministratorException : Exception
     }
 }
 
-public sealed class MembershipTargetNotFoundException : Exception
-{
-    public MembershipTargetNotFoundException(string target)
-        : base($"No se encontró la cuenta o membresía '{target}'.")
-    {
-    }
-}
-
 public sealed class MembershipRuleException : Exception
 {
     public MembershipRuleException(string message) : base(message)
@@ -83,6 +75,22 @@ public sealed class AmbiguousTenantException : Exception
 {
     public AmbiguousTenantException(long userId)
         : base($"El usuario {userId} es Admin en varios tenants; indica la empresa de referencia para elegir el tenant.")
+    {
+    }
+}
+
+public sealed class CompanyMemberNotFoundException : Exception
+{
+    public CompanyMemberNotFoundException(Guid membershipPublicId, long companyId)
+        : base($"Membership {membershipPublicId} not found in company {companyId}.")
+    {
+    }
+}
+
+public sealed class LastCompanyAdminException : Exception
+{
+    public LastCompanyAdminException(long companyId)
+        : base($"Company {companyId} must keep at least one active admin.")
     {
     }
 }

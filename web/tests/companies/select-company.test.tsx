@@ -20,7 +20,7 @@ const renderApp = (path: string) =>
 const loginWith = async (memberships: unknown[]) => {
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue(new Response(JSON.stringify({ accessToken: 'token-123', memberships }), { status: 200 })),
+    vi.fn().mockImplementation(async () => new Response(JSON.stringify({ memberships }), { status: 200 })),
   )
   renderApp('/login')
   fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'owner@acme.test' } })
@@ -64,7 +64,7 @@ describe('Empresa activa', () => {
   })
 
   it('una ruta protegida sin empresa activa redirige al selector', () => {
-    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ accessToken: 't', memberships: [acme, beta], activeCompanyPublicId: null }))
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ memberships: [acme, beta], activeCompanyPublicId: null }))
 
     renderApp('/polizas')
 
@@ -72,7 +72,7 @@ describe('Empresa activa', () => {
   })
 
   it('"Cambiar empresa" vuelve al selector', async () => {
-    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ accessToken: 't', memberships: [acme, beta], activeCompanyPublicId: 'c-acme' }))
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ memberships: [acme, beta], activeCompanyPublicId: 'c-acme' }))
     renderApp('/panel')
 
     fireEvent.click(screen.getByRole('button', { name: 'Menú de usuario' }))

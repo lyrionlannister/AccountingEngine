@@ -10,7 +10,7 @@ import { formatDateTime } from '../utils/notification-format'
 
 /** Campana in-app: contador de no leídas, lista desplegable y marcar leídas. */
 export const NotificationBell = () => {
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const { company } = useActiveCompany()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -21,20 +21,20 @@ export const NotificationBell = () => {
   const base = activeCompany ? `/companies/${activeCompany.companyPublicId}/notifications` : null
 
   useEffect(() => {
-    if (!base || !accessToken) return
+    if (!base) return
     let cancelled = false
     const load = () => {
-      getJson<{ count: number }>(`${base}/unread-count`, accessToken)
+      getJson<{ count: number }>(`${base}/unread-count`)
         .then((r) => { if (!cancelled) setUnread(r.count) })
         .catch(() => undefined)
-      getJson<UserNotification[]>(`${base}?take=20`, accessToken)
+      getJson<UserNotification[]>(`${base}?take=20`)
         .then((r) => { if (!cancelled) setItems(r) })
         .catch(() => undefined)
     }
     load()
     const timer = window.setInterval(load, 60_000)
     return () => { cancelled = true; window.clearInterval(timer) }
-  }, [base, accessToken])
+  }, [base])
 
   useEffect(() => {
     if (!open) return
@@ -51,9 +51,9 @@ export const NotificationBell = () => {
   }, [open])
 
   const markRead = async (item: UserNotification) => {
-    if (!base || !accessToken) return
+    if (!base) return
     if (!item.isRead) {
-      await postJson(`${base}/${item.publicId}/read`, undefined, accessToken).catch(() => undefined)
+      await postJson(`${base}/${item.publicId}/read`).catch(() => undefined)
       setItems((prev) => prev.map((n) => (n.publicId === item.publicId ? { ...n, isRead: true } : n)))
       setUnread((n) => Math.max(0, n - 1))
     }
@@ -62,8 +62,8 @@ export const NotificationBell = () => {
   }
 
   const markAll = async () => {
-    if (!base || !accessToken) return
-    await postJson(`${base}/read-all`, undefined, accessToken).catch(() => undefined)
+    if (!base) return
+    await postJson(`${base}/read-all`).catch(() => undefined)
     setItems((prev) => prev.map((n) => ({ ...n, isRead: true })))
     setUnread(0)
   }

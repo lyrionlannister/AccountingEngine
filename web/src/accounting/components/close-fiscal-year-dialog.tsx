@@ -19,7 +19,7 @@ import { closeFiscalYear } from '../utils/journal-api'
  * la cuenta de utilidad acumulada y cierra el período de diciembre. Un ejercicio cerrado no se reabre.
  */
 export const CloseFiscalYearDialog = ({ years, onClose, onClosed }: CloseFiscalYearDialogProps) => {
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const { terms } = useActiveCompany()
   const active = { isActive: 'true' }
   const accounts = useApiCatalog<Account>('/accounts', active)
@@ -40,14 +40,13 @@ export const CloseFiscalYearDialog = ({ years, onClose, onClosed }: CloseFiscalY
   const canSubmit = !submitting && Boolean(effectiveYear && effectiveAccountId && effectiveVoucherTypeId)
 
   const onConfirm = async () => {
-    if (!canSubmit || !accessToken || !activeCompany) return
+    if (!canSubmit || !activeCompany) return
     setSubmitting(true)
     setError(null)
     try {
       await closeFiscalYear(
         activeCompany.companyPublicId,
         { year: Number(effectiveYear), retainedEarningsAccountPublicId: effectiveAccountId, voucherTypePublicId: effectiveVoucherTypeId },
-        accessToken,
       )
       onClosed()
     } catch (err) {

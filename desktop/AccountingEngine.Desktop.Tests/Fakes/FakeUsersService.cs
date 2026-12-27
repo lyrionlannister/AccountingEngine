@@ -6,7 +6,7 @@ namespace AccountingEngine.Desktop.Tests.Fakes;
 
 public sealed class FakeUsersService : IUsersService
 {
-    public RegisterResult ResultToReturn { get; set; } = new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+    public RegisterResult ResultToReturn { get; set; } = new("Revisa tu correo para verificar tu cuenta.");
     public ApiException? ExceptionToThrow { get; set; }
     public RegisterRequest? LastRequest { get; private set; }
 

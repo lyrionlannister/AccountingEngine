@@ -37,17 +37,14 @@ public static class DependencyInjection
 
         services.AddScoped<CreateTenantWithFirstCompanyService>();
         services.AddScoped<AddMembershipService>();
+        services.AddScoped<CompanyMembersService>();
         services.AddScoped<GrantPlatformAdministratorService>();
         services.AddScoped<ListMembershipsForUserService>();
         services.AddScoped<CompaniesQueryService>();
         services.AddScoped<PlatformAdministratorBootstrapService>();
         services.AddScoped<RegisterTenantWithOwnerService>();
         services.AddScoped<ActivateAfterEmailVerificationService>();
-        services.AddScoped<ISecurityAuditWriter, SecurityAuditWriter>();
-        services.AddScoped<ManageMembershipsService>();
         services.AddScoped<CreateAdditionalCompanyService>();
-        services.AddScoped<InviteMembershipService>();
-        services.AddScoped<ListCompanyMembersService>();
 
         return services;
     }

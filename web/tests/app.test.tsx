@@ -8,7 +8,7 @@ import { App } from '../src/app'
 
 describe('App', () => {
   beforeEach(() => {
-    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ accessToken: 'token', memberships: [{ companyPublicId: 'c-acme', companyName: 'Acme', role: 0 }], activeCompanyPublicId: 'c-acme' }))
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ memberships: [{ companyPublicId: 'c-acme', companyName: 'Acme', role: 0 }], activeCompanyPublicId: 'c-acme' }))
   })
 
   afterEach(() => vi.unstubAllGlobals())
@@ -30,7 +30,7 @@ describe('App', () => {
     await waitFor(() => expect(screen.getAllByRole('link', { name: 'Pólizas' }).length).toBeGreaterThan(0))
   })
 
-  it('redirects to login when there is no session', () => {
+  it('redirects to login when there is no session', async () => {
     sessionStorage.clear()
 
     render(
@@ -41,6 +41,7 @@ describe('App', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+    // Sin nada guardado se pregunta al API por la cookie; sin sesión (aquí, sin servidor) termina en el login.
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
   })
 })

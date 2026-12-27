@@ -1,6 +1,7 @@
 # Producción: usar SIEMPRE junto al base:
 #   docker compose -f compose.yaml -f compose.prod.yaml up -d
-# Requiere en .env: ALLOWED_HOSTS (dominio real), TLS_CERT_DIR con
+# Requiere en .env: ALLOWED_HOSTS (dominio real), WEB_ORIGINS
+# (URL https pública de la web), TLS_CERT_DIR con
 # fullchain.pem y privkey.pem, y las claves de .env.example.
 # Postgres/Redis/API/web no publican puertos: solo el nginx de borde
 # (80 -> redirección a 443, 443 TLS). Ver docs/despliegue-produccion.md.
@@ -28,6 +29,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       AllowedHosts: ${ALLOWED_HOSTS:?Define ALLOWED_HOSTS con el dominio real}
+      # Sin la URL pública de la web aquí, el API rechaza (403) todo POST/PUT/PATCH/DELETE del navegador.
+      Cors__AllowedOrigins: ${WEB_ORIGINS:?Define WEB_ORIGINS con la URL https publica de la web}
       Mfa__RequireForAdmins: "true"
       Session__BindIp: "true"
       Registration__RequireEmailVerification: "true"

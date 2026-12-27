@@ -1,12 +1,16 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using Accounting.Services;
 using Api.Security;
+using Auth.DTOs;
 using Auth.Services;
 using Companies.DTOs;
 using Companies.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Shared;
+using Shared.Auditing;
 using Users.Services;
 
 namespace Api.Controllers;
@@ -22,7 +26,11 @@ public sealed class UsersController : ControllerBase
     private readonly AccountSecurityService _accountSecurity;
     private readonly ISessionStore _sessions;
     private readonly TurnstileVerifier _turnstile;
-    private readonly ISecurityAuditWriter _audit;
+    private readonly ISystemAuditWriter _audit;
+    private readonly LoginService _login;
+    private readonly JwtTokenIssuer _tokens;
+    private readonly IConfiguration _configuration;
+    private readonly ILogger<UsersController> _logger;
 
     public UsersController(
         RegisterTenantWithOwnerService register,
@@ -32,7 +40,11 @@ public sealed class UsersController : ControllerBase
         AccountSecurityService accountSecurity,
         ISessionStore sessions,
         TurnstileVerifier turnstile,
-        ISecurityAuditWriter audit)
+        ISystemAuditWriter audit,
+        LoginService login,
+        JwtTokenIssuer tokens,
+        IConfiguration configuration,
+        ILogger<UsersController> logger)
     {
         _register = register;
         _chartTemplate = chartTemplate;
@@ -42,6 +54,10 @@ public sealed class UsersController : ControllerBase
         _sessions = sessions;
         _turnstile = turnstile;
         _audit = audit;
+        _login = login;
+        _tokens = tokens;
+        _configuration = configuration;
+        _logger = logger;
     }
 
     public sealed record RegisterBody(
@@ -64,7 +80,11 @@ public sealed class UsersController : ControllerBase
         string CountryCode,
         string? CaptchaToken = null);
 
-    public sealed record RegisterResponse(string Message);
+    // SessionStarted: el registro abrió sesión (cookie puesta). AccessToken solo para el cliente de escritorio.
+    public sealed record RegisterResponse(
+        string Message,
+        bool SessionStarted = false,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AccessToken = null);
 
     public sealed record TokenBody([Required] [MaxLength(200)] string Token);
 
@@ -98,7 +118,8 @@ public sealed class UsersController : ControllerBase
         {
             var result = await _register.RegisterAsync(
                 new RegisterTenantWithOwnerRequest(
-                    body.Email, body.Password, body.TenantName, body.CompanyName, body.CountryCode),
+                    body.Email, body.Password, body.TenantName, body.CompanyName, body.CountryCode,
+                    ClientIp.From(HttpContext)),
                 cancellationToken);
 
             // La empresa nace con la plantilla de cuentas de su país; si esto fallara, se puede reaplicar con
@@ -110,9 +131,41 @@ public sealed class UsersController : ControllerBase
         catch (DuplicateEmailException)
         {
             // Respuesta neutra: no revelar si el correo ya tiene cuenta.
+            return StatusCode(StatusCodes.Status202Accepted, new RegisterResponse(RegisterMessage));
         }
 
-        return StatusCode(StatusCodes.Status202Accepted, new RegisterResponse(RegisterMessage));
+        // Con verificación de correo obligatoria la cuenta aún no puede entrar: no se intenta abrir sesión.
+        var accessToken = SecurityOptions.RequireEmailVerification(_configuration)
+            ? null
+            : await TryOpenSessionAsync(body, cancellationToken);
+
+        return StatusCode(StatusCodes.Status202Accepted, new RegisterResponse(
+            accessToken is null ? RegisterMessage : "Cuenta creada. Ya puedes usar tu empresa.",
+            SessionStarted: accessToken is not null,
+            AccessToken: accessToken is not null && AuthCookie.IsDesktopClient(Request) ? accessToken : null));
+    }
+
+    // La cuenta ya quedó confirmada en su propia transacción: si abrir la sesión falla (almacén de sesiones caído,
+    // regla de IP...), el registro no se revierte ni responde error — reintentarlo no crearía nada — y el cliente manda
+    // al login. Por eso aquí se atrapa cualquier fallo salvo la cancelación.
+    private async Task<string?> TryOpenSessionAsync(RegisterBody body, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var login = await _login.LoginAsync(
+                new LoginRequest(body.Email, body.Password, ClientIp.From(HttpContext)), cancellationToken);
+            if (login.RequiresMfa)
+                return null;
+
+            var accessToken = _tokens.IssueAccessToken(login.UserId, login.SessionId);
+            AuthCookie.Append(Response, accessToken);
+            return accessToken;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Registro completado sin sesión: no se pudo abrir la sesión del usuario nuevo.");
+            return null;
+        }
     }
 
     [HttpPost("verify-email")]
@@ -167,8 +220,9 @@ public sealed class UsersController : ControllerBase
         // Restablecer la contraseña cierra todas las sesiones abiertas.
         await _sessions.RevokeAllAsync(userId.Value, cancellationToken);
         await _audit.WriteAsync(
-            "password.reset", userId.Value, userId.Value, null,
-            HttpContext.Connection.RemoteIpAddress?.ToString(), null, cancellationToken);
+            new SystemAuditEvent(
+                SystemAuditEventType.PasswordReset, userId.Value, null, userId.Value, null, null, ClientIp.From(HttpContext)),
+            cancellationToken);
         return Ok(new RegisterResponse("Contraseña restablecida. Inicia sesión de nuevo."));
     }
 }

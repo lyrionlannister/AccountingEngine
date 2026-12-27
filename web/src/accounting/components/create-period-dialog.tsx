@@ -14,7 +14,7 @@ import { overlappingPeriod, suggestNextPeriod } from '../utils/next-period'
 
 /** Alta de un período abierto. Propone el mes siguiente al último; no puede cruzarse con otro período. */
 export const CreatePeriodDialog = ({ periods, onClose, onCreated }: CreatePeriodDialogProps) => {
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const { submitting, error, fieldError, run } = useSubmit()
   const [suggestion] = useState(() => suggestNextPeriod(periods, localToday()))
   const [name, setName] = useState(suggestion.name)
@@ -34,8 +34,8 @@ export const CreatePeriodDialog = ({ periods, onClose, onCreated }: CreatePeriod
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!canSubmit || !accessToken || !activeCompany) return
-    const created = await run(() => createAccountingPeriod(activeCompany.companyPublicId, { name: name.trim(), startDate, endDate }, accessToken))
+    if (!canSubmit || !activeCompany) return
+    const created = await run(() => createAccountingPeriod(activeCompany.companyPublicId, { name: name.trim(), startDate, endDate }))
     if (created) onCreated(created)
   }
 

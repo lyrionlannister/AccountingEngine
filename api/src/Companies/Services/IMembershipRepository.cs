@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Companies.Domain;
 
 namespace Companies.Services;
@@ -17,9 +18,27 @@ public interface IMembershipRepository
 
     Task<IReadOnlyList<Membership>> ListByUserAsync(long userId, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<Membership>> ListByCompanyAsync(long companyId, CancellationToken cancellationToken);
-
-    Task<Membership?> FindByPublicIdAsync(Guid publicId, CancellationToken cancellationToken);
-
     Task SaveAsync(Membership membership, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Guarda la membresía (nueva o modificada) y, en la misma transacción, lo que haga <paramref name="beforeCommit"/>.
+    /// Si otra petición creó la misma membresía a la vez, lanza <see cref="MembershipAlreadyExistsException"/>.
+    /// </summary>
+    Task SaveAsync(
+        Membership membership,
+        Func<DbConnection, DbTransaction, CancellationToken, Task> beforeCommit,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Cambia una membresía activa de la empresa con la fila de la empresa bloqueada (<c>FOR UPDATE</c>): los
+    /// cambios de miembros de una misma empresa se serializan, así que <paramref name="change"/> recibe el número
+    /// de admins activos ya confiable. Si <paramref name="change"/> lanza, no se guarda nada.
+    /// Sin membresía activa con ese id en la empresa: <see cref="CompanyMemberNotFoundException"/>.
+    /// </summary>
+    Task<Membership> ChangeUnderCompanyLockAsync(
+        long companyId,
+        Guid membershipPublicId,
+        Action<Membership, int> change,
+        Func<DbConnection, DbTransaction, Membership, CancellationToken, Task> beforeCommit,
+        CancellationToken cancellationToken);
 }

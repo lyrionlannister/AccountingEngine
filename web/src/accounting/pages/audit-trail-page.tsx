@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/hooks/use-auth'
-import { readTokenClaims } from '../../auth/utils/token-claims'
 import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { DataPanel } from '../../layout/components/data-panel'
 import { PageTitle } from '../../layout/components/page-title'
@@ -30,9 +29,8 @@ const byId = <T extends { publicId: string; code: string; name: string }>(items:
 
 /** Bitácora de operaciones contables de la empresa, de la más reciente a la más antigua. */
 export const AuditTrailPage = () => {
-  const { accessToken } = useAuth()
   const { terms } = useActiveCompany()
-  const currentUser = readTokenClaims(accessToken).sub
+  const { userId: currentUser } = useAuth()
   const { periods } = useCurrentPeriod()
   const { get, page, setFilter, setPage } = useQueryParams()
   const operation = get('operation')

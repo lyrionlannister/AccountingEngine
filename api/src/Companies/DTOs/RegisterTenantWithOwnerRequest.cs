@@ -5,4 +5,5 @@ public sealed record RegisterTenantWithOwnerRequest(
     string Password,
     string TenantName,
     string CompanyName,
-    string CountryCode);
+    string CountryCode,
+    string? Ip = null);

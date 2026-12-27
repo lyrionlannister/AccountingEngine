@@ -12,7 +12,7 @@ import { useAuth } from '../hooks/use-auth'
 export const LoginPage = () => {
   const { login } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation() as { state?: { registered?: boolean } }
+  const location = useLocation() as { state?: { registeredMessage?: string } }
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -35,9 +35,7 @@ export const LoginPage = () => {
 
   return (
     <AuthLayout title="Iniciar sesión" description="Accede a tu empresa en AccountingEngine.">
-      {location.state?.registered && (
-        <Alert tone="success">Tu cuenta quedó registrada. Inicia sesión para continuar.</Alert>
-      )}
+      {location.state?.registeredMessage && <Alert tone="success">{location.state.registeredMessage}</Alert>}
       {error && <Alert tone="error">{error}</Alert>}
 
       <form className="grid gap-4" onSubmit={onSubmit}>

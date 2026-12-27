@@ -10,7 +10,6 @@ import { QueryBoundary } from '../../layout/components/query-boundary'
 import { useApiQuery } from '../../lib/hooks/use-api-query'
 import type { PagedResult } from '../../lib/types/paged-result'
 import { buildPath } from '../../lib/utils/build-path'
-import { readTokenClaims } from '../../auth/utils/token-claims'
 import { Card } from '../../layout/components/card'
 import { auditOperationLabels } from '../constants/audit-labels'
 import type { AuditTrailEntry } from '../types/audit-trail'
@@ -28,8 +27,8 @@ import { formatDate, formatDateTime } from '../utils/formatters'
 export const JournalEntryDetailPage = () => {
   const { publicId } = useParams()
   const { terms } = useActiveCompany()
-  const { activeCompany, accessToken } = useAuth()
-  const currentUser = readTokenClaims(accessToken).sub
+  const { activeCompany } = useAuth()
+  const { userId: currentUser } = useAuth()
   const [reversing, setReversing] = useState(false)
   const { data, error, loading, reload } = useApiQuery<JournalEntryDetail>(publicId ? `/journal-entries/${encodeURIComponent(publicId)}` : null)
   // Si el historial falla, la póliza se sigue mostrando: es información complementaria.

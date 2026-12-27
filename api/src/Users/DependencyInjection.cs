@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<IUserRepositoryFactory, UserRepositoryFactory>();
         services.AddScoped<RegisterUserService>();
         services.AddScoped<FindUserCredentialsService>();
+        services.AddScoped<FindUserEmailService>();
         services.AddScoped<SecurityTokenService>();
         services.AddScoped<AccountSecurityService>();
         services.AddScoped<MfaService>();

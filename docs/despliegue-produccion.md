@@ -11,7 +11,7 @@ El override garantiza: API en `Production` (sin OpenAPI/Scalar), Postgres y Redi
 ## Antes de desplegar
 
 1. `.env` con secretos reales y únicos: `JWT_SIGNING_KEY` (base64 de 32+ bytes), `MFA_ENCRYPTION_KEY` (base64 de 32 bytes, distinta de la de JWT), contraseñas de Postgres/Redis y del rol de aplicación.
-2. `ALLOWED_HOSTS` con el dominio real (nunca `*`).
+2. `ALLOWED_HOSTS` con el dominio real (nunca `*`) y `WEB_ORIGINS` con la URL https pública de la web (sin ella el API rechaza toda escritura del navegador).
 3. `TLS_CERT_DIR` apuntando a una carpeta con `fullchain.pem` y `privkey.pem` vigentes; renovar antes de que venzan.
 4. Proveedor de correo configurado (`Email__SmtpHost` y credenciales) para verificación de correo y recuperación de contraseña; sin él, en producción los correos no salen.
 5. Crear el primer administrador de plataforma con `PLATFORM_ADMIN_EMAIL`/`PLATFORM_ADMIN_PASSWORD` y retirar ambas variables tras el primer arranque.

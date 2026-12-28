@@ -20,6 +20,8 @@ type RequestOptions = {
   /** Petición sin sesión (login, registro, sondeo de arranque): su 401 no significa "sesión vencida". */
   anonymous?: boolean
   signal?: AbortSignal
+  /** La respuesta correcta es un archivo, no JSON. Los errores se leen igual que siempre. */
+  file?: boolean
 }
 
 let unauthorizedHandler: (() => void) | null = null
@@ -83,7 +85,7 @@ const parseBody = (text: string): { ok: true; data: unknown } | { ok: false } =>
  * (REQUEST_TIMEOUT_MS) o una respuesta que no es JSON. La única excepción es la cancelación pedida por quien llama
  * (`signal`), que se propaga tal cual para que nadie la muestre como error.
  */
-const request = async <TResponse>(method: 'GET' | 'POST' | 'PUT', path: string, options: RequestOptions): Promise<TResponse> => {
+const request = async <TResponse>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, options: RequestOptions): Promise<TResponse> => {
   // El JWT viaja solo en la cookie HttpOnly que puso el login: este código nunca lo ve.
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   const authenticated = !options.anonymous
@@ -100,7 +102,8 @@ const request = async <TResponse>(method: 'GET' | 'POST' | 'PUT', path: string, 
 
   try {
     let response: Response
-    let text: string
+    let text = ''
+    let file: Blob | null = null
     try {
       response = await fetch(`/api${path}`, {
         method,
@@ -109,7 +112,8 @@ const request = async <TResponse>(method: 'GET' | 'POST' | 'PUT', path: string, 
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
         signal: controller.signal,
       })
-      text = response.status === 204 ? '' : await response.text()
+      if (options.file && response.ok) file = await response.blob()
+      else if (response.status !== 204) text = await response.text()
     } catch (err) {
       if (timedOut) throw new ApiError(0, TIMEOUT_ERROR_MESSAGE)
       if (options.signal?.aborted) throw err
@@ -118,6 +122,7 @@ const request = async <TResponse>(method: 'GET' | 'POST' | 'PUT', path: string, 
 
     if (authenticated && response.status !== 401) lastAuthenticatedActivity = Date.now()
     if (response.status === 204) return undefined as TResponse
+    if (file) return file as TResponse
 
     const parsed = parseBody(text)
 
@@ -150,6 +155,13 @@ export const postJson = <TResponse>(path: string, body?: unknown, options: { ano
 
 export const putJson = <TResponse>(path: string, body?: unknown): Promise<TResponse> =>
   request<TResponse>('PUT', path, { body })
+
+export const patchJson = <TResponse>(path: string, body?: unknown): Promise<TResponse> =>
+  request<TResponse>('PATCH', path, { body })
+
+export const deleteJson = <TResponse>(path: string): Promise<TResponse> => request<TResponse>('DELETE', path, {})
+
+export const getFile = (path: string): Promise<Blob> => request<Blob>('GET', path, { file: true })
 
 export const firstFieldError = (fieldErrors: Record<string, string[]>, field: string): string | undefined => {
   const key = Object.keys(fieldErrors).find((k) => k.toLowerCase() === field.toLowerCase())

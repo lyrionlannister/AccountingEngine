@@ -112,6 +112,17 @@ public class RemindersServiceTests
     }
 
     [Fact]
+    public async Task Editar_ConservandoElAsignado_NoLoQuita()
+    {
+        var world = new World();
+        var created = await world.Service().CreateAsync(Input(assignee: FakeMembers.AssigneePublicId), CancellationToken.None);
+        var edited = await world.Service().EditAsync(created.PublicId, Input() with { KeepAssignee = true }, CancellationToken.None);
+        Assert.True(edited.IsAssigned);
+        var cleared = await world.Service().EditAsync(created.PublicId, Input(), CancellationToken.None);
+        Assert.False(cleared.IsAssigned);
+    }
+
+    [Fact]
     public async Task Asignar_ViewerNoPuede()
     {
         var world = new World();

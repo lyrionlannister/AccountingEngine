@@ -7,11 +7,11 @@ namespace Accounting.Notifications;
 
 public sealed record ReminderDto(Guid PublicId, string Title, string? Detail, DateTimeOffset DueAtUtc,
     string TimeZoneId, string Recurrence, string Status, bool Urgent, string Source,
-    bool IsMine, bool AssignedToMe, Guid SeriesId,
+    bool IsMine, bool AssignedToMe, bool IsAssigned, Guid SeriesId,
     DateTimeOffset? NotifiedAt, DateTimeOffset? CompletedAt);
 
 public sealed record ReminderInput(string Title, string? Detail, DateTimeOffset DueAtUtc, string TimeZoneId,
-    string Recurrence, bool Urgent, Guid? AssignedUserPublicId);
+    string Recurrence, bool Urgent, Guid? AssignedUserPublicId, bool KeepAssignee = false);
 
 public sealed record NotificationDto(Guid PublicId, string Kind, string Title, string? Body, string? Link,
     bool IsRead, DateTimeOffset CreatedAt);
@@ -54,8 +54,9 @@ public sealed class RemindersService(
     public async Task<ReminderDto> EditAsync(Guid publicId, ReminderInput input, CancellationToken ct)
     {
         var reminder = await RequireVisibleAsync(publicId, ct);
-        var assigned = await ValidateAssigneeAsync(input.AssignedUserPublicId, ct);
         var previousAssignee = reminder.AssignedUserId;
+        // Editar el texto o la fecha no quita al asignado: un cliente que no lo muestra lo pide conservar.
+        var assigned = input.KeepAssignee ? previousAssignee : await ValidateAssigneeAsync(input.AssignedUserPublicId, ct);
         reminder.Edit(input.Title, input.Detail, input.DueAtUtc, input.TimeZoneId,
             ParseRecurrence(input.Recurrence), input.Urgent, assigned, DateTimeOffset.UtcNow);
         await reminders.SaveAsync(ct);
@@ -135,7 +136,7 @@ public sealed class RemindersService(
 
     private ReminderDto ToDto(Reminder r) => new(r.PublicId, r.Title, r.Detail, r.DueAtUtc, r.TimeZoneId,
         r.Recurrence.ToString(), r.Status.ToString(), r.Urgent, r.Source.ToString(),
-        r.OwnerUserId == currentCompany.UserId, r.AssignedUserId == currentCompany.UserId, r.SeriesId, r.NotifiedAt, r.CompletedAt);
+        r.OwnerUserId == currentCompany.UserId, r.AssignedUserId == currentCompany.UserId, r.AssignedUserId is not null, r.SeriesId, r.NotifiedAt, r.CompletedAt);
 }
 
 /// <summary>Notificaciones in-app y preferencias del usuario en la empresa activa.</summary>

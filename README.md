@@ -12,7 +12,7 @@ Motor contable multiempresa (partida doble) en C#/.NET, pensado como núcleo de 
 
 **Web** (`web/`)
 - React 19 + TypeScript + Vite
-- Tailwind CSS v4, react-router, ApexCharts
+- Tailwind CSS v4, react-router
 - Vitest + Testing Library, oxlint
 
 **Desktop** (`desktop/`)

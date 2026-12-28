@@ -29,6 +29,8 @@ export type Subscription = {
   currentPeriodEnd: string | null
   nextChargeAt: string | null
   cancelAtPeriodEnd: boolean
+  /** Hay un período por pagar: solo entonces se puede cobrar. */
+  chargeDue: boolean
 }
 
 export type BillingOverview = {

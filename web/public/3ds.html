@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Autenticación del banco</title>
+  </head>
+  <body>
+    <script>
+      // Recibe el contenido del banco y lo escribe en este documento aislado. Solo le hace caso a quien lo enmarca.
+      window.addEventListener('message', function (event) {
+        if (event.source !== window.parent || typeof event.data !== 'string') return
+        document.open()
+        document.write(event.data)
+        document.close()
+      })
+      window.parent.postMessage('3ds-ready', '*')
+    </script>
+  </body>
+</html>

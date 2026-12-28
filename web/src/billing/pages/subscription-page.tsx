@@ -9,6 +9,8 @@ import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { useAuth } from '../../auth/hooks/use-auth'
 import { useApiQuery } from '../../lib/hooks/use-api-query'
 import { ApiError, getJson, postJson } from '../../lib/http'
+import { ConfirmChargeDialog } from '../components/confirm-charge-dialog'
+import { ThreeDsFrame } from '../components/three-ds-frame'
 import type { BillingOverview, CheckoutConfig, CheckoutResult } from '../types/billing'
 import {
   decodeThreeDsHtml,
@@ -42,6 +44,7 @@ export const SubscriptionPage = () => {
   const [formError, setFormError] = useState<string | null>(null)
   const [threeDsHtml, setThreeDsHtml] = useState<string | null>(null)
   const [polling, setPolling] = useState(false)
+  const [confirmingCharge, setConfirmingCharge] = useState(false)
 
   const isColombia = company?.countryCode === 'CO'
   const subscription = data?.subscription ?? null
@@ -70,6 +73,7 @@ export const SubscriptionPage = () => {
         }
       } catch {
         setPolling(false)
+        setFormError('No se pudo confirmar el método de pago. Recarga la página para ver su estado antes de registrarlo de nuevo.')
       }
     }, 3000)
     return () => window.clearInterval(timer)
@@ -135,6 +139,7 @@ export const SubscriptionPage = () => {
       setFormError(err instanceof ApiError ? err.message : 'No se pudo completar la acción.')
     } finally {
       setBusy(false)
+      setConfirmingCharge(false)
     }
   }
 
@@ -174,7 +179,9 @@ export const SubscriptionPage = () => {
                       {subscription.cardExpMonth ? ` · vence ${subscription.cardExpMonth}/${subscription.cardExpYear}` : ''}</p>
                   )}
                   <div className="flex flex-wrap gap-2 pt-1">
-                    <Button loading={busy} onClick={() => act('charge-now')}>Cobrar ahora</Button>
+                    {subscription.chargeDue && subscription.status !== 'Cancelled' && (
+                      <Button loading={busy} onClick={() => setConfirmingCharge(true)}>Cobrar ahora</Button>
+                    )}
                     {subscription.status !== 'Cancelled' && !subscription.cancelAtPeriodEnd && (
                       <Button loading={busy} onClick={() => act('cancel')}>Cancelar al fin del periodo</Button>
                     )}
@@ -268,17 +275,20 @@ export const SubscriptionPage = () => {
               {threeDsHtml && (
                 <div className="grid gap-2">
                   <p role="status">Completa la autenticación de tu banco:</p>
-                  <iframe
-                    title="Autenticación 3D Secure del banco"
-                    srcDoc={threeDsHtml}
-                    sandbox="allow-forms allow-scripts allow-same-origin"
-                    className="min-h-96 w-full rounded-md border border-line bg-surface"
-                  />
+                  <ThreeDsFrame key={threeDsHtml} html={threeDsHtml} />
                 </div>
               )}
             </div>
           </DataPanel>
         </>
+      )}
+      {confirmingCharge && subscription && (
+        <ConfirmChargeDialog
+          subscription={subscription}
+          submitting={busy}
+          onClose={() => setConfirmingCharge(false)}
+          onConfirm={() => void act('charge-now')}
+        />
       )}
     </div>
   )

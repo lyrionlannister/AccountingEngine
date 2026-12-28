@@ -8,7 +8,7 @@ namespace Users.Services;
 /// Cifra el secreto TOTP en reposo con AES-256-GCM. Clave: Mfa:EncryptionKey
 /// (base64 de 32 bytes), distinta de la de firma JWT. En desarrollo, si falta,
 /// se deriva de Jwt:SigningKey con HKDF para no bloquear el flujo local; en
-/// producción debe configurarse la clave propia (ver checklist de despliegue).
+/// producción debe configurarse la clave propia.
 /// </summary>
 public sealed class MfaSecretProtector
 {

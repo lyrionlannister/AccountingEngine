@@ -7,9 +7,9 @@ using Shared;
 namespace Accounting.Services;
 
 /// <summary>
-/// Cierre de un ejercicio (año calendario, D-C4). Lleva a cero las cuentas de ingresos y gastos del año con una
+/// Cierre de un ejercicio (año calendario). Lleva a cero las cuentas de ingresos y gastos del año con una
 /// póliza en la moneda base de la empresa, pasa el resultado a la cuenta de utilidad acumulada y cierra el período que termina el 31 de
-/// diciembre, todo en una transacción (D-C5).
+/// diciembre, todo en una transacción.
 /// </summary>
 public sealed class CloseFiscalYearService(
     IFiscalYearClosingRepository closings,

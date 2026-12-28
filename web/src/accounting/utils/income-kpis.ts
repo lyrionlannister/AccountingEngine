@@ -2,7 +2,7 @@ import type { TrialBalanceLine } from '../types/trial-balance'
 import { toCents } from './formatters'
 
 /**
- * KPIs del período desde la balanza (P-W3): ingresos = haber − debe de cuentas Revenue, gastos = debe − haber de
+ * KPIs del período desde la balanza: ingresos = haber − debe de cuentas Revenue, gastos = debe − haber de
  * cuentas Expense, utilidad = ingresos − gastos. Solo movimientos del período, sin saldo inicial. En centavos.
  */
 export const incomeKpis = (lines: TrialBalanceLine[]) => {

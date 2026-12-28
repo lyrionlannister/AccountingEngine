@@ -6,7 +6,7 @@ namespace Api.ExceptionHandling;
 /// <summary>
 /// Red de seguridad final: cualquier excepción que ningún otro <see cref="IExceptionHandler"/> haya
 /// mapeado llega aquí. Debe ser el último registrado en Program.cs -- si se registra antes que los
-/// demás, los intercepta a todos con este 500 genérico (ver AuthExceptionHandler, que tenía justo ese bug).
+/// demás, los intercepta a todos con este 500 genérico.
 /// </summary>
 public sealed class FallbackExceptionHandler(ILogger<FallbackExceptionHandler> logger) : IExceptionHandler
 {

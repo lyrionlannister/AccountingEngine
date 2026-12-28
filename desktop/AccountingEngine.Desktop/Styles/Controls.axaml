@@ -217,7 +217,7 @@
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
   </Style>
 
-  <!-- Fila de tabla casera (reemplaza DataGrid, deprecado en Avalonia) -->
+  <!-- Fila de tabla -->
   <Style Selector="Border.row">
     <Setter Property="Background" Value="Transparent" />
   </Style>

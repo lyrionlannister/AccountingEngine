@@ -1,7 +1,7 @@
 namespace Accounting.DTOs;
 
 /// <summary>
-/// Movimientos del período (snapshot) y saldo inicial de la cuenta en el período, por separado (D-15), siempre en
+/// Movimientos del período (snapshot) y saldo inicial de la cuenta en el período, por separado, siempre en
 /// la moneda base de la empresa (<see cref="CurrencyCode"/>). El saldo inicial es el arrastrado (apertura más
 /// movimientos de períodos anteriores), neto, en el lado de su signo.
 /// </summary>

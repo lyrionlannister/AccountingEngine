@@ -1,32 +1,55 @@
-# React + TypeScript + Vite
+# EsQuadra: cliente web
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Aplicación de navegador de EsQuadra: contabilidad, facturación electrónica, suscripción, recordatorios y administración de la empresa. Consume la API de `api/` por HTTP; no decide permisos ni totales, los muestra.
 
-Currently, two official plugins are available:
+React 19, TypeScript, Vite y Tailwind CSS 4.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Levantarla
 
-## React Compiler
+Necesita Node 22, pnpm y la API con su nginx en `http://localhost:8080` (ver el [README](../README.md) de la raíz).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+pnpm install
+pnpm dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+El servidor de Vite reenvía `/api` y `/hubs` a ese nginx. La dirección que abras en el navegador debe estar en `WEB_ORIGINS`, en el `.env` de la raíz: si no, la API rechaza toda operación que guarde datos.
+
+Para mostrar la verificación anti-abuso del registro en desarrollo, define `VITE_TURNSTILE_SITE_KEY` en `web/.env.local`. Sin ella, no aparece.
+
+## Comandos
+
+| Comando | Qué hace |
+|---|---|
+| `pnpm dev` | Servidor de desarrollo |
+| `pnpm lint` | Revisión con oxlint |
+| `pnpm test` | Pruebas con Vitest y Testing Library |
+| `pnpm build` | Revisión de tipos y versión de producción en `dist/` |
+| `pnpm preview` | Sirve `dist/` en local |
+
+## Organización
+
+Cada carpeta de `src/` es un área:
+
+| Carpeta | Contenido |
+|---|---|
+| `accounting/` | Pólizas, cuentas, balanza, períodos, apertura, cierres y auditoría contable |
+| `invoicing/` | Facturación electrónica |
+| `billing/` | Suscripción a EsQuadra |
+| `notifications/` | Recordatorios y avisos |
+| `companies/` | Empresas y miembros |
+| `users/`, `auth/` | Registro, recuperación de cuenta, ingreso, sesión y verificación en dos pasos |
+| `audit/` | Registro de accesos |
+| `layout/` | Encabezado, menú y estructura de las pantallas |
+| `ui/` | Componentes compartidos |
+| `lib/` | Peticiones a la API, consultas y formularios |
+
+Dentro de cada área: `components/`, `constants/`, `hooks/`, `pages/`, `props/`, `types/` y `utils/`, solo las que use. Las pruebas están en `tests/`, con las mismas áreas.
+
+- **Peticiones:** todas pasan por `src/lib/http.ts` y los hooks de `src/lib/hooks/`. La sesión viaja en una cookie que el código no puede leer.
+- **Colores:** solo por token, definidos en `src/index.css` para tema claro y oscuro.
+- **Términos por país:** `src/companies/constants/terminology.ts` cambia los nombres entre México y Colombia.
+
+## Producción
+
+`Dockerfile` construye la aplicación y la sirve con nginx. La política de contenido está en `nginx.conf`: un servicio externo nuevo debe agregarse ahí. El despliegue se explica en [despliegue-produccion.md](../docs/despliegue-produccion.md).

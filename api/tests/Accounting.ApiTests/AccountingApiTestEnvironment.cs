@@ -19,7 +19,7 @@ public sealed class AccountingApiTestEnvironment : IAsyncLifetime
 {
     // max_connections por defecto no alcanza: cada clase de test crea su propio WebApplicationFactory
     // (su propio pool Npgsql por los 4 DbContexts); con suficientes clases en la misma corrida se
-    // agota ("too many clients already"). Si esto no alcanza, la otra via es acotar MaxPoolSize por conexion.
+    // agota ("too many clients already").
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18-alpine")
         .WithCommand("-c", "max_connections=300")
         .Build();
@@ -94,10 +94,8 @@ public sealed class AccountingApiFactory : WebApplicationFactory<Program>
 
     public AccountingApiFactory(AccountingApiTestEnvironment environment)
     {
-        // shortcut: cada clase de test crea su propio WebApplicationFactory (su propio pool de
-        // conexiones Npgsql); sin este limite, suficientes clases en la misma corrida agotan
-        // max_connections del Postgres compartido de Testcontainers ("too many clients already").
-        // Subir max_connections en el contenedor seria la otra via si este limite no alcanza.
+        // Cada clase de test tiene su propio pool: sin este límite, entre todas agotan max_connections del
+        // Postgres compartido.
         var boundedConnectionString = new NpgsqlConnectionStringBuilder(environment.PostgresConnectionString)
         {
             MaxPoolSize = 10

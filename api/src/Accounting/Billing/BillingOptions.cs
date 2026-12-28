@@ -2,8 +2,7 @@ namespace Accounting.Billing;
 
 /// <summary>
 /// Configuración comercial (sección <c>Billing</c>). Planes y precios viven aquí y en el entorno, no en código:
-/// se cambian sin recompilar. Los valores por defecto de appsettings son reversibles y están pendientes de
-/// decisión de Luis; no son precios aprobados.
+/// se cambian sin recompilar.
 /// </summary>
 public sealed class BillingOptions
 {

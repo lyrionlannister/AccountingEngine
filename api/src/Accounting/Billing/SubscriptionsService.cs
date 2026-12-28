@@ -170,7 +170,7 @@ public sealed class SubscriptionsService(
             true, charge.Status.ToString(), null);
     }
 
-    /// <summary>Cobro manual/reintento del periodo debido (Admin). El cobro automático por fecha queda para un worker.</summary>
+    /// <summary>Cobro manual/reintento del periodo debido (Admin). No hay cobro automático por fecha.</summary>
     public async Task<SubscriptionDto> ChargeNowAsync(string actor, CancellationToken ct)
     {
         RoleGuard.Require(currentCompany.Role, "Admin");

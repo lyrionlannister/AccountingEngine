@@ -38,7 +38,7 @@ public class JournalEntryTests
     [Fact]
     public void Post_WithMixedCurrencies_ThrowsEvenIfRawAmountsBalance()
     {
-        // Caso de reproducción A2: 100 USD en el debe contra 100 COP en el haber "cuadraba" sumando importes brutos.
+        // 100 USD en el debe contra 100 COP en el haber cuadran si solo se suman los importes brutos.
         var entry = JournalEntry.Create(1, 1, 1, new DateOnly(2026, 10, 23), "Asiento multimoneda");
         entry.AddLine(1, null, null, currencyId: 1, debitAmount: 100m, creditAmount: 0m);
         entry.AddLine(2, null, null, currencyId: 2, debitAmount: 0m, creditAmount: 100m);

@@ -10,7 +10,7 @@ public sealed class AccountingPeriodsService(
 {
     /// <summary>
     /// Alta de un período abierto. Solo <c>Admin</c>. Nombre único y sin solapamiento con otros períodos de la
-    /// empresa (P-01), ambos garantizados por la base; se audita en la misma transacción.
+    /// empresa, ambos garantizados por la base; se audita en la misma transacción.
     /// </summary>
     public async Task<AccountingPeriodDto> CreateAsync(long companyId, CreateAccountingPeriodRequest request, CancellationToken cancellationToken)
     {

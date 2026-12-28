@@ -2,8 +2,7 @@ namespace Accounting.Notifications;
 
 /// <summary>
 /// Configuración de recordatorios/notificaciones (sección "Notifications").
-/// Defaults reversibles pendientes de Luis: asignar a otro exige Admin/Accountant,
-/// canal solo in-app en esta fase, worker cada 30 s.
+/// Por defecto, asignar a otro exige Admin o Accountant y el worker corre cada 30 s.
 /// </summary>
 public sealed class NotificationOptions
 {

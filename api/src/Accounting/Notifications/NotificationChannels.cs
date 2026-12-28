@@ -5,8 +5,8 @@ using Shared;
 namespace Accounting.Notifications;
 
 /// <summary>
-/// Canal de entrega de notificaciones. Fase 1: solo in-app. Correo y WhatsApp serán
-/// adaptadores nuevos tras esta interfaz, sin tocar el dominio ni el worker.
+/// Canal de entrega de notificaciones. El único es el aviso dentro de la aplicación;
+/// otro canal se agrega como una implementación más de esta interfaz.
 /// </summary>
 public interface INotificationChannel
 {

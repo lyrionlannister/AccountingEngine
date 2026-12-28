@@ -7,8 +7,7 @@ public enum NotificationKind { Reminder, ReminderAssigned, ChargeFailed, Invoice
 
 /// <summary>
 /// Recordatorio de un usuario dentro de una empresa. Privado por defecto: lo ven el dueño y, si está
-/// asignado, la persona asignada. Ni siquiera Admin ve recordatorios personales ajenos (default
-/// reversible documentado). La hora se guarda en UTC con la zona IANA del usuario para recurrencia
+/// asignado, la persona asignada. Ni siquiera Admin ve recordatorios personales ajenos. La hora se guarda en UTC con la zona IANA del usuario para recurrencia
 /// y horas silenciosas en hora local.
 /// </summary>
 public sealed class Reminder

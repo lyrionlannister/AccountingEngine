@@ -11,5 +11,5 @@ export const PERIOD_STATUS_TONES: Record<PeriodStatus, BadgeTone> = {
   Closed: 'neutral',
 }
 
-/** Máximo del contrato de paginación (D-02): alcanza para más de 8 años de períodos mensuales. */
+/** Máximo del contrato de paginación: alcanza para más de 8 años de períodos mensuales. */
 export const PERIODS_PAGE_SIZE = 100

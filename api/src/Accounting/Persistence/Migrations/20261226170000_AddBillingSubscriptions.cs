@@ -8,8 +8,6 @@ namespace Accounting.Persistence.Migrations
 {
     /// <summary>
     /// Capa comercial: suscripción por empresa, cobros, auditoría y eventos webhook procesados.
-    /// Migración manual verificada contra el modelo EF el 2026-12-26 (columnas e índices);
-    /// snapshot regenerado en AddRemindersNotifications; Designer intermedio pendiente (solo afecta ef migrations script).
     /// </summary>
     [DbContext(typeof(AppDbContext))]
     [Migration("20261226170000_AddBillingSubscriptions")]

@@ -42,7 +42,7 @@ public sealed class OpeningBalance
     public void MarkSuperseded() => IsCurrent = false;
 
     /// <summary>
-    /// Una apertura es la foto de un balance: la suma de sus débitos debe ser igual a la de sus créditos (§5.1).
+    /// Una apertura es la foto de un balance: la suma de sus débitos debe ser igual a la de sus créditos.
     /// </summary>
     public static void EnsureBalanced(IReadOnlyCollection<OpeningBalance> opening)
     {

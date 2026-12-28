@@ -98,7 +98,7 @@ public sealed class JournalEntryRepository : IJournalEntryRepository
     }
 
     // Los saldos de las cuentas tocadas se recalculan en la misma transacción del asiento, con el período ya
-    // bloqueado: la balanza nunca queda atrás de los movimientos contabilizados (§5.7). No se audita aparte: el
+    // bloqueado: la balanza nunca queda atrás de los movimientos contabilizados. No se audita aparte: el
     // asiento ya quedó auditado.
     private async Task RefreshBalancesAsync(JournalEntry entry, CancellationToken cancellationToken)
     {

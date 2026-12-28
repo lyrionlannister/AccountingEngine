@@ -36,8 +36,26 @@ EsQuadra no habla con la DIAN: emite por el servicio de facturación electrónic
 
 Si un aviso se pierde, la factura queda «En validación» y se actualiza al consultarla desde la pantalla.
 
+## Suscripciones (Colombia, Wompi)
+
+1. Definir `WOMPI_ENVIRONMENT` (`sandbox` o `production`), `WOMPI_PUBLIC_KEY`, `WOMPI_PRIVATE_KEY`, `WOMPI_EVENTS_SECRET` y `WOMPI_INTEGRITY_SECRET`. Sin llaves, o con llaves de otro ambiente, el pago responde 503 y el resto de la aplicación sigue funcionando.
+2. En el panel de Wompi, configurar la URL de eventos `https://<dominio>/api/billing/wompi/webhook`. Debe ser https y pública.
+3. En producción, pedir al soporte de Wompi que active 3D Secure en las fuentes de pago.
+
+Los planes y precios están en la sección `Billing` de `appsettings.json` y se pueden cambiar por entorno (`Billing__Plans__0__Price`). Un cambio de precio no afecta las suscripciones ya contratadas. No hay cobro automático por fecha: el cobro pendiente se hace desde la pantalla de suscripción.
+
+## Recordatorios
+
+| Variable | Valor por defecto | Qué hace |
+|---|---|---|
+| `Notifications__WorkerEnabled` | `true` | Activa el aviso de recordatorios vencidos |
+| `Notifications__WorkerIntervalSeconds` | `30` | Cada cuánto busca vencidos (mínimo 5) |
+| `Notifications__WorkerBatchSize` | `50` | Máximo de vencidos por ciclo |
+| `Notifications__AssignAllowedRoles__0`, `__1` | `Admin`, `Accountant` | Roles que pueden asignar a otra persona |
+| `Notifications__DefaultTimeZoneId` | `America/Bogota` | Zona horaria de las preferencias nuevas |
+
 ## Base de datos: mínimo privilegio y RLS
 
 - La API conecta como `motor_contable_app` (no dueño de las tablas): las políticas RLS por empresa (`app.company_id`, migración `20261216063000`) le aplican. Nunca conectar la API como el usuario dueño/migrador.
 - Cada módulo acepta su propia cadena (`ConnectionStrings__Users`, `__Companies`, `__Auth`, `__Accounting`) y cae a `ConnectionStrings__Default` si no se define. Para mínimo privilegio real, crear un rol por módulo con permisos solo sobre sus tablas y definir las cuatro cadenas; el rol único actual ya no tiene TRUNCATE/REFERENCES/TRIGGER ni UPDATE/DELETE sobre auditorías.
-- Verificación pendiente en servidor: con el rol de aplicación, `SET app.company_id` a otra empresa debe devolver cero filas contables.
+- Para comprobarlo en el servidor: con el rol de aplicación, `SET app.company_id` a otra empresa debe devolver cero filas contables.

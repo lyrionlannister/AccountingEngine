@@ -10,7 +10,7 @@ namespace Accounting.IntegrationTests;
 
 /// <summary>
 /// Contabilizar y revertir dejan los saldos (snapshots) de las cuentas tocadas iguales a la suma de sus líneas
-/// contabilizadas, en la misma transacción del asiento, sin depender del endpoint de recálculo (§5.7).
+/// contabilizadas, en la misma transacción del asiento, sin depender del endpoint de recálculo.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class PostingUpdatesBalancesTests : IAsyncLifetime

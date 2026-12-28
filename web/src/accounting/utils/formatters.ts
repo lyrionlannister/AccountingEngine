@@ -23,7 +23,7 @@ export const formatAmount = (amount: number, countryCode?: string | null): strin
 /** Formatea centavos enteros como importe de libro. */
 export const formatCents = (cents: number, countryCode?: string | null): string => amountFormatter(countryCode).format(cents / 100)
 
-/** Importe a centavos enteros: sumar y comparar en centavos evita los errores de punto flotante (D-W5). */
+/** Importe a centavos enteros: sumar y comparar en centavos evita los errores de punto flotante. */
 export const toCents = (amount: number): number => Math.round(amount * 100)
 
 /** Saldo neto en centavos con su sentido: "1,000.00 D" (deudor) o "250.00 A" (acreedor); cero sin marca. */

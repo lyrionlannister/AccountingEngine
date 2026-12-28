@@ -65,7 +65,7 @@ namespace Auth.Persistence.Migrations
             //    las migraciones: Auth migra antes que Accounting, que es quien crea motor_contable_app y le da
             //    GRANT UPDATE/DELETE sobre todas las tablas existentes.
             // 2) REVOKE al rol de la app si ya existe (base ya migrada): la misma garantía que auditoria_contable.
-            // El rol propietario podría desactivar el trigger; eso queda fuera de alcance (ver plan: cadena de hashes).
+            // El rol propietario podría desactivar el trigger.
             migrationBuilder.Sql(@"
 CREATE FUNCTION auditoria_sistema_rechazar_cambios() RETURNS trigger
 LANGUAGE plpgsql AS $$

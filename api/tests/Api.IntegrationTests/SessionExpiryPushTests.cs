@@ -52,9 +52,16 @@ public sealed class SessionExpiryPushTests : IClassFixture<AuthApiFactory>
         await connection.StartAsync();
 
         var redis = scope.ServiceProvider.GetRequiredService<IConnectionMultiplexer>();
-        await redis.GetDatabase().KeyExpireAsync($"session:{userId}:{sessionId}", TimeSpan.FromMilliseconds(200));
+        var sessionKey = $"session:{userId}:{sessionId}";
+        var timeout = Task.Delay(TimeSpan.FromSeconds(10));
+        while (!eventReceived.Task.IsCompleted && !timeout.IsCompleted)
+        {
+            // Una petición del canal que siga en curso renueva la sesión y deshace el vencimiento corto: se repone.
+            if (await redis.GetDatabase().KeyTimeToLiveAsync(sessionKey) > TimeSpan.FromSeconds(1))
+                await redis.GetDatabase().KeyExpireAsync(sessionKey, TimeSpan.FromMilliseconds(200));
+            await Task.WhenAny(eventReceived.Task, Task.Delay(100));
+        }
 
-        var completed = await Task.WhenAny(eventReceived.Task, Task.Delay(TimeSpan.FromSeconds(10)));
-        Assert.Same(eventReceived.Task, completed);
+        Assert.True(eventReceived.Task.IsCompleted, "No llegó el aviso de sesión vencida.");
     }
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../../auth/hooks/use-auth'
+import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { ApiError } from '../../lib/http'
 import { useApiCatalog } from '../../lib/hooks/use-api-catalog'
 import { Alert } from '../../ui/components/alert'
@@ -18,7 +19,8 @@ import { closeFiscalYear } from '../utils/journal-api'
  * la cuenta de utilidad acumulada y cierra el período de diciembre. Un ejercicio cerrado no se reabre.
  */
 export const CloseFiscalYearDialog = ({ years, onClose, onClosed }: CloseFiscalYearDialogProps) => {
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
+  const { terms } = useActiveCompany()
   const active = { isActive: 'true' }
   const accounts = useApiCatalog<Account>('/accounts', active)
   const voucherTypes = useApiCatalog<VoucherType>('/voucher-types', active)
@@ -38,14 +40,13 @@ export const CloseFiscalYearDialog = ({ years, onClose, onClosed }: CloseFiscalY
   const canSubmit = !submitting && Boolean(effectiveYear && effectiveAccountId && effectiveVoucherTypeId)
 
   const onConfirm = async () => {
-    if (!canSubmit || !accessToken || !activeCompany) return
+    if (!canSubmit || !activeCompany) return
     setSubmitting(true)
     setError(null)
     try {
       await closeFiscalYear(
         activeCompany.companyPublicId,
         { year: Number(effectiveYear), retainedEarningsAccountPublicId: effectiveAccountId, voucherTypePublicId: effectiveVoucherTypeId },
-        accessToken,
       )
       onClosed()
     } catch (err) {
@@ -75,7 +76,7 @@ export const CloseFiscalYearDialog = ({ years, onClose, onClosed }: CloseFiscalY
       <CatalogLoadAlert
         catalogs={[
           { name: 'cuentas', state: accounts },
-          { name: 'tipos de comprobante', state: voucherTypes },
+          { name: terms.voucherTypes.toLowerCase(), state: voucherTypes },
         ]}
       />
       <Field id="fiscal-year" label="Ejercicio">
@@ -87,7 +88,7 @@ export const CloseFiscalYearDialog = ({ years, onClose, onClosed }: CloseFiscalY
           ))}
         </Select>
       </Field>
-      <Field id="fiscal-year-retained" label="Cuenta de utilidad acumulada" help="Cuenta de capital que recibe el resultado del año.">
+      <Field id="fiscal-year-retained" label="Cuenta de utilidad acumulada" help={`Cuenta de ${terms.equity.toLowerCase()} que recibe el resultado del año.`}>
         <Select id="fiscal-year-retained" value={effectiveAccountId} onChange={(e) => setAccountId(e.target.value)}>
           {equityAccounts.map((a) => (
             <option key={a.publicId} value={a.publicId}>
@@ -96,7 +97,7 @@ export const CloseFiscalYearDialog = ({ years, onClose, onClosed }: CloseFiscalY
           ))}
         </Select>
       </Field>
-      <Field id="fiscal-year-voucher-type" label="Tipo de comprobante" help="Las pólizas de cierre se numeran solas.">
+      <Field id="fiscal-year-voucher-type" label={terms.voucherType} help={`${terms.closingEntries} con numeración automática.`}>
         <Select id="fiscal-year-voucher-type" value={effectiveVoucherTypeId} onChange={(e) => setVoucherTypeId(e.target.value)}>
           {automaticTypes.map((v) => (
             <option key={v.publicId} value={v.publicId}>
@@ -106,7 +107,7 @@ export const CloseFiscalYearDialog = ({ years, onClose, onClosed }: CloseFiscalY
         </Select>
       </Field>
       <Alert tone="warning">
-        Los demás períodos del año deben estar cerrados. El cierre registra las pólizas en diciembre y cierra ese período. Un
+        Los demás períodos del año deben estar cerrados. El cierre registra {terms.entries.toLowerCase()} en diciembre y cierra ese período. Un
         ejercicio cerrado no se reabre.
       </Alert>
     </Dialog>

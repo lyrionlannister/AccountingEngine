@@ -49,8 +49,8 @@ public partial class RegisterViewModel : ViewModelBase
         try
         {
             var request = new RegisterRequest(Email, Password, TenantName, CompanyName, CountryCode);
-            await _users.RegisterAsync(request, CancellationToken.None);
-            _navigator.ShowLogin("Tu cuenta quedó registrada. Inicia sesión para continuar.");
+            var result = await _users.RegisterAsync(request, CancellationToken.None);
+            _navigator.ShowLogin(result.Message);
         }
         catch (ApiException ex)
         {

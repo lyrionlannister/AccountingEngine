@@ -1,4 +1,7 @@
 using Accounting.Domain;
+using Accounting.Domain.Billing;
+using Accounting.Domain.Invoicing;
+using Accounting.Domain.Notifications;
 using Accounting.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Shared;
@@ -16,6 +19,10 @@ public sealed class AppDbContext : DbContext
 
     public long CurrentCompanyId => _currentCompany.CompanyId;
 
+    public string CurrentCountryCode => _currentCompany.CountryCode;
+
+    public string CurrentBaseCurrencyCode => _currentCompany.BaseCurrencyCode;
+
     public DbSet<Currency> Currencies => Set<Currency>();
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<Account> Accounts => Set<Account>();
@@ -29,6 +36,16 @@ public sealed class AppDbContext : DbContext
     public DbSet<PeriodReopenRequest> PeriodReopenRequests => Set<PeriodReopenRequest>();
     public DbSet<FiscalYearClosing> FiscalYearClosings => Set<FiscalYearClosing>();
     public DbSet<AuditTrailEntry> AuditTrailEntries => Set<AuditTrailEntry>();
+    public DbSet<FiscalDocument> FiscalDocuments => Set<FiscalDocument>();
+    public DbSet<CompanyInvoicingConfiguration> CompanyInvoicingConfigurations => Set<CompanyInvoicingConfiguration>();
+    public DbSet<InvoiceIssuer> InvoiceIssuers => Set<InvoiceIssuer>();
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<SubscriptionCharge> SubscriptionCharges => Set<SubscriptionCharge>();
+    public DbSet<SubscriptionEvent> SubscriptionEvents => Set<SubscriptionEvent>();
+    public DbSet<PaymentWebhookEvent> PaymentWebhookEvents => Set<PaymentWebhookEvent>();
+    public DbSet<Reminder> Reminders => Set<Reminder>();
+    public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

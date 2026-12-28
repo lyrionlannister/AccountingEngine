@@ -77,7 +77,7 @@ export const Combobox = ({ id, options, value, onChange, placeholder, invalid = 
         }}
         onKeyDown={onKeyDown}
         className={
-          'min-h-8.5 w-full truncate rounded border bg-surface px-2.5 py-1.5 pr-7 font-body text-sm text-text ' +
+          'min-h-8.5 max-md:min-h-11 w-full truncate rounded border bg-surface px-2.5 py-1.5 pr-7 font-body text-sm text-text ' +
           'placeholder:text-faint hover:border-faint focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-ring ' +
           'disabled:cursor-not-allowed disabled:bg-bg disabled:text-faint ' +
           (invalid ? 'border-error focus:ring-error/25' : 'border-line')

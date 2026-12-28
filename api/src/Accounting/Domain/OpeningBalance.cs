@@ -10,6 +10,12 @@ public sealed class OpeningBalance
     public decimal DebitAmount { get; private set; }
     public decimal CreditAmount { get; private set; }
 
+    /// <summary>
+    /// Si es la apertura vigente de la empresa. Al corregir la apertura (solo antes de contabilizar, con motivo
+    /// auditado) las filas anteriores quedan no vigentes pero no se borran: la auditoría las sigue referenciando.
+    /// </summary>
+    public bool IsCurrent { get; private set; }
+
     private OpeningBalance()
     {
     }
@@ -28,9 +34,12 @@ public sealed class OpeningBalance
             AccountId = accountId,
             CurrencyId = currencyId,
             DebitAmount = debitAmount,
-            CreditAmount = creditAmount
+            CreditAmount = creditAmount,
+            IsCurrent = true
         };
     }
+
+    public void MarkSuperseded() => IsCurrent = false;
 
     /// <summary>
     /// Una apertura es la foto de un balance: la suma de sus débitos debe ser igual a la de sus créditos (§5.1).

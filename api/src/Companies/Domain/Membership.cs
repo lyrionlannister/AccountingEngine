@@ -16,7 +16,7 @@ public sealed class Membership
     {
     }
 
-    public static Membership Create(long userId, long companyId, CompanyMembershipRole role, DateTimeOffset grantedAt)
+    public static Membership Create(long userId, long companyId, CompanyMembershipRole role, DateTimeOffset grantedAt, bool isActive = true)
     {
         if (userId <= 0)
             throw new ArgumentOutOfRangeException(nameof(userId), "UserId must be positive.");
@@ -28,10 +28,31 @@ public sealed class Membership
             UserId = userId,
             CompanyId = companyId,
             Role = role,
-            IsActive = true,
+            IsActive = isActive,
             GrantedAt = grantedAt
         };
     }
 
     public void Revoke() => IsActive = false;
+
+    public void Activate() => IsActive = true;
+
+    public void ChangeRole(CompanyMembershipRole role)
+    {
+        if (!IsActive)
+            throw new InvalidOperationException("Cannot change the role of a revoked membership.");
+
+        Role = role;
+    }
+
+    /// <summary>Vuelve a dar acceso a una membresía revocada (la fila es única por usuario y empresa).</summary>
+    public void Reactivate(CompanyMembershipRole role, DateTimeOffset grantedAt)
+    {
+        if (IsActive)
+            throw new InvalidOperationException("Membership is already active.");
+
+        Role = role;
+        IsActive = true;
+        GrantedAt = grantedAt;
+    }
 }

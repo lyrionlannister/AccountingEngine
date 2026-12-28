@@ -29,7 +29,7 @@ public sealed class CurrentCompanyContextTests : IAsyncLifetime
         await using var database = await TestDatabase.CreateAsync(_postgres);
         await using var context = database.NewContext();
 
-        var sut = new CurrentCompanyContext(new MembershipRepository(context));
+        var sut = new CurrentCompanyContext(new MembershipRepository(context), new CompanyRepository(context));
 
         await Assert.ThrowsAsync<CompanyMembershipNotFoundException>(
             () => sut.ResolveAsync(userId: 999, companyId: 999, CancellationToken.None));
@@ -41,7 +41,7 @@ public sealed class CurrentCompanyContextTests : IAsyncLifetime
         await using var database = await TestDatabase.CreateAsync(_postgres);
         await using var context = database.NewContext();
 
-        var sut = new CurrentCompanyContext(new MembershipRepository(context));
+        var sut = new CurrentCompanyContext(new MembershipRepository(context), new CompanyRepository(context));
 
         Assert.Throws<InvalidOperationException>(() => sut.CompanyId);
     }
@@ -64,9 +64,11 @@ public sealed class CurrentCompanyContextTests : IAsyncLifetime
             companyId => Membership.Create(founder.Id, companyId, CompanyMembershipRole.Admin, DateTimeOffset.UtcNow),
             CancellationToken.None);
 
-        var sut = new CurrentCompanyContext(new MembershipRepository(context));
+        var sut = new CurrentCompanyContext(new MembershipRepository(context), new CompanyRepository(context));
         await sut.ResolveAsync(membership.UserId, company.Id, CancellationToken.None);
 
         Assert.Equal(company.Id, sut.CompanyId);
+        Assert.Equal("CO", sut.CountryCode);
+        Assert.Equal("COP", sut.BaseCurrencyCode);
     }
 }

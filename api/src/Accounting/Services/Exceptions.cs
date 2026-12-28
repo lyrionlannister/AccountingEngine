@@ -326,3 +326,162 @@ public sealed class PeriodInClosedFiscalYearException : Exception
         Year = year;
     }
 }
+
+/// <summary>
+/// El asiento o la apertura viene en una moneda distinta de la moneda base única de la empresa
+/// (MX → MXN, CO → COP). No hay conversión: se rechaza tal cual.
+/// </summary>
+public sealed class CurrencyNotBaseCurrencyException : Exception
+{
+    public string CurrencyCode { get; }
+    public string BaseCurrencyCode { get; }
+
+    public CurrencyNotBaseCurrencyException(string currencyCode, string baseCurrencyCode)
+        : base($"La moneda '{currencyCode}' no es la moneda base de la empresa ('{baseCurrencyCode}'): " +
+               "cada empresa contabiliza solo en su moneda base.")
+    {
+        CurrencyCode = currencyCode;
+        BaseCurrencyCode = baseCurrencyCode;
+    }
+}
+
+/// <summary>La moneda base de la empresa no existe en el catálogo de monedas: no se puede contabilizar.</summary>
+public sealed class BaseCurrencyNotConfiguredException : Exception
+{
+    public string BaseCurrencyCode { get; }
+
+    public BaseCurrencyNotConfiguredException(string baseCurrencyCode)
+        : base($"La moneda base '{baseCurrencyCode}' de la empresa no está en el catálogo de monedas.")
+    {
+        BaseCurrencyCode = baseCurrencyCode;
+    }
+}
+
+/// <summary>La moneda está inactiva en el catálogo: no se contabiliza en ella aunque sea la base.</summary>
+public sealed class CurrencyInactiveException : Exception
+{
+    public string CurrencyCode { get; }
+
+    public CurrencyInactiveException(string currencyCode)
+        : base($"La moneda '{currencyCode}' está inactiva en el catálogo y no admite registros.")
+    {
+        CurrencyCode = currencyCode;
+    }
+}
+
+/// <summary>Un importe trae más decimales de los que admite su moneda (p. ej. 100.001 en MXN, que admite 2).</summary>
+public sealed class AmountExceedsCurrencyDecimalsException : Exception
+{
+    public string CurrencyCode { get; }
+    public int DecimalPlaces { get; }
+    public decimal Amount { get; }
+
+    public AmountExceedsCurrencyDecimalsException(string currencyCode, int decimalPlaces, decimal amount)
+        : base($"El importe {amount} tiene más decimales de los que admite la moneda '{currencyCode}' ({decimalPlaces}).")
+    {
+        CurrencyCode = currencyCode;
+        DecimalPlaces = decimalPlaces;
+        Amount = amount;
+    }
+}
+
+/// <summary>El asiento manual intenta usar un módulo de origen reservado al sistema (el cierre de ejercicio).</summary>
+public sealed class ReservedSourceModuleException : Exception
+{
+    public string SourceModule { get; }
+
+    public ReservedSourceModuleException(string sourceModule)
+        : base($"El módulo de origen '{sourceModule}' está reservado al sistema y no se puede usar en un asiento manual.")
+    {
+        SourceModule = sourceModule;
+    }
+}
+
+/// <summary>Se intenta cerrar un ejercicio habiendo uno anterior con períodos y sin cerrar: el cierre va en orden.</summary>
+public sealed class FiscalYearPriorYearNotClosedException : Exception
+{
+    public int Year { get; }
+    public int PriorYear { get; }
+
+    public FiscalYearPriorYearNotClosedException(int year, int priorYear)
+        : base($"No se puede cerrar el ejercicio {year} porque el ejercicio {priorYear} aún no está cerrado.")
+    {
+        Year = year;
+        PriorYear = priorYear;
+    }
+}
+
+/// <summary>Los períodos del ejercicio no cubren el año sin huecos: hay fechas sin período donde contabilizar.</summary>
+public sealed class FiscalYearPeriodCoverageGapException : Exception
+{
+    public int Year { get; }
+    public DateOnly GapStart { get; }
+    public DateOnly GapEnd { get; }
+
+    public FiscalYearPeriodCoverageGapException(int year, DateOnly gapStart, DateOnly gapEnd)
+        : base($"Los períodos del ejercicio {year} no cubren del {gapStart:yyyy-MM-dd} al {gapEnd:yyyy-MM-dd}.")
+    {
+        Year = year;
+        GapStart = gapStart;
+        GapEnd = gapEnd;
+    }
+}
+
+/// <summary>Se intenta cerrar un período habiendo períodos anteriores abiertos: el cierre va en orden.</summary>
+public sealed class PeriodCloseOutOfOrderException : Exception
+{
+    public IReadOnlyList<string> EarlierOpenPeriodNames { get; }
+
+    public PeriodCloseOutOfOrderException(IReadOnlyList<string> earlierOpenPeriodNames)
+        : base($"No se puede cerrar este período porque hay períodos anteriores abiertos: {string.Join(", ", earlierOpenPeriodNames)}.")
+    {
+        EarlierOpenPeriodNames = earlierOpenPeriodNames;
+    }
+}
+
+/// <summary>Asiento fechado en o antes del fin de un período ya cerrado: no se retrodata tras un cierre.</summary>
+public sealed class EntryBackdatedAfterClosedPeriodException : Exception
+{
+    public DateOnly EntryDate { get; }
+
+    public EntryBackdatedAfterClosedPeriodException(DateOnly entryDate)
+        : base($"No se puede registrar un asiento con fecha {entryDate:yyyy-MM-dd} porque ya hay un período cerrado que termina en o después de esa fecha.")
+    {
+        EntryDate = entryDate;
+    }
+}
+
+/// <summary>Período nuevo creado hacia atrás, antes de un período ya cerrado.</summary>
+public sealed class BackdatedAccountingPeriodException : Exception
+{
+    public BackdatedAccountingPeriodException(DateOnly startDate, DateOnly endDate)
+        : base($"No se puede crear el período {startDate:yyyy-MM-dd}..{endDate:yyyy-MM-dd} porque ya hay un período cerrado posterior.")
+    {
+    }
+}
+
+/// <summary>La apertura solo se carga o corrige antes de contabilizar el primer asiento.</summary>
+public sealed class OpeningAfterPostingException : Exception
+{
+    public OpeningAfterPostingException()
+        : base("La apertura solo se puede cargar o corregir antes de contabilizar el primer asiento.")
+    {
+    }
+}
+
+/// <summary>Se intenta corregir una apertura que la empresa aún no ha cargado.</summary>
+public sealed class OpeningNotLoadedException : Exception
+{
+    public OpeningNotLoadedException()
+        : base("La empresa aún no tiene apertura cargada; primero cárgala y después podrás corregirla.")
+    {
+    }
+}
+
+/// <summary>Una cuenta, centro de costo, tercero o tipo de comprobante inactivo no recibe movimientos nuevos.</summary>
+public sealed class InactivePostingReferenceException(string kind, string code)
+    : Exception($"{kind} «{code}» no admite movimientos nuevos porque está fuera de uso.");
+
+/// <summary>La cuenta exige un centro de costo o un tercero que el movimiento no trae.</summary>
+public sealed class AccountRequiresDimensionException(string accountCode, string dimension)
+    : Exception($"La cuenta «{accountCode}» exige {dimension} en cada movimiento.");

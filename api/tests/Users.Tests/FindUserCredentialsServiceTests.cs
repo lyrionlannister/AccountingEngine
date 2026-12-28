@@ -13,11 +13,39 @@ public class FindUserCredentialsServiceTests
 
         public Task<User?> FindByIdAsync(long id, CancellationToken cancellationToken) => Task.FromResult(_user);
 
+        public Task<User?> FindByPublicIdAsync(Guid publicId, CancellationToken cancellationToken) => Task.FromResult(_user);
+
+        public Task<IReadOnlyList<User>> FindManyByIdAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<User>>(_user is null ? [] : [_user]);
+
         public Task<User?> FindByEmailAsync(string email, CancellationToken cancellationToken) => Task.FromResult(_user);
 
         public Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken) => Task.FromResult(_user is not null);
 
         public Task AddAsync(User user, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task UpdateAsync(User user, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task AddSecurityTokenAsync(UserSecurityToken token, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task<UserSecurityToken?> FindSecurityTokenByHashAsync(string tokenHash, CancellationToken cancellationToken) =>
+            Task.FromResult<UserSecurityToken?>(null);
+
+        public Task InvalidateSecurityTokensAsync(long userId, string purpose, DateTimeOffset now, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task SaveSecurityTokenAsync(UserSecurityToken token, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task ReplaceRecoveryCodesAsync(long userId, IReadOnlyList<UserRecoveryCode> codes, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task<UserRecoveryCode?> FindUnusedRecoveryCodeAsync(long userId, string codeHash, CancellationToken cancellationToken) =>
+            Task.FromResult<UserRecoveryCode?>(null);
+
+        public Task SaveRecoveryCodeAsync(UserRecoveryCode code, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
     }
 
     [Fact]

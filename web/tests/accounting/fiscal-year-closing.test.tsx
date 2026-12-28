@@ -73,7 +73,7 @@ describe('Cierre de ejercicio', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar ejercicio' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    const post = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === 'POST')!
+    const post = fetchMock.mock.calls.find((c) => String(c[0]).endsWith('/fiscal-year-closings') && (c[1] as RequestInit | undefined)?.method === 'POST')!
     expect(JSON.parse((post[1] as RequestInit).body as string)).toEqual({
       year: 2027,
       retainedEarningsAccountPublicId: 'a-3205',

@@ -12,14 +12,14 @@ import { resolvePeriodReopen } from '../utils/journal-api'
 
 /** Aprobar (reabre el período) o rechazar una solicitud de reapertura, con una nota opcional. */
 export const ResolveReopenDialog = ({ request, approve, requesterLabel, onClose, onResolved }: ResolveReopenDialogProps) => {
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const { submitting, error, run } = useSubmit()
   const [notes, setNotes] = useState('')
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (submitting || !accessToken || !activeCompany) return
-    const result = await run(() => resolvePeriodReopen(activeCompany.companyPublicId, request.publicId, approve, notes.trim() || null, accessToken))
+    if (submitting || !activeCompany) return
+    const result = await run(() => resolvePeriodReopen(activeCompany.companyPublicId, request.publicId, approve, notes.trim() || null))
     if (result) onResolved()
   }
 

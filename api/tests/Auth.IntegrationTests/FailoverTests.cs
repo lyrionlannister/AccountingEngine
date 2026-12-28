@@ -32,11 +32,13 @@ public sealed class FailoverTests : IAsyncLifetime
         await new RegisterUserService(new UserRepository(usersContext)).RegisterAsync(
             new RegisterUserRequest("failover@acme.test", "s3cret-password"), CancellationToken.None);
 
+        // Se lee antes del corte: Docker libera el puerto publicado al detener el contenedor.
+        var redisEndpoint = _env.RedisConnectionString;
         await _env.StopRedisAsync();
 
         using var redis = await ConnectionMultiplexer.ConnectAsync(new ConfigurationOptions
         {
-            EndPoints = { _env.RedisConnectionString },
+            EndPoints = { redisEndpoint },
             ConnectTimeout = 500,
             AbortOnConnectFail = false
         });
@@ -48,7 +50,8 @@ public sealed class FailoverTests : IAsyncLifetime
                 new RedisSessionStore(redis),
                 new PostgresSessionFallbackStore(database.NewAuthContext()),
                 NullLogger<FailoverSessionStore>.Instance),
-            new ListMembershipsForUserService(new MembershipRepository(companiesContext), new CompanyRepository(companiesContext)));
+            new ListMembershipsForUserService(new MembershipRepository(companiesContext), new CompanyRepository(companiesContext)),
+            new SystemAuditWriter(database.NewAuthContext()));
 
         var result = await sut.LoginAsync(
             new LoginRequest("failover@acme.test", "s3cret-password", "203.0.113.10"), CancellationToken.None);
@@ -70,11 +73,13 @@ public sealed class FailoverTests : IAsyncLifetime
         await new RegisterUserService(new UserRepository(usersContext)).RegisterAsync(
             new RegisterUserRequest("failover-recovery@acme.test", "s3cret-password"), CancellationToken.None);
 
+        // Se lee antes del corte: Docker libera el puerto publicado al detener el contenedor.
+        var redisEndpoint = _env.RedisConnectionString;
         await _env.StopRedisAsync();
 
         using var redisDuringOutage = await ConnectionMultiplexer.ConnectAsync(new ConfigurationOptions
         {
-            EndPoints = { _env.RedisConnectionString },
+            EndPoints = { redisEndpoint },
             ConnectTimeout = 500,
             AbortOnConnectFail = false
         });
@@ -88,7 +93,8 @@ public sealed class FailoverTests : IAsyncLifetime
         var sut = new LoginService(
             new FindUserCredentialsService(new UserRepository(database.NewUsersContext())),
             storeDuringOutage,
-            new ListMembershipsForUserService(new MembershipRepository(companiesContext), new CompanyRepository(companiesContext)));
+            new ListMembershipsForUserService(new MembershipRepository(companiesContext), new CompanyRepository(companiesContext)),
+            new SystemAuditWriter(database.NewAuthContext()));
 
         var result = await sut.LoginAsync(
             new LoginRequest("failover-recovery@acme.test", "s3cret-password", "203.0.113.10"), CancellationToken.None);

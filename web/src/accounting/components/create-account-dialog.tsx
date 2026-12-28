@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useAuth } from '../../auth/hooks/use-auth'
+import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { useApiCatalog } from '../../lib/hooks/use-api-catalog'
 import { useSubmit } from '../../lib/hooks/use-submit'
 import { Alert } from '../../ui/components/alert'
@@ -11,7 +12,7 @@ import { Dialog } from '../../ui/components/dialog'
 import { Field } from '../../ui/components/field'
 import { Input } from '../../ui/components/input'
 import { Select } from '../../ui/components/select'
-import { ACCOUNT_NATURE_LABELS, ACCOUNT_TYPE_LABELS, DEFAULT_NATURE_BY_TYPE } from '../constants/account-labels'
+import { accountNatureLabels, accountTypeLabels, DEFAULT_NATURE_BY_TYPE } from '../constants/account-labels'
 import type { CreateAccountDialogProps } from '../props/create-account-dialog-props'
 import type { Account, AccountNature, AccountType } from '../types/account'
 import { catalogOptions } from '../utils/catalog-options'
@@ -23,7 +24,8 @@ import { CatalogLoadAlert } from './catalog-load-alert'
  * sugiere a partir del tipo, pero se puede cambiar (p. ej. una cuenta complementaria de activo es acreedora).
  */
 export const CreateAccountDialog = ({ onClose, onCreated }: CreateAccountDialogProps) => {
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
+  const { terms } = useActiveCompany()
   const { submitting, error, fieldError, run } = useSubmit()
   const accounts = useApiCatalog<Account>('/accounts', { isActive: 'true' })
   const parentOptions = useMemo(() => catalogOptions(accounts.items.filter((a) => !a.allowsPosting)), [accounts.items])
@@ -42,7 +44,7 @@ export const CreateAccountDialog = ({ onClose, onCreated }: CreateAccountDialogP
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!canSubmit || !accessToken || !activeCompany) return
+    if (!canSubmit || !activeCompany) return
     const created = await run(() =>
       createAccount(
         activeCompany.companyPublicId,
@@ -56,7 +58,6 @@ export const CreateAccountDialog = ({ onClose, onCreated }: CreateAccountDialogP
           requiresCostCenter: allowsPosting && requiresCostCenter,
           requiresParty: allowsPosting && requiresParty,
         },
-        accessToken,
       ),
     )
     if (created) onCreated()
@@ -93,7 +94,7 @@ export const CreateAccountDialog = ({ onClose, onCreated }: CreateAccountDialogP
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Field id="account-type" label="Tipo">
             <Select id="account-type" value={type} onChange={(e) => setType(e.target.value as AccountType)}>
-              {Object.entries(ACCOUNT_TYPE_LABELS).map(([value, label]) => (
+              {Object.entries(accountTypeLabels(terms)).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
@@ -102,7 +103,7 @@ export const CreateAccountDialog = ({ onClose, onCreated }: CreateAccountDialogP
           </Field>
           <Field id="account-nature" label="Naturaleza" help={nature ? undefined : 'Sugerida según el tipo.'}>
             <Select id="account-nature" value={effectiveNature} onChange={(e) => setNature(e.target.value as AccountNature)}>
-              {Object.entries(ACCOUNT_NATURE_LABELS).map(([value, label]) => (
+              {Object.entries(accountNatureLabels(terms)).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
@@ -125,10 +126,10 @@ export const CreateAccountDialog = ({ onClose, onCreated }: CreateAccountDialogP
             Admite movimientos (si no, es una cuenta de agrupación)
           </Checkbox>
           <Checkbox checked={allowsPosting && requiresCostCenter} disabled={!allowsPosting} onChange={(e) => setRequiresCostCenter(e.target.checked)}>
-            Exige centro de costo en cada movimiento
+            {`Exige ${terms.costCenter.toLowerCase()} en cada movimiento`}
           </Checkbox>
           <Checkbox checked={allowsPosting && requiresParty} disabled={!allowsPosting} onChange={(e) => setRequiresParty(e.target.checked)}>
-            Exige tercero en cada movimiento
+            {`Exige ${terms.thirdParty.toLowerCase()} en cada movimiento`}
           </Checkbox>
         </div>
       </form>

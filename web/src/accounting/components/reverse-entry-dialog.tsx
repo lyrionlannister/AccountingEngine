@@ -18,38 +18,37 @@ import { unavailableAccountsMessage } from '../utils/unavailable-accounts-messag
 /** Reversa: crea una póliza espejo (Debe y Haber intercambiados) en el período de la original. */
 export const ReverseEntryDialog = ({ entry, open, onClose }: ReverseEntryDialogProps) => {
   const navigate = useNavigate()
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const { terms } = useActiveCompany()
   const { periods } = useCurrentPeriod()
   const period = periods.find((p) => p.publicId === entry.accountingPeriodPublicId)
   const [entryDate, setEntryDate] = useState(entry.entryDate)
   const [description, setDescription] = useState(
-    `Reversa de ${terms.entry.toLowerCase()} ${entry.voucherTypeCode} ${entry.sequenceNumber ?? ''}`.trim(),
+    `${terms.reversalNoun} de ${terms.entry.toLowerCase()} ${entry.voucherTypeCode} ${entry.sequenceNumber ?? ''}`.trim(),
   )
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const dateError = reverseDateError(entryDate, period)
+  const dateError = reverseDateError(entryDate, period, terms)
   const canSubmit = !submitting && !dateError && Boolean(description.trim())
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!canSubmit || !accessToken || !activeCompany) return
+    if (!canSubmit || !activeCompany) return
     setSubmitting(true)
     setError(null)
     try {
       const unavailable = await findUnavailableAccounts(
         activeCompany.companyPublicId,
         entry.lines.map((l) => ({ publicId: l.accountPublicId, label: `${l.accountCode} · ${l.accountName}` })),
-        accessToken,
       )
       if (unavailable.length > 0) {
         setError(
           unavailableAccountsMessage(
             unavailable.map((a) => a.label),
             {
-              one: 'La reversa usa las mismas cuentas que la original, así que no se puede reversar mientras siga inactiva. No se envió nada.',
-              many: 'La reversa usa las mismas cuentas que la original, así que no se puede reversar mientras sigan inactivas. No se envió nada.',
+              one: `La ${terms.reversalNoun.toLowerCase()} usa las mismas cuentas que la original, así que no se puede reversar mientras siga inactiva. No se envió nada.`,
+              many: `La ${terms.reversalNoun.toLowerCase()} usa las mismas cuentas que la original, así que no se puede reversar mientras sigan inactivas. No se envió nada.`,
             },
           ),
         )
@@ -60,7 +59,6 @@ export const ReverseEntryDialog = ({ entry, open, onClose }: ReverseEntryDialogP
         activeCompany.companyPublicId,
         entry.publicId,
         { entryDate, description: description.trim() },
-        accessToken,
       )
       onClose()
       navigate(`/polizas/${result.publicId}`)
@@ -74,7 +72,7 @@ export const ReverseEntryDialog = ({ entry, open, onClose }: ReverseEntryDialogP
     <Dialog
       open={open}
       onClose={onClose}
-      title={`Reversar ${terms.entry.toLowerCase()}`}
+      title={`${terms.reverseVerb} ${terms.entry.toLowerCase()}`}
       description="Se crea una nueva con los importes invertidos en el mismo período. La original no se modifica."
       footer={
         <>
@@ -82,7 +80,7 @@ export const ReverseEntryDialog = ({ entry, open, onClose }: ReverseEntryDialogP
             Cancelar
           </Button>
           <Button size="md" variant="primary" type="submit" form="reverse-entry-form" loading={submitting} disabled={!canSubmit}>
-            Confirmar reversa
+            {terms.confirmReversal}
           </Button>
         </>
       }

@@ -28,7 +28,7 @@ public sealed class JournalEntryConcurrencyTests : IAsyncLifetime
     {
         using var context = db.NewContext();
 
-        var currency = await context.Currencies.SingleAsync(c => c.Code == "USD");
+        var currency = await context.Currencies.SingleAsync(c => c.Code == "MXN");
 
         var debitAccount = Account.Create(CompanyId, "1000", "Cash", AccountNature.Debit, AccountType.Asset, null, true);
         var creditAccount = Account.Create(CompanyId, "4000", "Revenue", AccountNature.Credit, AccountType.Revenue, null, true);
@@ -70,7 +70,7 @@ public sealed class JournalEntryConcurrencyTests : IAsyncLifetime
             new VoucherTypeRepository(context),
             new AccountRepository(context),
             new CostCenterRepository(context),
-            new PartyRepository(context), new AuditTrailWriter(context), new FixedCurrentCompanyContext(CompanyId));
+            new PartyRepository(context), new CurrencyRepository(context), new AuditTrailWriter(context), new FixedCurrentCompanyContext(CompanyId));
 
         try
         {

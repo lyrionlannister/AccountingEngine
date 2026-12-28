@@ -5,6 +5,7 @@ using Api.ExceptionHandling;
 using Api.Hubs;
 using Api.Middleware;
 using Api.Security;
+using Api.Workers;
 using Auth;
 using Auth.Services;
 using Companies;
@@ -32,6 +33,8 @@ builder.Services.AddAuthModule(builder.Configuration);
 
 builder.Services.AddSingleton<JwtTokenIssuer>();
 builder.Services.AddSingleton<Api.RateLimiting.LoginAccountRateLimiter>();
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<TurnstileVerifier>();
 builder.Services.AddScoped<ISessionExpiryNotifier, SignalRSessionExpiryNotifier>();
 
 builder.Services
@@ -47,16 +50,25 @@ builder.Services
             ValidAudience = JwtTokenIssuer.Audience,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(jwtSigningKeyBytes)
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            ClockSkew = TimeSpan.FromMinutes(1),
+            IssuerSigningKeys = SigningKeys(builder.Configuration, jwtSigningKeyBytes)
         };
 
         options.Events = new JwtBearerEvents
         {
             OnMessageReceived = context =>
             {
-                var accessToken = context.Request.Query["access_token"];
-                if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
-                    context.Token = accessToken;
+                // Ticket efímero de hub (60 s, scope=hub): lo único que se acepta por query string.
+                var ticket = context.Request.Query["ticket"];
+                if (!string.IsNullOrEmpty(ticket) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                    context.Token = ticket;
+                // El header Authorization (escritorio) tiene prioridad; el navegador usa la cookie HttpOnly.
+                // El JWT de acceso nunca se acepta en la query string: quedaría en logs de proxies.
+                else if (string.IsNullOrEmpty(context.Request.Headers.Authorization)
+                    && context.Request.Cookies.TryGetValue(AuthCookie.Name, out var cookieToken)
+                    && !string.IsNullOrEmpty(cookieToken))
+                    context.Token = cookieToken;
 
                 return Task.CompletedTask;
             }
@@ -64,12 +76,15 @@ builder.Services
     });
 
 builder.Services.AddAuthorization();
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 2 * 1024 * 1024);
 
 builder.Services.AddScoped<Api.Security.CompanyContextFilter>();
 builder.Services.AddControllers(options => options.Filters.AddService<Api.Security.CompanyContextFilter>());
 builder.Services.AddSignalR();
+builder.Services.AddHostedService<ReminderWorker>();
 
 builder.Services.AddExceptionHandler<AccountingExceptionHandler>();
+builder.Services.AddExceptionHandler<CompaniesExceptionHandler>();
 builder.Services.AddExceptionHandler<UsersExceptionHandler>();
 builder.Services.AddExceptionHandler<AuthExceptionHandler>();
 builder.Services.AddExceptionHandler<ApiContractExceptionHandler>();
@@ -80,12 +95,54 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
+    // Límite global: por usuario autenticado, o por IP si es anónimo.
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.User.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)?.Value
+                          ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                          ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                Window = TimeSpan.FromMinutes(1),
+                PermitLimit = 300,
+                QueueLimit = 0
+            }));
+
+    options.AddPolicy("expensive", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.User.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)?.Value
+                      ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                      ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromMinutes(1),
+            PermitLimit = 10,
+            QueueLimit = 0
+        }));
+
     options.AddPolicy("login", httpContext => RateLimitPartition.GetFixedWindowLimiter(
         partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         factory: _ => new FixedWindowRateLimiterOptions
         {
             Window = TimeSpan.FromMinutes(15),
             PermitLimit = 10,
+            QueueLimit = 0
+        }));
+
+    options.AddPolicy("account-recovery", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromHours(1),
+            PermitLimit = 5,
+            QueueLimit = 0
+        }));
+
+    options.AddPolicy("webhooks", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromMinutes(1),
+            PermitLimit = 120,
             QueueLimit = 0
         }));
 
@@ -116,6 +173,7 @@ if (!string.IsNullOrWhiteSpace(platformAdminEmail))
 }
 
 app.UseExceptionHandler();
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseForwardedHeaders();
 
 if (app.Environment.IsDevelopment())
@@ -126,6 +184,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseMiddleware<OriginCheckMiddleware>();
 app.UseRateLimiter();
 
 app.UseAuthentication();
@@ -136,5 +195,18 @@ app.MapControllers();
 app.MapHub<SessionHub>("/hubs/sessions");
 
 app.Run();
+
+static IEnumerable<SymmetricSecurityKey> SigningKeys(IConfiguration configuration, byte[] currentKeyBytes)
+{
+    yield return new SymmetricSecurityKey(currentKeyBytes) { KeyId = configuration["Jwt:KeyId"] ?? "v1" };
+
+    // Rotación: durante la ventana de cambio se acepta también la clave anterior.
+    var previous = configuration["Jwt:PreviousSigningKey"];
+    if (!string.IsNullOrWhiteSpace(previous))
+        yield return new SymmetricSecurityKey(Convert.FromBase64String(previous))
+        {
+            KeyId = configuration["Jwt:PreviousKeyId"] ?? "v0"
+        };
+}
 
 public partial class Program;

@@ -21,6 +21,39 @@ public sealed class AccountRepository : IAccountRepository
             ? new AccountCodeAlreadyExistsException(account.Code)
             : null, cancellationToken);
 
+    public async Task<IReadOnlyList<Account>> FindAllByCompanyAsync(long companyId, CancellationToken cancellationToken) =>
+        await _context.Accounts.IgnoreQueryFilters().AsNoTracking()
+            .Where(a => a.CompanyId == companyId)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Account>> AddMissingByCodeAsync(
+        long companyId, IReadOnlyList<Account> accounts, Action<IReadOnlyList<Account>> onInserted,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        var key = $"plantilla_cuentas:{companyId}";
+        await _context.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+
+        var existingCodes = (await _context.Accounts.IgnoreQueryFilters().AsNoTracking()
+                .Where(a => a.CompanyId == companyId)
+                .Select(a => a.Code)
+                .ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.Ordinal);
+        var missing = accounts.Where(a => !existingCodes.Contains(a.Code)).ToList();
+        if (missing.Count == 0)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            return missing;
+        }
+
+        _context.Accounts.AddRange(missing);
+        onInserted(missing);
+        await _context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return missing;
+    }
+
     public Task<Account?> FindByPublicIdAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
         _context.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.CompanyId == companyId && a.PublicId == publicId, cancellationToken);
 

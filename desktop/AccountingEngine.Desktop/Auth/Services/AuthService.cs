@@ -20,11 +20,22 @@ public sealed class AuthService : IAuthService
 
     public async Task LoginAsync(string email, string password, CancellationToken cancellationToken)
     {
-        var response = await _http.PostAsJsonAsync("auth/login", new { email, password }, JsonDefaults.Options, cancellationToken);
+        // El API solo devuelve el token en el cuerpo al cliente de escritorio; el navegador lo recibe en cookie HttpOnly.
+        using var request = new HttpRequestMessage(HttpMethod.Post, "auth/login")
+        {
+            Content = JsonContent.Create(new { email, password }, options: JsonDefaults.Options)
+        };
+        request.Headers.Add("X-Client", "desktop");
+        var response = await _http.SendAsync(request, cancellationToken);
         await response.EnsureApiSuccessAsync(cancellationToken);
 
         var session = await response.Content.ReadFromJsonAsync<Session>(JsonDefaults.Options, cancellationToken)
             ?? throw new ApiException((int)response.StatusCode, "Respuesta vacía del servidor.");
+
+        // Con verificación en dos pasos pendiente el API manda un reto en vez del token: todavía no hay sesión.
+        if (string.IsNullOrEmpty(session.AccessToken))
+            throw new ApiException(403,
+                "Tu cuenta pide verificación en dos pasos y la versión de escritorio todavía no la admite. Avisa a soporte para poder entrar.");
 
         CurrentSession = session;
         SessionChanged?.Invoke(this, EventArgs.Empty);

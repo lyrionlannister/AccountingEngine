@@ -1,5 +1,4 @@
-using System;
-
 namespace AccountingEngine.Desktop.Users.Models;
 
-public sealed record RegisterResult(Guid OwnerPublicId, Guid TenantPublicId, Guid CompanyPublicId, Guid MembershipPublicId);
+/// <summary>Aviso neutro del API: no dice si el correo ya tenía cuenta.</summary>
+public sealed record RegisterResult(string Message);

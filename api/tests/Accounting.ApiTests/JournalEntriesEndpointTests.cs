@@ -61,8 +61,8 @@ public sealed class JournalEntriesEndpointTests : IClassFixture<AccountingApiFac
 
         await using var context = new AppDbContext(options, new FixedCompanyContext(company.CompanyId));
 
-        var currency = await context.Currencies.FirstOrDefaultAsync(c => c.Code == "USD")
-            ?? Currency.Create("USD", "US Dollar", 2);
+        var currency = await context.Currencies.FirstOrDefaultAsync(c => c.Code == "COP")
+            ?? Currency.Create("COP", "Peso colombiano", 2);
         if (context.Entry(currency).State == EntityState.Detached)
             context.Currencies.Add(currency);
 
@@ -94,6 +94,8 @@ public sealed class JournalEntriesEndpointTests : IClassFixture<AccountingApiFac
     {
         public long CompanyId => companyId;
         public string Role => "Admin";
+        public string CountryCode => "CO";
+        public string BaseCurrencyCode => "COP";
     }
 
     private AppDbContext NewContext(long companyId)
@@ -138,8 +140,8 @@ public sealed class JournalEntriesEndpointTests : IClassFixture<AccountingApiFac
         Description = "Test entry",
         Lines = new object[]
         {
-            new { AccountPublicId = f.DebitAccountPublicId, CurrencyCode = "USD", DebitAmount = 100m, CreditAmount = 0m },
-            new { AccountPublicId = f.CreditAccountPublicId, CurrencyCode = "USD", DebitAmount = 0m, CreditAmount = 100m }
+            new { AccountPublicId = f.DebitAccountPublicId, CurrencyCode = "COP", DebitAmount = 100m, CreditAmount = 0m },
+            new { AccountPublicId = f.CreditAccountPublicId, CurrencyCode = "COP", DebitAmount = 0m, CreditAmount = 100m }
         },
         SourceModule = sourceModule,
         SourceReference = sourceReference
@@ -173,8 +175,8 @@ public sealed class JournalEntriesEndpointTests : IClassFixture<AccountingApiFac
             Description = "Unbalanced",
             Lines = new object[]
             {
-                new { AccountPublicId = fixture.DebitAccountPublicId, CurrencyCode = "USD", DebitAmount = 100m, CreditAmount = 0m },
-                new { AccountPublicId = fixture.CreditAccountPublicId, CurrencyCode = "USD", DebitAmount = 0m, CreditAmount = 50m }
+                new { AccountPublicId = fixture.DebitAccountPublicId, CurrencyCode = "COP", DebitAmount = 100m, CreditAmount = 0m },
+                new { AccountPublicId = fixture.CreditAccountPublicId, CurrencyCode = "COP", DebitAmount = 0m, CreditAmount = 50m }
             }
         };
 
@@ -199,8 +201,8 @@ public sealed class JournalEntriesEndpointTests : IClassFixture<AccountingApiFac
             Description = "Multimoneda",
             Lines = new object[]
             {
-                new { AccountPublicId = fixture.DebitAccountPublicId, CurrencyCode = "USD", DebitAmount = 100m, CreditAmount = 0m },
-                new { AccountPublicId = fixture.CreditAccountPublicId, CurrencyCode = "COP", DebitAmount = 0m, CreditAmount = 100m }
+                new { AccountPublicId = fixture.DebitAccountPublicId, CurrencyCode = "COP", DebitAmount = 100m, CreditAmount = 0m },
+                new { AccountPublicId = fixture.CreditAccountPublicId, CurrencyCode = "USD", DebitAmount = 0m, CreditAmount = 100m }
             }
         };
 
@@ -243,8 +245,8 @@ public sealed class JournalEntriesEndpointTests : IClassFixture<AccountingApiFac
             Description = "Cross company",
             Lines = new object[]
             {
-                new { AccountPublicId = otherCompany.DebitAccountPublicId, CurrencyCode = "USD", DebitAmount = 100m, CreditAmount = 0m },
-                new { AccountPublicId = fixture.CreditAccountPublicId, CurrencyCode = "USD", DebitAmount = 0m, CreditAmount = 100m }
+                new { AccountPublicId = otherCompany.DebitAccountPublicId, CurrencyCode = "COP", DebitAmount = 100m, CreditAmount = 0m },
+                new { AccountPublicId = fixture.CreditAccountPublicId, CurrencyCode = "COP", DebitAmount = 0m, CreditAmount = 100m }
             }
         };
 
@@ -300,9 +302,9 @@ public sealed class JournalEntriesEndpointTests : IClassFixture<AccountingApiFac
             Description = "Multi-line with mixed references",
             Lines = new object[]
             {
-                new { AccountPublicId = fixture.DebitAccountPublicId, CurrencyCode = "USD", DebitAmount = 100m, CreditAmount = 0m },
-                new { AccountPublicId = fixture.CreditAccountPublicId, CostCenterPublicId = fixture.CostCenterPublicId, CurrencyCode = "USD", DebitAmount = 0m, CreditAmount = 60m },
-                new { AccountPublicId = fixture.ThirdAccountPublicId, PartyPublicId = fixture.PartyPublicId, CurrencyCode = "USD", DebitAmount = 0m, CreditAmount = 40m }
+                new { AccountPublicId = fixture.DebitAccountPublicId, CurrencyCode = "COP", DebitAmount = 100m, CreditAmount = 0m },
+                new { AccountPublicId = fixture.CreditAccountPublicId, CostCenterPublicId = fixture.CostCenterPublicId, CurrencyCode = "COP", DebitAmount = 0m, CreditAmount = 60m },
+                new { AccountPublicId = fixture.ThirdAccountPublicId, PartyPublicId = fixture.PartyPublicId, CurrencyCode = "COP", DebitAmount = 0m, CreditAmount = 40m }
             }
         };
 
@@ -348,7 +350,7 @@ public sealed class JournalEntriesEndpointTests : IClassFixture<AccountingApiFac
     }
 
     [Fact]
-    public async Task Reverse_LegacyMixedCurrencyEntry_IsAllowedAndMirrorsOriginalLines()
+    public async Task Reverse_LegacyEntryWithNonBaseCurrency_Returns422()
     {
         using var client = _factory.CreateClient();
         var fixture = await SeedAsync(client, "reverse-legacy-mixed");
@@ -356,11 +358,11 @@ public sealed class JournalEntriesEndpointTests : IClassFixture<AccountingApiFac
         var posted = await client.SendAsync(PostEntryRequest(fixture, ValidBody(fixture)));
         var postedResult = await posted.Content.ReadFromJsonAsync<JournalEntryResult>();
 
-        // Simula un asiento contabilizado antes de la regla de moneda única: su línea del haber queda en COP.
+        // Simula un asiento contabilizado antes de la regla de moneda única: su línea del haber queda en USD.
         await using (var context = NewContext(fixture.CompanyId))
         {
             await context.Database.ExecuteSqlInterpolatedAsync($"""
-                UPDATE lineas_asiento SET moneda_id = (SELECT id FROM monedas WHERE codigo = 'COP')
+                UPDATE lineas_asiento SET moneda_id = (SELECT id FROM monedas WHERE codigo = 'USD')
                 WHERE asiento_contable_id = (SELECT id FROM asientos_contables WHERE id_publico = {postedResult!.PublicId})
                   AND monto_credito > 0
                 """);
@@ -372,13 +374,8 @@ public sealed class JournalEntriesEndpointTests : IClassFixture<AccountingApiFac
             Content = JsonContent.Create(new { EntryDate = new DateOnly(2026, 1, 16), Description = "Corrige asiento multimoneda" })
         }, fixture.Jwt));
 
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var reversed = await response.Content.ReadFromJsonAsync<JournalEntryResult>();
-        var detail = await (await client.SendAsync(Authorized(new HttpRequestMessage(
-            HttpMethod.Get, $"/api/companies/{fixture.CompanyPublicId}/journal-entries/{reversed!.PublicId}"), fixture.Jwt)))
-            .Content.ReadFromJsonAsync<JournalEntryDetailDto>();
-        Assert.Contains(detail!.Lines, l => l.CurrencyCode == "COP" && l.DebitAmount == 100m);
-        Assert.Contains(detail.Lines, l => l.CurrencyCode == "USD" && l.CreditAmount == 100m);
+        // Un asiento legado en otra moneda no se revierte en espejo: se corrige con uno nuevo en moneda base.
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
     }
 
     [Fact]

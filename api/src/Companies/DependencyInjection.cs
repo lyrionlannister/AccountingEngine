@@ -14,7 +14,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddCompaniesModule(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("Default")
+        var connectionString = configuration.GetConnectionString("Companies") ?? configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("Missing connection string 'Default'.");
 
         var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
@@ -33,14 +33,18 @@ public static class DependencyInjection
 
         services.AddScoped<CurrentCompanyContext>();
         services.AddScoped<ICurrentCompanyContext>(sp => sp.GetRequiredService<CurrentCompanyContext>());
+        services.AddScoped<ICompanyMemberDirectory, CompanyMemberDirectory>();
 
         services.AddScoped<CreateTenantWithFirstCompanyService>();
         services.AddScoped<AddMembershipService>();
+        services.AddScoped<CompanyMembersService>();
         services.AddScoped<GrantPlatformAdministratorService>();
         services.AddScoped<ListMembershipsForUserService>();
         services.AddScoped<CompaniesQueryService>();
         services.AddScoped<PlatformAdministratorBootstrapService>();
         services.AddScoped<RegisterTenantWithOwnerService>();
+        services.AddScoped<ActivateAfterEmailVerificationService>();
+        services.AddScoped<CreateAdditionalCompanyService>();
 
         return services;
     }

@@ -13,15 +13,15 @@ import { requestPeriodReopen } from '../utils/journal-api'
 
 /** Solicitud de reapertura de un período cerrado: queda pendiente hasta que otro administrador la resuelva. */
 export const RequestReopenDialog = ({ period, onClose, onRequested }: RequestReopenDialogProps) => {
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const { submitting, error, fieldError, run } = useSubmit()
   const [reason, setReason] = useState('')
   const canSubmit = !submitting && reason.trim().length > 0
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!canSubmit || !accessToken || !activeCompany) return
-    const result = await run(() => requestPeriodReopen(activeCompany.companyPublicId, period.publicId, reason.trim(), accessToken))
+    if (!canSubmit || !activeCompany) return
+    const result = await run(() => requestPeriodReopen(activeCompany.companyPublicId, period.publicId, reason.trim()))
     if (result) onRequested()
   }
 

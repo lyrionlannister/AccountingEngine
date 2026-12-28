@@ -37,7 +37,7 @@ describe('Lista de pólizas', () => {
     await waitFor(() => expect(screen.getByText('Venta de contado')).toBeInTheDocument())
     expect(screen.getByRole('heading', { name: 'Pólizas' })).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'Contabilizada' })).toBeInTheDocument()
-    expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/journal-entries?page=1&pageSize=50&period=p-mar')
+    expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/journal-entries?page=1&pageSize=50&period=p-mar&order=desc')
   })
 
   it('el filtro de estado y la búsqueda llegan al API', async () => {
@@ -47,14 +47,14 @@ describe('Lista de pólizas', () => {
 
     fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'Draft' } })
     await waitFor(() =>
-      expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/journal-entries?page=1&pageSize=50&period=p-mar&status=Draft'),
+      expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/journal-entries?page=1&pageSize=50&period=p-mar&status=Draft&order=desc'),
     )
 
     fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'renta' } })
     fireEvent.submit(screen.getByRole('search'))
     await waitFor(() =>
       expect(calledUrls(fetchMock)).toContain(
-        '/api/companies/c-acme/journal-entries?page=1&pageSize=50&period=p-mar&status=Draft&q=renta',
+        '/api/companies/c-acme/journal-entries?page=1&pageSize=50&period=p-mar&status=Draft&q=renta&order=desc',
       ),
     )
   })
@@ -99,7 +99,7 @@ describe('Pólizas: filtros', () => {
     await chooseOption('Cuenta', '1105 · Caja', 'caja')
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2027-03-10' } })
     await waitFor(() =>
-      expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/journal-entries?page=1&pageSize=50&period=p-mar&account=a-1105&from=2027-03-10'),
+      expect(calledUrls(fetchMock)).toContain('/api/companies/c-acme/journal-entries?page=1&pageSize=50&period=p-mar&account=a-1105&from=2027-03-10&order=desc'),
     )
 
     const before = calledUrls(fetchMock).length

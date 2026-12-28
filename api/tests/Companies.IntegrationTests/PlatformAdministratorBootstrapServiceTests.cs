@@ -46,20 +46,38 @@ public sealed class PlatformAdministratorBootstrapServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task EnsureSeededAsync_UserAlreadyExists_PromotesWithoutTouchingPassword()
+    public async Task EnsureSeededAsync_VerifiedUserWithMatchingPassword_IsPromoted()
     {
         await using var database = await TestDatabase.CreateAsync(_postgres);
         await using var companiesContext = database.NewContext();
         await using var usersContext = NewUsersContext();
         var preexisting = await new RegisterUserService(new UserRepository(usersContext)).RegisterAsync(
-            new Users.DTOs.RegisterUserRequest("admin@acme.test", "original-password"), CancellationToken.None);
+            new Users.DTOs.RegisterUserRequest("admin@acme.test", "original-password"), CancellationToken.None,
+            emailVerifiedAt: DateTimeOffset.UtcNow);
 
-        var sut = CreateSut(out var admins, out var users, companiesContext, usersContext);
-        await sut.EnsureSeededAsync("admin@acme.test", "ignored-password", CancellationToken.None);
+        var sut = CreateSut(out var admins, out _, companiesContext, usersContext);
+        await sut.EnsureSeededAsync("admin@acme.test", "original-password", CancellationToken.None);
 
         Assert.True(await admins.IsPlatformAdministratorAsync(preexisting.Id, CancellationToken.None));
-        var reloaded = await users.FindByEmailAsync("admin@acme.test", CancellationToken.None);
-        Assert.Equal(preexisting.Id, reloaded!.Id);
+    }
+
+    [Theory]
+    [InlineData(false, "original-password")]
+    [InlineData(true, "another-password")]
+    public async Task EnsureSeededAsync_PreRegisteredAccountNotProven_IsNeverPromoted(bool verified, string password)
+    {
+        await using var database = await TestDatabase.CreateAsync(_postgres);
+        await using var companiesContext = database.NewContext();
+        await using var usersContext = NewUsersContext();
+        var preexisting = await new RegisterUserService(new UserRepository(usersContext)).RegisterAsync(
+            new Users.DTOs.RegisterUserRequest("admin@acme.test", "original-password"), CancellationToken.None,
+            emailVerifiedAt: verified ? DateTimeOffset.UtcNow : null);
+
+        var sut = CreateSut(out var admins, out _, companiesContext, usersContext);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => sut.EnsureSeededAsync("admin@acme.test", password, CancellationToken.None));
+
+        Assert.False(await admins.IsPlatformAdministratorAsync(preexisting.Id, CancellationToken.None));
     }
 
     [Fact]

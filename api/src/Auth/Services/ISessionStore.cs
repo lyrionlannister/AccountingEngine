@@ -11,4 +11,6 @@ public interface ISessionStore
     Task TouchAsync(long userId, Guid sessionId, CancellationToken cancellationToken);
 
     Task RevokeAsync(long userId, Guid sessionId, CancellationToken cancellationToken);
+
+    Task RevokeAllAsync(long userId, CancellationToken cancellationToken);
 }

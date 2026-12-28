@@ -15,6 +15,7 @@ import { Button } from '../../ui/components/button'
 import { Field } from '../../ui/components/field'
 import { Select } from '../../ui/components/select'
 import { Table } from '../../ui/components/table'
+import { Textarea } from '../../ui/components/textarea'
 import { CatalogLoadAlert } from '../components/catalog-load-alert'
 import { OpeningLineEditor } from '../components/opening-line-editor'
 import { DEFAULT_CURRENCY_BY_COUNTRY } from '../constants/default-currency'
@@ -26,17 +27,18 @@ import type { OpeningBalance } from '../types/opening'
 import { formatCents, toCents } from '../utils/formatters'
 import { catalogOptions } from '../utils/catalog-options'
 import { amountToCents, draftTotals, isLineComplete } from '../utils/journal-balance'
-import { findUnavailableAccounts, postOpening } from '../utils/journal-api'
+import { correctOpening, findUnavailableAccounts, postOpening } from '../utils/journal-api'
 import { newDraftLine } from '../utils/new-draft-line'
 import { unavailableAccountsMessage } from '../utils/unavailable-accounts-message'
 
 /**
  * Apertura de la empresa: sus saldos iniciales, todos de una vez y en una moneda. Se carga una sola vez; los períodos
- * siguientes arrastran los saldos solos. Solo se guarda si cuadra.
+ * siguientes arrastran los saldos solos. Solo se guarda si cuadra. Un administrador puede corregirla, con motivo, mientras
+ * no haya nada contabilizado (lo valida el API).
  */
 export const OpeningPage = () => {
-  const { accessToken, activeCompany } = useAuth()
-  const { company } = useActiveCompany()
+  const { activeCompany } = useAuth()
+  const { company, terms } = useActiveCompany()
   const { periods, loading: periodsLoading } = useCurrentPeriod()
   const admin = isAdmin(activeCompany)
 
@@ -47,6 +49,8 @@ export const OpeningPage = () => {
   const [nextKey, setNextKey] = useState(3)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [correcting, setCorrecting] = useState(false)
+  const [reason, setReason] = useState('')
 
   const effectivePeriod = openPeriods.find((p) => p.publicId === periodId) ?? openPeriods[0]
   const active = { isActive: 'true' }
@@ -60,7 +64,7 @@ export const OpeningPage = () => {
   const effectiveCurrency = currencyCode || (currencies.some((c) => c.code === preferredCurrency) ? preferredCurrency : currencies[0]?.code || '')
   const savedLines = saved.items
 
-  const { debitCents, creditCents } = draftTotals(lines)
+  const { debitCents, creditCents } = draftTotals(lines, company?.countryCode)
   const difference = debitCents - creditCents
   const accountIds = lines.map((l) => l.accountPublicId).filter(Boolean)
   const repeatedAccount = new Set(accountIds).size !== accountIds.length
@@ -68,9 +72,10 @@ export const OpeningPage = () => {
     !submitting &&
     Boolean(effectivePeriod && effectiveCurrency) &&
     lines.length >= 2 &&
-    lines.every((l) => isLineComplete(l, undefined)) &&
+    lines.every((l) => isLineComplete(l, undefined, company?.countryCode)) &&
     !repeatedAccount &&
     debitCents > 0 &&
+    (!correcting || reason.trim().length > 0) &&
     difference === 0
 
   const updateLine = (updated: DraftLine) => setLines((all) => all.map((l) => (l.key === updated.key ? updated : l)))
@@ -80,16 +85,28 @@ export const OpeningPage = () => {
     setNextKey((k) => k + 1)
   }
 
+  const startCorrection = () => {
+    const toInput = (amount: number) => (amount === 0 ? '' : formatCents(toCents(amount), company?.countryCode))
+    setLines(
+      savedLines.map((o, i) => ({ ...newDraftLine(i + 1), accountPublicId: o.accountPublicId, debit: toInput(o.debitAmount), credit: toInput(o.creditAmount) })),
+    )
+    setNextKey(savedLines.length + 1)
+    setPeriodId(effectivePeriod?.publicId ?? '')
+    setCurrencyCode(savedLines[0].currencyCode)
+    setReason('')
+    setError(null)
+    setCorrecting(true)
+  }
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!canSubmit || !accessToken || !activeCompany || !effectivePeriod) return
+    if (!canSubmit || !activeCompany || !effectivePeriod) return
     setSubmitting(true)
     setError(null)
     try {
       const unavailable = await findUnavailableAccounts(
         activeCompany.companyPublicId,
         lines.map((l) => ({ publicId: l.accountPublicId, label: accountOptions.find((o) => o.value === l.accountPublicId)?.label ?? l.accountPublicId })),
-        accessToken,
       )
       if (unavailable.length > 0) {
         setError(
@@ -104,20 +121,19 @@ export const OpeningPage = () => {
         setSubmitting(false)
         return
       }
-      await postOpening(
-        activeCompany.companyPublicId,
-        {
-          accountingPeriodPublicId: effectivePeriod.publicId,
-          currencyCode: effectiveCurrency,
-          lines: lines.map((l) => ({
-            accountPublicId: l.accountPublicId,
-            debitAmount: amountToCents(l.debit) / 100,
-            creditAmount: amountToCents(l.credit) / 100,
-          })),
-        },
-        accessToken,
-      )
+      const body = {
+        accountingPeriodPublicId: effectivePeriod.publicId,
+        currencyCode: effectiveCurrency,
+        lines: lines.map((l) => ({
+          accountPublicId: l.accountPublicId,
+          debitAmount: amountToCents(l.debit, company?.countryCode) / 100,
+          creditAmount: amountToCents(l.credit, company?.countryCode) / 100,
+        })),
+      }
+      if (correcting) await correctOpening(activeCompany.companyPublicId, { ...body, reason: reason.trim() })
+      else await postOpening(activeCompany.companyPublicId, body)
       setSubmitting(false)
+      setCorrecting(false)
       saved.reload()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo guardar la apertura. Intenta de nuevo.')
@@ -128,15 +144,23 @@ export const OpeningPage = () => {
   const header = (
     <PageTitle
       section="Contabilidad"
-      title="Apertura"
+      title={terms.opening}
       description="Saldos con los que la empresa empieza en el sistema. Se cargan una sola vez; los períodos siguientes los arrastran solos."
     />
   )
 
-  if (savedLines.length > 0) {
+  if (savedLines.length > 0 && !correcting) {
     return (
       <div className="grid content-start gap-5">
         {header}
+        {admin && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[12.5px] text-muted">Se puede corregir mientras no haya movimientos contabilizados.</p>
+            <Button size="md" variant="secondary" onClick={startCorrection}>
+              Corregir {terms.openingWithArticle}
+            </Button>
+          </div>
+        )}
         <DataPanel>
           <Table
             columns={[
@@ -150,8 +174,8 @@ export const OpeningPage = () => {
                 ),
               },
               { key: 'currency', header: 'Moneda', render: (o) => o.currencyCode },
-              { key: 'debit', header: 'Debe', align: 'right', render: (o) => <span className="tabular-nums">{formatCents(toCents(o.debitAmount))}</span> },
-              { key: 'credit', header: 'Haber', align: 'right', render: (o) => <span className="tabular-nums">{formatCents(toCents(o.creditAmount))}</span> },
+              { key: 'debit', header: terms.debit, align: 'right', render: (o) => <span className="tabular-nums">{formatCents(toCents(o.debitAmount), company?.countryCode)}</span> },
+              { key: 'credit', header: terms.credit, align: 'right', render: (o) => <span className="tabular-nums">{formatCents(toCents(o.creditAmount), company?.countryCode)}</span> },
             ]}
             rows={savedLines}
             rowKey={(o) => o.accountPublicId}
@@ -190,7 +214,7 @@ export const OpeningPage = () => {
 
       <section className="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-4.5 shadow-card md:grid-cols-2">
         <Field id="opening-period" label="Período" help="Normalmente el primer período de la empresa en el sistema.">
-          <Select id="opening-period" value={effectivePeriod?.publicId ?? ''} onChange={(e) => setPeriodId(e.target.value)}>
+          <Select id="opening-period" value={effectivePeriod?.publicId ?? ''} disabled={correcting} onChange={(e) => setPeriodId(e.target.value)}>
             {openPeriods.map((p) => (
               <option key={p.publicId} value={p.publicId}>
                 {p.name}
@@ -199,7 +223,7 @@ export const OpeningPage = () => {
           </Select>
         </Field>
         <Field id="opening-currency" label="Moneda">
-          <Select id="opening-currency" value={effectiveCurrency} onChange={(e) => setCurrencyCode(e.target.value)}>
+          <Select id="opening-currency" value={effectiveCurrency} disabled={correcting} onChange={(e) => setCurrencyCode(e.target.value)}>
             {currencies.map((c) => (
               <option key={c.code} value={c.code}>
                 {c.code} · {c.name}
@@ -207,6 +231,11 @@ export const OpeningPage = () => {
             ))}
           </Select>
         </Field>
+        {correcting && (
+          <Field id="opening-reason" label="Motivo de la corrección" help="Queda en la auditoría." className="md:col-span-2">
+            <Textarea id="opening-reason" rows={2} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Field>
+        )}
       </section>
 
       <DataPanel
@@ -217,17 +246,22 @@ export const OpeningPage = () => {
               Agregar línea
             </Button>
             <div className="flex flex-wrap items-center gap-4 font-mono text-[12.5px] tabular-nums">
-              <span>Debe {formatCents(debitCents)}</span>
-              <span>Haber {formatCents(creditCents)}</span>
+              <span>{terms.debit} {formatCents(debitCents, company?.countryCode)}</span>
+              <span>{terms.credit} {formatCents(creditCents, company?.countryCode)}</span>
               {difference === 0 && debitCents > 0 ? (
                 <Badge tone="success" icon={<CheckCircle2 className="size-3" aria-hidden />}>
-                  Cuadrada
+                  Cuadra
                 </Badge>
               ) : (
-                <Badge tone="warning">Diferencia: {formatCents(Math.abs(difference))}</Badge>
+                <Badge tone="warning">Diferencia: {formatCents(Math.abs(difference), company?.countryCode)}</Badge>
+              )}
+              {correcting && (
+                <Button size="md" variant="ghost" disabled={submitting} onClick={() => setCorrecting(false)}>
+                  Cancelar
+                </Button>
               )}
               <Button type="submit" size="md" variant="primary" disabled={!canSubmit} loading={submitting}>
-                Guardar apertura
+                {correcting ? 'Guardar corrección' : 'Guardar apertura'}
               </Button>
             </div>
           </div>

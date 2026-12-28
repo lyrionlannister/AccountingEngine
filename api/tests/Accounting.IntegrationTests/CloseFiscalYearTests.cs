@@ -53,12 +53,12 @@ public sealed class CloseFiscalYearTests : IAsyncLifetime
 
     private static PostJournalEntryService PostService(AppDbContext context) => new(
         new JournalEntryRepository(context), new AccountingPeriodRepository(context), new VoucherTypeRepository(context),
-        new AccountRepository(context), new CostCenterRepository(context), new PartyRepository(context), new AuditTrailWriter(context),
+        new AccountRepository(context), new CostCenterRepository(context), new PartyRepository(context), new CurrencyRepository(context), new AuditTrailWriter(context),
         new FixedCurrentCompanyContext(CompanyId));
 
     private static CloseFiscalYearService CloseService(AppDbContext context) => new(
         new FiscalYearClosingRepository(context), new AccountRepository(context), new VoucherTypeRepository(context),
-        new AuditTrailWriter(context), new FixedCurrentCompanyContext(CompanyId));
+        new CurrencyRepository(context), new AuditTrailWriter(context), new FixedCurrentCompanyContext(CompanyId));
 
     private static async Task PostAsync(
         TestDatabase database, Seed seed, long period, DateOnly date, long debit, long credit, decimal amount, long? currency = null)
@@ -134,11 +134,16 @@ public sealed class CloseFiscalYearTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Close_WithTwoCurrencies_PostsOneEntryPerCurrency()
+    public async Task Post_InNonBaseCurrency_IsRejected_AndClosingPostsOnlyTheBaseCurrencyEntry()
     {
         await using var database = await TestDatabase.CreateAsync(_postgres);
         var seed = await SeedYearWithProfitAsync(database);
-        await PostAsync(database, seed, seed.SecondHalf, new DateOnly(2026, 10, 1), seed.Cash, seed.Revenue, 50m, seed.Usd);
+
+        // Empresa MX: un asiento en USD no entra, ni siquiera para cerrarlo después.
+        var ex = await Assert.ThrowsAsync<CurrencyNotBaseCurrencyException>(() =>
+            PostAsync(database, seed, seed.SecondHalf, new DateOnly(2026, 10, 1), seed.Cash, seed.Revenue, 50m, seed.Usd));
+        Assert.Equal("USD", ex.CurrencyCode);
+        Assert.Equal("MXN", ex.BaseCurrencyCode);
 
         await using (var context = database.NewContext())
             await CloseService(context).CloseAsync(CompanyId, Request(seed), CancellationToken.None);
@@ -149,11 +154,10 @@ public sealed class CloseFiscalYearTests : IAsyncLifetime
             .OrderBy(e => e.SequenceNumber)
             .Select(e => new { e.SourceReference, e.SequenceNumber })
             .ToListAsync();
-        Assert.Equal(["2026-MXN", "2026-USD"], references.Select(r => r.SourceReference));
-        Assert.Equal([1L, 2L], references.Select(r => r.SequenceNumber!.Value));
+        Assert.Equal(["2026-MXN"], references.Select(r => r.SourceReference));
 
         var closings = await new FiscalYearClosingRepository(verify).ListAsync(CompanyId, CancellationToken.None);
-        Assert.Equal(2, Assert.Single(closings).JournalEntryPublicIds.Count);
+        Assert.Single(Assert.Single(closings).JournalEntryPublicIds);
     }
 
     [Fact]
@@ -290,5 +294,76 @@ public sealed class CloseFiscalYearTests : IAsyncLifetime
     {
         var line = items.Single(i => i.AccountCode == code);
         return (line.OpeningDebit, line.OpeningCredit);
+    }
+
+    [Fact]
+    public async Task ListClosings_IgnoresForgedOrMalformedClosingReferences()
+    {
+        await using var database = await TestDatabase.CreateAsync(_postgres);
+        var seed = await SeedYearWithProfitAsync(database);
+
+        // Filas legadas/suplantadas sembradas directo en BD (el servicio ya no las deja crear): referencia nula,
+        // rara y de otra moneda. El listado no debe romperse ni incluirlas.
+        await using (var forge = database.NewContext())
+        {
+            foreach (var reference in new string?[] { null, "basura", "2026-USD", "2026" })
+            {
+                var forged = JournalEntry.Create(
+                    CompanyId, seed.Daily, seed.SecondHalf, new DateOnly(2026, 12, 31),
+                    "Suplantado", "CierreEjercicio", reference);
+                forged.AddLine(seed.Cash, null, null, seed.Mxn, 1m, 0m);
+                forged.AddLine(seed.Revenue, null, null, seed.Mxn, 0m, 1m);
+                forged.Post(DateTimeOffset.UtcNow, "intruso");
+                forge.JournalEntries.Add(forged);
+            }
+            await forge.SaveChangesAsync();
+        }
+
+        await using (var context = database.NewContext())
+            await CloseService(context).CloseAsync(CompanyId, Request(seed), CancellationToken.None);
+
+        await using var verify = database.NewContext();
+        var closings = await new FiscalYearClosingRepository(verify).ListAsync(CompanyId, CancellationToken.None);
+        Assert.Single(Assert.Single(closings).JournalEntryPublicIds);
+    }
+
+    [Fact]
+    public async Task Post_BackdatedBeforeAClosedPeriod_IsRejected()
+    {
+        await using var database = await TestDatabase.CreateAsync(_postgres);
+        var seed = await SeedAsync(database);
+
+        // Se cierra el segundo semestre directo en BD; contabilizar en el primero (abierto, anterior) retrodata.
+        await using (var close = database.NewContext())
+        {
+            var secondHalf = await close.AccountingPeriods.SingleAsync(p => p.Id == seed.SecondHalf);
+            secondHalf.Close("tester", DateTimeOffset.UtcNow);
+            await close.SaveChangesAsync();
+        }
+
+        await Assert.ThrowsAsync<EntryBackdatedAfterClosedPeriodException>(() =>
+            PostAsync(database, seed, seed.FirstHalf, new DateOnly(2026, 3, 10), seed.Cash, seed.Revenue, 100m));
+    }
+
+    [Fact]
+    public async Task Close_WithPriorYearPeriodsUnclosed_IsRejected()
+    {
+        await using var database = await TestDatabase.CreateAsync(_postgres);
+        var seed = await SeedYearWithProfitAsync(database);
+
+        // Un período de 2025 sin cerrar el ejercicio 2025 bloquea cerrar 2026.
+        await using (var prior = database.NewContext())
+        {
+            var december2025 = AccountingPeriod.Create(
+                CompanyId, "2025-12", new DateOnly(2025, 12, 1), new DateOnly(2025, 12, 31));
+            december2025.Close("tester", DateTimeOffset.UtcNow);
+            prior.AccountingPeriods.Add(december2025);
+            await prior.SaveChangesAsync();
+        }
+
+        await using var context = database.NewContext();
+        var ex = await Assert.ThrowsAsync<FiscalYearPriorYearNotClosedException>(() =>
+            CloseService(context).CloseAsync(CompanyId, Request(seed), CancellationToken.None));
+        Assert.Equal(2025, ex.PriorYear);
     }
 }

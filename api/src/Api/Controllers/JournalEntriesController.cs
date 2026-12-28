@@ -63,26 +63,27 @@ public sealed class JournalEntriesController(
         Guid AccountPublicId,
         Guid? CostCenterPublicId,
         Guid? PartyPublicId,
-        [Required(ErrorMessage = "El código de moneda es obligatorio.")] string CurrencyCode,
+        [Required(ErrorMessage = "El código de moneda es obligatorio.")][StringLength(3, MinimumLength = 3)] string CurrencyCode,
         decimal DebitAmount,
         decimal CreditAmount,
-        string? Description = null);
+        [MaxLength(500)] string? Description = null);
 
     public sealed record PostJournalEntryBody(
         Guid VoucherTypePublicId,
         Guid AccountingPeriodPublicId,
         DateOnly EntryDate,
-        [Required(ErrorMessage = "La descripción es obligatoria.")] string Description,
+        [Required(ErrorMessage = "La descripción es obligatoria.")][MaxLength(500)] string Description,
         [Required(ErrorMessage = "El asiento debe tener al menos una línea.")]
         [MinLength(1, ErrorMessage = "El asiento debe tener al menos una línea.")]
+        [MaxLength(1000, ErrorMessage = "El asiento admite hasta 1000 líneas.")]
         IReadOnlyList<JournalEntryLineBody> Lines,
-        string? SourceModule = null,
-        string? SourceReference = null,
+        [MaxLength(100)] string? SourceModule = null,
+        [MaxLength(200)] string? SourceReference = null,
         long? SequenceNumber = null);
 
     public sealed record ReverseJournalEntryBody(
         DateOnly EntryDate,
-        [Required(ErrorMessage = "La descripción es obligatoria.")] string Description);
+        [Required(ErrorMessage = "La descripción es obligatoria.")][MaxLength(500)] string Description);
 
     private sealed class ReferenceNotFoundException(string referenceKind) : Exception
     {
@@ -145,7 +146,7 @@ public sealed class JournalEntriesController(
         var accountIds = lines.Select(l => l.AccountPublicId).Distinct().ToList();
         var costCenterIds = lines.Where(l => l.CostCenterPublicId is not null).Select(l => l.CostCenterPublicId!.Value).Distinct().ToList();
         var partyIds = lines.Where(l => l.PartyPublicId is not null).Select(l => l.PartyPublicId!.Value).Distinct().ToList();
-        var currencyCodes = lines.Select(l => l.CurrencyCode).Distinct().ToList();
+        var currencyCodes = lines.Select(l => CurrencyCodes.Normalize(l.CurrencyCode)).Distinct().ToList();
 
         var accountsById = (await accounts.FindManyByPublicIdAsync(companyId, accountIds, cancellationToken)).ToDictionary(a => a.PublicId);
         var costCentersById = costCenterIds.Count == 0
@@ -178,7 +179,7 @@ public sealed class JournalEntriesController(
                 partyId = party.Id;
             }
 
-            if (!currenciesByCode.TryGetValue(line.CurrencyCode, out var currency))
+            if (!currenciesByCode.TryGetValue(CurrencyCodes.Normalize(line.CurrencyCode), out var currency))
                 throw new ReferenceNotFoundException("Currency");
 
             resolved.Add(new JournalEntryLineRequest(account.Id, costCenterId, partyId, currency.Id, line.DebitAmount, line.CreditAmount, line.Description));

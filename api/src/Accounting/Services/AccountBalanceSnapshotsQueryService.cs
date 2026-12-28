@@ -1,8 +1,9 @@
 using Accounting.DTOs;
+using Shared;
 
 namespace Accounting.Services;
 
-public sealed class AccountBalanceSnapshotsQueryService(IAccountBalanceSnapshotRepository snapshots)
+public sealed class AccountBalanceSnapshotsQueryService(IAccountBalanceSnapshotRepository snapshots, ICurrentCompanyContext currentCompany)
 {
     public async Task<AccountBalanceSnapshotDto> GetSnapshotAsync(
         long companyId, long periodId, long accountId, CancellationToken cancellationToken)
@@ -12,7 +13,7 @@ public sealed class AccountBalanceSnapshotsQueryService(IAccountBalanceSnapshotR
         var openingNet = openingNets.GetValueOrDefault(accountId);
         return new AccountBalanceSnapshotDto(
             snapshot?.DebitTotal ?? 0m, snapshot?.CreditTotal ?? 0m, snapshot?.CalculatedAt,
-            Math.Max(openingNet, 0m), Math.Max(-openingNet, 0m));
+            Math.Max(openingNet, 0m), Math.Max(-openingNet, 0m), currentCompany.BaseCurrencyCode);
     }
 
     /// <summary>Página de la balanza más los totales del período completo (no solo de la página).</summary>
@@ -27,6 +28,6 @@ public sealed class AccountBalanceSnapshotsQueryService(IAccountBalanceSnapshotR
             l.OpeningDebit, l.OpeningCredit, l.DebitTotal, l.CreditTotal, l.CalculatedAt)).ToList();
 
         return (lines, totalItems,
-            new TrialBalanceTotalsDto(totals.OpeningDebit, totals.OpeningCredit, totals.DebitTotal, totals.CreditTotal));
+            new TrialBalanceTotalsDto(totals.OpeningDebit, totals.OpeningCredit, totals.DebitTotal, totals.CreditTotal, currentCompany.BaseCurrencyCode));
     }
 }

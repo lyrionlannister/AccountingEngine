@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Api.Controllers;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Users.DTOs;
 using Users.Services;
@@ -54,19 +55,170 @@ public sealed class AuthEndpointTests : IClassFixture<AuthApiFactory>
             problem.Detail);
     }
 
+    private static HttpRequestMessage DesktopLoginRequestFrom(string email, string password)
+    {
+        var request = LoginRequestFrom(email, password);
+        request.Headers.Add("X-Client", "desktop");
+        return request;
+    }
+
+    private HttpClient CreateHttpsClient() =>
+        _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+    private static string AccessCookieFrom(HttpResponseMessage response) =>
+        response.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("ae_access=", StringComparison.Ordinal));
+
+    private static string TokenFromCookie(string setCookie) =>
+        setCookie.Split(';')[0]["ae_access=".Length..];
+
     [Fact]
-    public async Task Login_WithValidCredentials_ReturnsAccessToken()
+    public async Task Login_SetsHttpOnlySecureLaxCookie_AndOmitsTokenFromBody()
+    {
+        const string email = "cookie-login@acme.test";
+        await RegisterUserAsync(email, "s3cret-password");
+        using var client = CreateHttpsClient();
+
+        var response = await client.SendAsync(LoginRequestFrom(email, "s3cret-password"));
+
+        response.EnsureSuccessStatusCode();
+        var cookie = AccessCookieFrom(response).ToLowerInvariant();
+        Assert.Contains("httponly", cookie);
+        Assert.Contains("secure", cookie);
+        Assert.Contains("samesite=lax", cookie);
+        Assert.Contains("path=/", cookie);
+        Assert.Contains("max-age=3600", cookie);
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("accessToken", json, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("memberships", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Login_FromDesktopClient_ReturnsAccessTokenInBody()
     {
         const string email = "valid-login@acme.test";
         await RegisterUserAsync(email, "s3cret-password");
         using var client = _factory.CreateClient();
 
-        var response = await client.SendAsync(LoginRequestFrom(email, "s3cret-password"));
+        var response = await client.SendAsync(DesktopLoginRequestFrom(email, "s3cret-password"));
 
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<AuthController.LoginResponse>();
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(body!.AccessToken);
         Assert.NotNull(jwt.Claims.FirstOrDefault(c => c.Type == "sid"));
+    }
+
+    [Fact]
+    public async Task CookieOnly_AuthenticatesRequest_AndLogoutClearsCookie()
+    {
+        const string email = "cookie-auth@acme.test";
+        await RegisterUserAsync(email, "s3cret-password");
+        using var client = CreateHttpsClient();
+        var login = await client.SendAsync(LoginRequestFrom(email, "s3cret-password"));
+        login.EnsureSuccessStatusCode();
+
+        var logout = await client.PostAsync("/api/auth/logout", null);
+
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        var cleared = AccessCookieFrom(logout).ToLowerInvariant();
+        Assert.StartsWith("ae_access=;", cleared);
+        Assert.Contains("expires=thu, 01 jan 1970", cleared);
+    }
+
+    [Fact]
+    public async Task CookieWithTamperedSignature_Returns401()
+    {
+        const string email = "cookie-tampered@acme.test";
+        await RegisterUserAsync(email, "s3cret-password");
+        using var client = _factory.CreateClient();
+        var login = await client.SendAsync(LoginRequestFrom(email, "s3cret-password"));
+        var token = TokenFromCookie(AccessCookieFrom(login));
+        var tampered = token[..^4] + (token.EndsWith("AAAA", StringComparison.Ordinal) ? "BBBB" : "AAAA");
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");
+        request.Headers.Add("Cookie", $"ae_access={tampered}");
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CookieOfRevokedSession_Returns401()
+    {
+        const string email = "cookie-revoked@acme.test";
+        await RegisterUserAsync(email, "s3cret-password");
+        using var client = _factory.CreateClient();
+        var login = await client.SendAsync(LoginRequestFrom(email, "s3cret-password"));
+        var token = TokenFromCookie(AccessCookieFrom(login));
+
+        using var first = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");
+        first.Headers.Add("Cookie", $"ae_access={token}");
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(first)).StatusCode);
+
+        using var second = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");
+        second.Headers.Add("Cookie", $"ae_access={token}");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(second)).StatusCode);
+    }
+
+    [Fact]
+    public async Task AuthorizationHeader_TakesPriorityOverCookie()
+    {
+        const string email = "header-priority@acme.test";
+        await RegisterUserAsync(email, "s3cret-password");
+        using var client = _factory.CreateClient();
+        var login = await (await client.SendAsync(DesktopLoginRequestFrom(email, "s3cret-password")))
+            .Content.ReadFromJsonAsync<AuthController.LoginResponse>();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");
+        request.Headers.Add("Authorization", $"Bearer {login!.AccessToken}");
+        request.Headers.Add("Cookie", "ae_access=not-a-jwt");
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task HubNegotiate_WithTokenInQueryString_Returns401()
+    {
+        const string email = "hub-query-token@acme.test";
+        await RegisterUserAsync(email, "s3cret-password");
+        using var client = _factory.CreateClient();
+        var login = await (await client.SendAsync(DesktopLoginRequestFrom(email, "s3cret-password")))
+            .Content.ReadFromJsonAsync<AuthController.LoginResponse>();
+
+        var response = await client.PostAsync(
+            $"/hubs/sessions/negotiate?negotiateVersion=1&access_token={login!.AccessToken}", null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Me_WithSessionCookie_ReturnsEmailMembershipsAndTokenExpiry()
+    {
+        const string email = "me-endpoint@acme.test";
+        await RegisterUserAsync(email, "s3cret-password");
+        using var client = CreateHttpsClient();
+        var before = DateTimeOffset.UtcNow;
+        (await client.SendAsync(LoginRequestFrom(email, "s3cret-password"))).EnsureSuccessStatusCode();
+
+        var response = await client.GetAsync("/api/auth/me");
+
+        response.EnsureSuccessStatusCode();
+        var me = await response.Content.ReadFromJsonAsync<AuthController.MeResponse>();
+        Assert.Equal(email, me!.Email);
+        Assert.True(me.UserId > 0);
+        Assert.Empty(me.Memberships);
+        Assert.False(me.MfaEnabled);
+        Assert.InRange(me.ExpiresAt, before.AddMinutes(59), before.AddMinutes(61));
+    }
+
+    [Fact]
+    public async Task Me_WithoutSession_Returns401()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/api/auth/me");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
@@ -76,7 +228,7 @@ public sealed class AuthEndpointTests : IClassFixture<AuthApiFactory>
         await RegisterUserAsync(email, "s3cret-password");
         using var client = _factory.CreateClient();
 
-        var loginResponse = await client.SendAsync(LoginRequestFrom(email, "s3cret-password"));
+        var loginResponse = await client.SendAsync(DesktopLoginRequestFrom(email, "s3cret-password"));
         var login = await loginResponse.Content.ReadFromJsonAsync<AuthController.LoginResponse>();
 
         using var firstLogout = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");

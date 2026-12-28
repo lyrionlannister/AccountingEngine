@@ -57,6 +57,8 @@ public sealed class JournalEntriesListEndpointTests : IClassFixture<AccountingAp
     {
         public long CompanyId => companyId;
         public string Role => "Admin";
+        public string CountryCode => "CO";
+        public string BaseCurrencyCode => "COP";
     }
 
     private async Task<Fixture> SeedAsync(HttpClient client, string suffix)
@@ -96,7 +98,7 @@ public sealed class JournalEntriesListEndpointTests : IClassFixture<AccountingAp
         JournalEntry entry;
         await using (var context = NewContext(fixture.CompanyId))
         {
-            currency = await context.Currencies.SingleAsync(c => c.Code == "USD");
+            currency = await context.Currencies.SingleAsync(c => c.Code == "COP");
             debit = Account.Create(fixture.CompanyId, "1000", "Caja", AccountNature.Debit, AccountType.Asset, null, true);
             credit = Account.Create(fixture.CompanyId, "4000", "Ingresos", AccountNature.Credit, AccountType.Revenue, null, true);
             period = AccountingPeriod.Create(fixture.CompanyId, "2026-01", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31));
@@ -128,7 +130,7 @@ public sealed class JournalEntriesListEndpointTests : IClassFixture<AccountingAp
         Assert.Equal(voucherType.PublicId, detail!.VoucherTypePublicId);
         Assert.Equal(period.PublicId, detail.AccountingPeriodPublicId);
         Assert.Equal(2, detail.Lines.Count);
-        Assert.Contains(detail.Lines, l => l.AccountPublicId == debit.PublicId && l.CurrencyCode == "USD" && l.DebitAmount == 100m);
+        Assert.Contains(detail.Lines, l => l.AccountPublicId == debit.PublicId && l.CurrencyCode == "COP" && l.DebitAmount == 100m);
         Assert.Contains(detail.Lines, l => l.AccountPublicId == debit.PublicId && l.AccountName == debit.Name);
     }
 

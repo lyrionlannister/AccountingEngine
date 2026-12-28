@@ -14,5 +14,6 @@ public enum AuditOperation
     VoucherTypeCreated,
     AccountingPeriodCreated,
     OpeningBalanceCreated,
+    OpeningBalanceCorrected,
     FiscalYearClosed
 }

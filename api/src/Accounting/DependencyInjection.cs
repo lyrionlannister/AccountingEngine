@@ -1,10 +1,17 @@
 using Accounting.Domain.Enums;
 using Accounting.Persistence;
 using Accounting.Repositories;
+using Accounting.Billing;
+using Accounting.Billing.Colombia;
+using Accounting.Invoicing;
+using Accounting.Invoicing.Innoval;
+using Accounting.Invoicing.Mexico;
+using Accounting.Notifications;
 using Accounting.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Accounting;
@@ -13,7 +20,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddAccountingModule(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("Default")
+        var connectionString = configuration.GetConnectionString("Accounting") ?? configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("Missing connection string 'Default'.");
 
         var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
@@ -24,13 +31,16 @@ public static class DependencyInjection
         var dataSource = dataSourceBuilder.Build();
 
         services.AddSingleton(dataSource);
-        services.AddDbContext<AppDbContext>(options => options.UseNpgsql(dataSource, npgsqlOptions =>
-        {
-            npgsqlOptions.MapEnum<AccountNature>("naturaleza_cuenta");
-            npgsqlOptions.MapEnum<AccountType>("tipo_cuenta");
-            npgsqlOptions.MapEnum<PeriodStatus>("estado_periodo");
-            npgsqlOptions.MapEnum<JournalEntryStatus>("estado_asiento");
-        }));
+        services.AddScoped<CompanyRlsConnectionInterceptor>();
+        services.AddDbContext<AppDbContext>((serviceProvider, options) => options
+            .UseNpgsql(dataSource, npgsqlOptions =>
+            {
+                npgsqlOptions.MapEnum<AccountNature>("naturaleza_cuenta");
+                npgsqlOptions.MapEnum<AccountType>("tipo_cuenta");
+                npgsqlOptions.MapEnum<PeriodStatus>("estado_periodo");
+                npgsqlOptions.MapEnum<JournalEntryStatus>("estado_asiento");
+            })
+            .AddInterceptors(serviceProvider.GetRequiredService<CompanyRlsConnectionInterceptor>()));
 
         services.AddScoped<IJournalEntryRepository, JournalEntryRepository>();
         services.AddScoped<IAccountingPeriodRepository, AccountingPeriodRepository>();
@@ -65,6 +75,51 @@ public static class DependencyInjection
         services.AddScoped<AuditTrailQueryService>();
         services.AddScoped<OpeningBalancesService>();
         services.AddScoped<CloseFiscalYearService>();
+        services.AddScoped<ChartOfAccountsTemplateService>();
+        services.AddScoped<IFiscalDocumentRepository, FiscalDocumentRepository>();
+        services.AddScoped<ICompanyInvoicingConfigurationRepository, CompanyInvoicingConfigurationRepository>();
+        services.AddSingleton<ICredentialProtector, AesGcmCredentialProtector>();
+        services.AddScoped<ElectronicInvoiceProviderRegistry>();
+        services.AddScoped<FiscalDocumentsService>();
+        services.AddScoped<IPacClient, HttpPacClient>();
+        services.AddScoped<MexicoPacInvoiceProvider>();
+        services.AddScoped<IElectronicInvoiceEmitter>(sp => sp.GetRequiredService<MexicoPacInvoiceProvider>());
+        services.AddScoped<IElectronicInvoiceCanceller>(sp => sp.GetRequiredService<MexicoPacInvoiceProvider>());
+        services.AddScoped<IElectronicInvoiceStatusQuery>(sp => sp.GetRequiredService<MexicoPacInvoiceProvider>());
+        services.AddScoped<IElectronicInvoiceRepresentationDownloader>(sp => sp.GetRequiredService<MexicoPacInvoiceProvider>());
+        services.Configure<InnovalOptions>(configuration.GetSection(InnovalOptions.SectionName));
+        services.AddScoped<IInvoiceIssuerRepository, InvoiceIssuerRepository>();
+        services.AddSingleton<IInnovalClient>(sp => new HttpInnovalClient(sp.GetRequiredService<IOptions<InnovalOptions>>()));
+        services.AddScoped<InnovalWebhookService>();
+        services.AddScoped<InnovalInvoiceProvider>();
+        services.AddScoped<IElectronicInvoiceEmitter>(sp => sp.GetRequiredService<InnovalInvoiceProvider>());
+        services.AddScoped<IElectronicInvoiceCanceller>(sp => sp.GetRequiredService<InnovalInvoiceProvider>());
+        services.AddScoped<IElectronicInvoiceStatusQuery>(sp => sp.GetRequiredService<InnovalInvoiceProvider>());
+        services.AddScoped<IElectronicInvoiceRepresentationDownloader>(sp => sp.GetRequiredService<InnovalInvoiceProvider>());
+        services.AddScoped<IInvoiceIssuerRegistrar>(sp => sp.GetRequiredService<InnovalInvoiceProvider>());
+        services.AddScoped<IInvoiceDraftPolicy>(sp => sp.GetRequiredService<InnovalInvoiceProvider>());
+
+        services.Configure<BillingOptions>(configuration.GetSection(BillingOptions.SectionName));
+        services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
+        services.AddScoped<IPaymentWebhookRepository, PaymentWebhookRepository>();
+        services.AddScoped<IWompiClient, HttpWompiClient>();
+        services.AddScoped<WompiGateway>();
+        services.AddScoped<IPaymentMethodRegistrar>(sp => sp.GetRequiredService<WompiGateway>());
+        services.AddScoped<ISubscriptionCharger>(sp => sp.GetRequiredService<WompiGateway>());
+        services.AddScoped<PaymentGatewayRegistry>();
+        services.AddScoped<SubscriptionsService>();
+        services.AddScoped<PaymentWebhookService>();
+
+        services.Configure<NotificationOptions>(configuration.GetSection(NotificationOptions.SectionName));
+        services.AddScoped<IReminderRepository, ReminderRepository>();
+        services.AddScoped<IUserNotificationRepository, UserNotificationRepository>();
+        services.AddScoped<INotificationPreferenceRepository, NotificationPreferenceRepository>();
+        services.AddScoped<IDueReminderClaimer, DueReminderClaimer>();
+        services.AddScoped<INotificationChannel, InAppNotificationChannel>();
+        services.AddScoped<ISystemNotifier, SystemNotifier>();
+        services.AddScoped<RemindersService>();
+        services.AddScoped<NotificationsService>();
+        services.AddScoped<ReminderDispatchService>();
 
         return services;
     }

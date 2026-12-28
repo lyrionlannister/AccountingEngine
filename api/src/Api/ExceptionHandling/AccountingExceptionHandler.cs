@@ -1,4 +1,7 @@
 using Accounting.Domain;
+using Accounting.Billing;
+using Accounting.Invoicing;
+using Accounting.Notifications;
 using Accounting.Services;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -27,6 +30,14 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status422UnprocessableEntity,
                 "La cuenta no admite contabilización",
                 "La cuenta indicada no está habilitada para recibir movimientos."),
+            InactivePostingReferenceException inactive => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Referencia inactiva",
+                inactive.Message),
+            AccountRequiresDimensionException dimension => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Falta un dato que la cuenta exige",
+                dimension.Message),
             JournalEntryIdempotencyConflictException => (
                 StatusCodes.Status409Conflict,
                 "Conflicto de idempotencia",
@@ -93,6 +104,26 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status422UnprocessableEntity,
                 "Asiento desbalanceado",
                 "La suma de los débitos debe ser igual a la suma de los créditos."),
+            CurrencyNotBaseCurrencyException notBase => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Moneda distinta de la moneda base",
+                $"Esta empresa contabiliza solo en {notBase.BaseCurrencyCode}; el registro viene en {notBase.CurrencyCode}."),
+            BaseCurrencyNotConfiguredException notConfigured => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Moneda base no configurada",
+                $"La moneda base {notConfigured.BaseCurrencyCode} de la empresa no está en el catálogo de monedas."),
+            CurrencyInactiveException inactive => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Moneda inactiva",
+                $"La moneda {inactive.CurrencyCode} está inactiva en el catálogo y no admite registros."),
+            AmountExceedsCurrencyDecimalsException decimals => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Importe con demasiados decimales",
+                $"La moneda {decimals.CurrencyCode} admite {decimals.DecimalPlaces} decimales; revisa los importes."),
+            ReservedSourceModuleException reserved => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Módulo de origen reservado",
+                $"El módulo de origen '{reserved.SourceModule}' está reservado al sistema y no se puede usar en un asiento manual."),
             JournalEntryMixedCurrenciesException => (
                 StatusCodes.Status422UnprocessableEntity,
                 "Asiento con varias monedas",
@@ -139,10 +170,126 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status409Conflict,
                 "Períodos abiertos en el ejercicio",
                 $"Cierra primero estos períodos: {string.Join(", ", open.PeriodNames)}."),
+            FiscalYearPriorYearNotClosedException prior => (
+                StatusCodes.Status409Conflict,
+                "Ejercicio anterior sin cerrar",
+                $"Cierra primero el ejercicio {prior.PriorYear}; los ejercicios se cierran en orden."),
+            FiscalYearPeriodCoverageGapException gap => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Períodos que no cubren el ejercicio",
+                $"Falta cobertura del {gap.GapStart:yyyy-MM-dd} al {gap.GapEnd:yyyy-MM-dd}: crea el período que falta antes de cerrar el ejercicio {gap.Year}."),
+            PeriodCloseOutOfOrderException outOfOrder => (
+                StatusCodes.Status409Conflict,
+                "Períodos anteriores abiertos",
+                $"Cierra primero estos períodos: {string.Join(", ", outOfOrder.EarlierOpenPeriodNames)}."),
+            EntryBackdatedAfterClosedPeriodException backdated => (
+                StatusCodes.Status409Conflict,
+                "Fecha anterior a un período cerrado",
+                $"No se puede registrar un asiento con fecha {backdated.EntryDate:yyyy-MM-dd} porque ya hay un período cerrado que termina en o después de esa fecha."),
+            BackdatedAccountingPeriodException => (
+                StatusCodes.Status409Conflict,
+                "Período anterior a uno cerrado",
+                "No se puede crear un período hacia atrás cuando ya hay un período cerrado posterior."),
+            OpeningAfterPostingException => (
+                StatusCodes.Status409Conflict,
+                "Apertura después de contabilizar",
+                "La apertura solo se puede cargar o corregir antes de contabilizar el primer asiento."),
+            OpeningNotLoadedException => (
+                StatusCodes.Status409Conflict,
+                "Apertura no cargada",
+                "La empresa aún no tiene apertura cargada; primero cárgala y después podrás corregirla."),
             PeriodInClosedFiscalYearException closedYear => (
                 StatusCodes.Status409Conflict,
                 "Ejercicio cerrado",
                 $"El ejercicio {closedYear.Year} está cerrado: sus períodos no se reabren y no se crean períodos nuevos en él."),
+            InvoicingConfigurationNotFoundException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Facturación no configurada",
+                "Configura el proveedor de facturación electrónica de la empresa antes de emitir."),
+            InvoicingProviderNotFoundException provider => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Proveedor no disponible para el país",
+                $"No hay proveedor '{provider.ProviderKey}' registrado para el país {provider.CountryCode} de la empresa."),
+            InvoiceIssuerNotConnectedException notConnected => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Emisor sin conectar",
+                notConnected.Message),
+            InvoicingProviderUnavailableException unavailable => (
+                StatusCodes.Status503ServiceUnavailable,
+                "Servicio de facturación no disponible",
+                unavailable.Message),
+            InvoicingProviderRejectedException rejected => (
+                StatusCodes.Status422UnprocessableEntity,
+                "El servicio de facturación rechazó la operación",
+                rejected.Message),
+            InvoicingWebhookSignatureException signature => (
+                StatusCodes.Status401Unauthorized,
+                "Firma de aviso inválida",
+                signature.Message),
+            FiscalDocumentNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Documento fiscal no encontrado",
+                "El documento fiscal no existe en la empresa activa."),
+            FiscalDocumentIdempotencyConflictException => (
+                StatusCodes.Status409Conflict,
+                "Conflicto de idempotencia",
+                "Ya existe un documento fiscal distinto con la misma clave de idempotencia."),
+            FiscalDocumentCountryMismatchException mismatch => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Documento de otro país",
+                $"El documento es de {mismatch.DocumentCountry} y la empresa es de {mismatch.CompanyCountry}."),
+            BillingGatewayNotAvailableException gateway => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Pasarela no disponible para el país",
+                $"Todavía no hay pasarela de pago configurada para empresas de {gateway.CountryCode}."),
+            BillingGatewayNotConfiguredException notConfigured => (
+                StatusCodes.Status503ServiceUnavailable,
+                "Pasarela de pago no configurada",
+                notConfigured.Message),
+            BillingPlanNotFoundException plan => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Plan no disponible",
+                $"El plan '{plan.PlanKey}' no existe o no está activo para el país de la empresa."),
+            SubscriptionNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Sin suscripción",
+                "La empresa activa todavía no tiene suscripción."),
+            PaymentMethodNotReadyException paymentMethod => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Método de pago no disponible",
+                paymentMethod.Message),
+            SubscriptionChargeNotDueException notDue => (
+                StatusCodes.Status409Conflict,
+                "Nada por cobrar",
+                notDue.Message),
+            SubscriptionChargeInProgressException inProgress => (
+                StatusCodes.Status409Conflict,
+                "Cobro en proceso",
+                inProgress.Message),
+            BillingGatewayUnreachableException unreachable => (
+                StatusCodes.Status503ServiceUnavailable,
+                "Pasarela sin respuesta",
+                unreachable.Message),
+            BillingWebhookSignatureException => (
+                StatusCodes.Status400BadRequest,
+                "Firma de evento inválida",
+                "La firma del evento de pago no es válida; el evento fue rechazado."),
+            ReminderNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Recordatorio no encontrado",
+                "El recordatorio no existe o no es tuyo en la empresa activa."),
+            NotificationNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Notificación no encontrada",
+                "La notificación no existe en la empresa activa."),
+            ReminderAssigneeNotMemberException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Asignado no es miembro",
+                "La persona asignada no es miembro activo de esta empresa."),
+            ArgumentException argument => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Datos no válidos",
+                argument.Message),
             _ => ((int?)null, (string?)null, (string?)null)
         };
 

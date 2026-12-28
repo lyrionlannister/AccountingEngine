@@ -1,39 +1,43 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useAuth } from '../../auth/hooks/use-auth'
+import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { isAdmin } from '../../companies/utils/role-permissions'
 import { DataPanel } from '../../layout/components/data-panel'
 import { PageTitle } from '../../layout/components/page-title'
 import { QueryBoundary } from '../../layout/components/query-boundary'
-import { useApiQuery } from '../../lib/hooks/use-api-query'
+import { useApiCatalog } from '../../lib/hooks/use-api-catalog'
 import { useQueryParams } from '../../lib/hooks/use-query-params'
-import type { PagedResult } from '../../lib/types/paged-result'
-import { buildPath } from '../../lib/utils/build-path'
 import { Badge } from '../../ui/components/badge'
 import { Button } from '../../ui/components/button'
 import { Field } from '../../ui/components/field'
+import { Input } from '../../ui/components/input'
 import { Select } from '../../ui/components/select'
+import { matchesSearch } from '../../ui/utils/matches-search'
 import { Pagination } from '../../ui/components/pagination'
 import { Table } from '../../ui/components/table'
 import { Tabs } from '../../ui/components/tabs'
 import { CreateMasterDataDialog } from '../components/create-master-data-dialog'
-import { MASTER_DATA_SINGULAR } from '../constants/master-data-labels'
-import { MASTER_DATA_TABS, NUMBERING_MODE_LABELS } from '../constants/master-data-tabs'
+import { masterDataSingular } from '../constants/master-data-labels'
+import { masterDataTabs, NUMBERING_MODE_LABELS } from '../constants/master-data-tabs'
 import { MASTER_DATA_PAGE_SIZE } from '../constants/page-sizes'
 import type { MasterDataRow, MasterDataTab } from '../types/master-data'
 
 export const MastersPage = () => {
   const { get, page, setFilter, setPage } = useQueryParams()
   const { activeCompany } = useAuth()
+  const { terms } = useActiveCompany()
   const admin = isAdmin(activeCompany)
   const [creating, setCreating] = useState(false)
-  const tab = (MASTER_DATA_TABS.some((t) => t.key === get('tab')) ? get('tab') : 'cost-centers') as MasterDataTab
+  const tab = (masterDataTabs(terms).some((t) => t.key === get('tab')) ? get('tab') : 'cost-centers') as MasterDataTab
   const isActive = get('isActive')
 
-  const { data, error, loading, reload } = useApiQuery<PagedResult<MasterDataRow>>(
-    buildPath(`/${tab}`, { page, pageSize: MASTER_DATA_PAGE_SIZE, isActive }),
-  )
-  const rows = Array.isArray(data?.items) ? data.items : []
+  const q = get('q')
+  const { items, error, loading, reload, loadedAt } = useApiCatalog<MasterDataRow>(`/${tab}`, { isActive })
+  const filtered = items.filter((r) => matchesSearch(q, r.code, r.name))
+  const pageCount = Math.max(1, Math.ceil(filtered.length / MASTER_DATA_PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount)
+  const rows = filtered.slice((currentPage - 1) * MASTER_DATA_PAGE_SIZE, currentPage * MASTER_DATA_PAGE_SIZE)
 
   return (
     <div className="grid content-start gap-5">
@@ -45,7 +49,7 @@ export const MastersPage = () => {
           admin ? (
             <Button size="md" variant="primary" onClick={() => setCreating(true)}>
               <Plus className="size-3.5" aria-hidden />
-              {MASTER_DATA_SINGULAR[tab].new}
+              {masterDataSingular(terms)[tab].new}
             </Button>
           ) : undefined
         }
@@ -54,7 +58,10 @@ export const MastersPage = () => {
       <DataPanel
         toolbar={
           <>
-            <Tabs tabs={MASTER_DATA_TABS} value={tab} onChange={(key) => setFilter('tab', key)} className="w-full" />
+            <Tabs tabs={masterDataTabs(terms)} value={tab} onChange={(key) => setFilter('tab', key)} className="w-full" />
+            <Field id="masters-search" label="Buscar" className="min-w-48 flex-1">
+              <Input id="masters-search" type="search" placeholder="Código o nombre" value={q} onChange={(e) => setFilter('q', e.target.value)} />
+            </Field>
             <Field id="masters-active" label="Estado" className="w-36">
               <Select id="masters-active" value={isActive} onChange={(e) => setFilter('isActive', e.target.value)}>
                 <option value="">Todos</option>
@@ -65,12 +72,12 @@ export const MastersPage = () => {
           </>
         }
         footer={
-          data && data.totalPages > 1 ? (
-            <Pagination page={data.page} pageCount={data.totalPages} totalLabel={`${data.totalItems} registros`} onChange={setPage} />
+          pageCount > 1 ? (
+            <Pagination page={currentPage} pageCount={pageCount} totalLabel={`${filtered.length} registros`} onChange={setPage} />
           ) : undefined
         }
       >
-        <QueryBoundary loading={loading && !data} error={error} onRetry={reload}>
+        <QueryBoundary loading={loading && loadedAt === null} error={error} onRetry={reload}>
           <Table
             columns={[
               { key: 'code', header: 'Código', render: (r) => <span className="font-mono tabular-nums">{r.code}</span> },

@@ -1,0 +1,86 @@
+# Producción: usar SIEMPRE junto al base:
+#   docker compose -f compose.yaml -f compose.prod.yaml up -d
+# Requiere en .env: ALLOWED_HOSTS (dominio real), WEB_ORIGINS
+# (URL https pública de la web), TLS_CERT_DIR con
+# fullchain.pem y privkey.pem, y las claves de .env.example.
+# Postgres/Redis/API/web no publican puertos: solo el nginx de borde
+# (80 -> redirección a 443, 443 TLS). Ver docs/despliegue-produccion.md.
+services:
+  postgres:
+    ports: !override []
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp, /var/run/postgresql]
+    deploy:
+      resources:
+        limits: { memory: 1g, cpus: "1.0" }
+
+  redis:
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    deploy:
+      resources:
+        limits: { memory: 256m, cpus: "0.5" }
+
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      AllowedHosts: ${ALLOWED_HOSTS:?Define ALLOWED_HOSTS con el dominio real}
+      # Sin la URL pública de la web aquí, el API rechaza (403) todo POST/PUT/PATCH/DELETE del navegador.
+      Cors__AllowedOrigins: ${WEB_ORIGINS:?Define WEB_ORIGINS con la URL https publica de la web}
+      # Va en los enlaces de verificación de correo y de recuperación de contraseña.
+      App__PublicBaseUrl: ${PUBLIC_BASE_URL:?Define PUBLIC_BASE_URL con la URL https publica de la web}
+      Mfa__EncryptionKey: ${MFA_ENCRYPTION_KEY:?Define MFA_ENCRYPTION_KEY (base64 de 32 bytes)}
+      Email__SmtpHost: ${SMTP_HOST:?Define SMTP_HOST, sin correo nadie puede verificar su cuenta}
+      Email__From: ${EMAIL_FROM:?Define EMAIL_FROM con el remitente}
+      Mfa__RequireForAdmins: "true"
+      Session__BindIp: "true"
+      Registration__RequireEmailVerification: "true"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    deploy:
+      resources:
+        limits: { memory: 1g, cpus: "1.0" }
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        # La clave de sitio es pública y queda dentro de la web: cambiarla exige reconstruir la imagen.
+        VITE_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+    container_name: accounting-engine-web
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp, /var/cache/nginx, /var/run]
+    networks:
+      - accounting-engine-net
+    deploy:
+      resources:
+        limits: { memory: 128m, cpus: "0.25" }
+
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile.prod
+    ports: !override
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - ${TLS_CERT_DIR:?Define TLS_CERT_DIR con fullchain.pem y privkey.pem}:/etc/nginx/certs:ro
+    depends_on:
+      - api
+      - web
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp, /var/cache/nginx, /var/run]
+    deploy:
+      resources:
+        limits: { memory: 128m, cpus: "0.25" }

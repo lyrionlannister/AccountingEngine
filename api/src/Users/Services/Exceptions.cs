@@ -6,3 +6,24 @@ public sealed class DuplicateEmailException : Exception
     {
     }
 }
+
+public sealed class WeakPasswordException : Exception
+{
+    public WeakPasswordException(string message) : base(message)
+    {
+    }
+}
+
+public sealed class InvalidMfaCodeException : Exception
+{
+    public InvalidMfaCodeException() : base("El código de verificación no es válido.")
+    {
+    }
+}
+
+public sealed class EmailNotVerifiedException : Exception
+{
+    public EmailNotVerifiedException() : base("El correo aún no está verificado.")
+    {
+    }
+}

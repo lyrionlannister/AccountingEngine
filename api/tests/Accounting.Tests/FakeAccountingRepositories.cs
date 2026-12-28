@@ -6,10 +6,14 @@ using Shared;
 
 namespace Accounting.Tests;
 
-internal sealed class FakeCurrentCompanyContext(long companyId = 1, string role = "Admin") : ICurrentCompanyContext
+internal sealed class FakeCurrentCompanyContext(long companyId = 1, string role = "Admin", string countryCode = "MX", long userId = 10)
+    : ICurrentCompanyContext
 {
     public long CompanyId => companyId;
+    public long UserId => userId;
     public string Role => role;
+    public string CountryCode => countryCode;
+    public string BaseCurrencyCode => CompanyCountry.BaseCurrencyCodeFor(countryCode);
 }
 
 internal sealed class FakeJournalEntryRepository : IJournalEntryRepository
@@ -103,6 +107,17 @@ internal sealed class FakeAccountingPeriodRepository : IAccountingPeriodReposito
         return Task.FromResult<(IReadOnlyList<AccountingPeriod>, int)>((paged, filtered.Count));
     }
 
+    public Task<bool> HasClosedPeriodEndingOnOrAfterAsync(
+        long companyId, DateOnly date, long exceptPeriodId, CancellationToken cancellationToken) =>
+        Task.FromResult(Periods.Any(p => p.CompanyId == companyId && p.Id != exceptPeriodId
+            && p.Status == PeriodStatus.Closed && p.EndDate >= date));
+
+    public Task<IReadOnlyList<string>> ListOpenPeriodNamesStartingBeforeAsync(
+        long companyId, DateOnly startDate, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<string>>(Periods
+            .Where(p => p.CompanyId == companyId && p.Status == PeriodStatus.Open && p.StartDate < startDate)
+            .OrderBy(p => p.StartDate).Select(p => p.Name).ToList());
+
     public async Task<AccountingPeriod> CloseAsync(
         long companyId, long accountingPeriodId, Func<AccountingPeriod, CancellationToken, Task> closeAction, CancellationToken cancellationToken)
     {
@@ -156,6 +171,24 @@ internal sealed class FakeAccountRepository : IAccountRepository
 
     public Task<Account?> FindByPublicIdAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
         Task.FromResult(Accounts.FirstOrDefault(a => a.CompanyId == companyId && a.PublicId == publicId));
+
+    public Task<IReadOnlyList<Account>> FindAllByCompanyAsync(long companyId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Account>>(Accounts.Where(a => a.CompanyId == companyId).ToList());
+
+    private long _nextId = 1000;
+
+    public Task<IReadOnlyList<Account>> AddMissingByCodeAsync(
+        long companyId, IReadOnlyList<Account> accounts, Action<IReadOnlyList<Account>> onInserted,
+        CancellationToken cancellationToken)
+    {
+        var existingCodes = Accounts.Where(a => a.CompanyId == companyId).Select(a => a.Code).ToHashSet();
+        var missing = accounts.Where(a => !existingCodes.Contains(a.Code)).ToList();
+        foreach (var account in missing)
+            account.WithIds(_nextId++);
+        Accounts.AddRange(missing);
+        onInserted(missing);
+        return Task.FromResult<IReadOnlyList<Account>>(missing);
+    }
 
     public Task<IReadOnlyList<Account>> FindManyByPublicIdAsync(long companyId, IReadOnlyCollection<Guid> publicIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Account>>(
@@ -252,10 +285,13 @@ internal sealed class FakeCurrencyRepository : ICurrencyRepository
     public List<Currency> Currencies { get; } = new();
 
     public Task<Currency?> FindByCodeAsync(string code, CancellationToken cancellationToken) =>
-        Task.FromResult(Currencies.FirstOrDefault(c => c.Code == code));
+        Task.FromResult(Currencies.FirstOrDefault(c => c.Code == CurrencyCodes.Normalize(code)));
 
-    public Task<IReadOnlyList<Currency>> FindManyByCodeAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<Currency>>(Currencies.Where(c => codes.Contains(c.Code)).ToList());
+    public Task<IReadOnlyList<Currency>> FindManyByCodeAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken)
+    {
+        var normalized = codes.Select(CurrencyCodes.Normalize).ToList();
+        return Task.FromResult<IReadOnlyList<Currency>>(Currencies.Where(c => normalized.Contains(c.Code)).ToList());
+    }
 
     public Task<IReadOnlyList<Currency>> FindManyByIdAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Currency>>(Currencies.Where(c => ids.Contains(c.Id)).ToList());
@@ -277,8 +313,8 @@ internal sealed class FakeExchangeRateRepository : IExchangeRateRepository
         string? fromCurrencyCode, string? toCurrencyCode, DateOnly? effectiveDate, int page, int pageSize, CancellationToken cancellationToken)
     {
         var filtered = Rates
-            .Where(r => fromCurrencyCode == null || r.FromCurrencyCode == fromCurrencyCode)
-            .Where(r => toCurrencyCode == null || r.ToCurrencyCode == toCurrencyCode)
+            .Where(r => fromCurrencyCode == null || r.FromCurrencyCode == CurrencyCodes.Normalize(fromCurrencyCode))
+            .Where(r => toCurrencyCode == null || r.ToCurrencyCode == CurrencyCodes.Normalize(toCurrencyCode))
             .Where(r => effectiveDate == null || r.EffectiveDate == effectiveDate.Value)
             .OrderByDescending(r => r.EffectiveDate)
             .ToList();
@@ -345,12 +381,12 @@ internal sealed class FakeAccountBalanceSnapshotRepository : IAccountBalanceSnap
         var snapshot = Snapshots.FirstOrDefault(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId && s.AccountId == accountId);
         if (snapshot is null)
         {
-            snapshot = AccountBalanceSnapshot.Create(companyId, accountingPeriodId, accountId, NextSum.DebitTotal, NextSum.CreditTotal, now);
+            snapshot = AccountBalanceSnapshot.Create(companyId, accountingPeriodId, accountId, currencyId: 1, NextSum.DebitTotal, NextSum.CreditTotal, now);
             Snapshots.Add(snapshot);
         }
         else
         {
-            snapshot.Recalculate(NextSum.DebitTotal, NextSum.CreditTotal, now);
+            snapshot.Recalculate(currencyId: 1, NextSum.DebitTotal, NextSum.CreditTotal, now);
         }
         onRecalculated(snapshot);
         return Task.FromResult(snapshot);
@@ -377,9 +413,27 @@ internal sealed class FakeAuditTrailRepository : IAuditTrailRepository
 internal sealed class FakeOpeningBalanceRepository : IOpeningBalanceRepository
 {
     public List<OpeningBalance> OpeningBalances { get; } = new();
+    public bool HasPostedEntries { get; set; }
 
     public Task AddOpeningAsync(long companyId, long accountingPeriodId, IReadOnlyList<OpeningBalance> opening, CancellationToken cancellationToken)
     {
+        if (HasPostedEntries)
+            throw new OpeningAfterPostingException();
+        if (OpeningBalances.Any(o => o.CompanyId == companyId && o.IsCurrent))
+            throw new CompanyOpeningAlreadyLoadedException(companyId);
+        OpeningBalances.AddRange(opening);
+        return Task.CompletedTask;
+    }
+
+    public Task ReplaceOpeningAsync(long companyId, long accountingPeriodId, IReadOnlyList<OpeningBalance> opening, CancellationToken cancellationToken)
+    {
+        if (HasPostedEntries)
+            throw new OpeningAfterPostingException();
+        var current = OpeningBalances.Where(o => o.CompanyId == companyId && o.IsCurrent).ToList();
+        if (current.Count == 0)
+            throw new OpeningNotLoadedException();
+        foreach (var superseded in current)
+            superseded.MarkSuperseded();
         OpeningBalances.AddRange(opening);
         return Task.CompletedTask;
     }

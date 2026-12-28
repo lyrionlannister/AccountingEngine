@@ -13,11 +13,10 @@ export const createMasterData = (
   companyPublicId: string,
   kind: MasterDataTab,
   body: CreateMasterDataBody | CreateVoucherTypeBody,
-  accessToken: string,
-) => postJson<MasterDataRow>(`/companies/${companyPublicId}/${kind}`, body, accessToken)
+) => postJson<MasterDataRow>(`/companies/${companyPublicId}/${kind}`, body)
 
-export const createAccount = (companyPublicId: string, body: CreateAccountBody, accessToken: string) =>
-  postJson<Account>(`/companies/${companyPublicId}/accounts`, body, accessToken)
+export const createAccount = (companyPublicId: string, body: CreateAccountBody) =>
+  postJson<Account>(`/companies/${companyPublicId}/accounts`, body)
 
-export const createAccountingPeriod = (companyPublicId: string, body: CreateAccountingPeriodBody, accessToken: string) =>
-  postJson<AccountingPeriod>(`/companies/${companyPublicId}/accounting-periods`, body, accessToken)
+export const createAccountingPeriod = (companyPublicId: string, body: CreateAccountingPeriodBody) =>
+  postJson<AccountingPeriod>(`/companies/${companyPublicId}/accounting-periods`, body)

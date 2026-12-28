@@ -9,7 +9,6 @@ import { sessionWarning } from '../../src/auth/utils/session-warning'
 import { getJson } from '../../src/lib/http'
 import { paged } from '../helpers/render-app'
 
-const tokenFor = (sub: string, exp = 4102444800) => `x.${btoa(JSON.stringify({ sub, exp })).replace(/=+$/, '')}.y`
 const membership = { companyPublicId: 'c-acme', companyName: 'Acme', role: 0 }
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 
@@ -26,7 +25,7 @@ describe('Sesión vencida', () => {
   beforeEach(() => {
     sessionStorage.setItem(
       SESSION_STORAGE_KEY,
-      JSON.stringify({ accessToken: tokenFor('7'), memberships: [membership], activeCompanyPublicId: 'c-acme', email: 'ana@acme.mx' }),
+      JSON.stringify({ userId: '7', memberships: [membership], activeCompanyPublicId: 'c-acme', email: 'ana@acme.mx' }),
     )
   })
 
@@ -41,7 +40,7 @@ describe('Sesión vencida', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
-        if (url.endsWith('/auth/login')) return json(200, { accessToken: tokenFor('7'), memberships: [membership] })
+        if (url.endsWith('/auth/login')) return json(200, { memberships: [membership] })
         if (expired) return json(401, { title: 'No autorizado' })
         if (url.includes('/accounting-periods')) return json(200, paged([]))
         if (url.includes('/fiscal-year-closings')) return json(200, [])
@@ -55,7 +54,7 @@ describe('Sesión vencida', () => {
 
     expired = true
     await act(async () => {
-      await getJson('/companies', tokenFor('7')).catch(() => undefined)
+      await getJson('/companies').catch(() => undefined)
     })
 
     const reauth = await screen.findByRole('dialog', { name: 'Tu sesión venció' })
@@ -83,13 +82,15 @@ describe('Sesión vencida', () => {
     expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull()
   })
 
-  it('con el token por vencer avisa la hora; al pasar la hora pide volver a entrar', async () => {
-    const exp = Math.floor(Date.now() / 1000) + 120
-    sessionStorage.setItem(
-      SESSION_STORAGE_KEY,
-      JSON.stringify({ accessToken: tokenFor('7', exp), memberships: [membership], activeCompanyPublicId: 'c-acme' }),
+  it('con el token por vencer (según /auth/me) avisa la hora; lo que hay en pantalla no se pierde', async () => {
+    const expiresAt = new Date(Date.now() + 120_000).toISOString()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (url: string) => {
+        if (url.endsWith('/auth/me')) return json(200, { userId: 7, email: 'ana@acme.mx', memberships: [membership], expiresAt })
+        return json(200, url.includes('fiscal') ? [] : paged([]))
+      }),
     )
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) => json(200, url.includes('fiscal') ? [] : paged([]))))
     renderApp('/periodos')
 
     expect(await screen.findByText(/Tu sesión vence a las/)).toBeInTheDocument()

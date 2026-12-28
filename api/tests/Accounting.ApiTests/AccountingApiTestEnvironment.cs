@@ -74,6 +74,8 @@ public sealed class AccountingApiTestEnvironment : IAsyncLifetime
     {
         public long CompanyId => throw new InvalidOperationException("Not resolved; migration-only context.");
         public string Role => throw new InvalidOperationException("Not resolved; migration-only context.");
+        public string CountryCode => throw new InvalidOperationException("Not resolved; migration-only context.");
+        public string BaseCurrencyCode => throw new InvalidOperationException("Not resolved; migration-only context.");
     }
 
     public async Task DisposeAsync() =>
@@ -109,6 +111,14 @@ public sealed class AccountingApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
         builder.ConfigureServices(services =>
             services.AddTransient<IStartupFilter, FakeRemoteIpStartupFilter>());
+
+    // Estas pruebas se autentican con header Bearer, como el cliente de escritorio:
+    // el login solo devuelve el token en el cuerpo cuando la petición se identifica así.
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.DefaultRequestHeaders.Add("X-Client", "desktop");
+    }
 
     private sealed class FakeRemoteIpStartupFilter : IStartupFilter
     {

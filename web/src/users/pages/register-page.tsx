@@ -8,10 +8,14 @@ import { Field } from '../../ui/components/field'
 import { Input } from '../../ui/components/input'
 import { Select } from '../../ui/components/select'
 import { ApiError, firstFieldError } from '../../lib/http'
+import { useAuth } from '../../auth/hooks/use-auth'
+import { TurnstileWidget } from '../components/turnstile-widget'
+import { turnstileSiteKey } from '../utils/turnstile'
 import { register } from '../utils/users-api'
 
 export const RegisterPage = () => {
   const navigate = useNavigate()
+  const { enterWithServerSession } = useAuth()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -21,6 +25,10 @@ export const RegisterPage = () => {
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
   const [loading, setLoading] = useState(false)
+  const siteKey = turnstileSiteKey()
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  // Cada token sirve una sola vez: tras un error se monta un widget nuevo.
+  const [captchaAttempt, setCaptchaAttempt] = useState(0)
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -28,9 +36,13 @@ export const RegisterPage = () => {
     setFieldErrors({})
     setLoading(true)
     try {
-      await register({ email, password, tenantName, companyName, countryCode })
-      navigate('/login', { replace: true, state: { registered: true } })
+      const response = await register({ email, password, tenantName, companyName, countryCode, ...(captchaToken ? { captchaToken } : {}) })
+      // Sin sesión (falta verificar el correo o no se pudo abrir) se manda al login con el aviso del API.
+      if (response.sessionStarted && (await enterWithServerSession())) navigate('/', { replace: true })
+      else navigate('/login', { replace: true, state: { registeredMessage: response.message } })
     } catch (err) {
+      setCaptchaToken(null)
+      setCaptchaAttempt((n) => n + 1)
       if (err instanceof ApiError) {
         setError(err.message)
         setFieldErrors(err.fieldErrors)
@@ -43,7 +55,7 @@ export const RegisterPage = () => {
   }
 
   return (
-    <AuthLayout title="Crea tu cuenta" description="Registra tu empresa y empieza a usar AccountingEngine.">
+    <AuthLayout title="Crea tu cuenta" description="Registra tu empresa y empieza a usar EsQuadra.">
       {error && <Alert tone="error">{error}</Alert>}
 
       <form className="grid gap-4" onSubmit={onSubmit}>
@@ -113,7 +125,9 @@ export const RegisterPage = () => {
           </Select>
         </Field>
 
-        <Button type="submit" variant="primary" size="md" loading={loading}>
+        {siteKey && <TurnstileWidget key={captchaAttempt} siteKey={siteKey} onToken={setCaptchaToken} />}
+
+        <Button type="submit" variant="primary" size="md" loading={loading} disabled={Boolean(siteKey) && !captchaToken}>
           Crear cuenta
         </Button>
       </form>

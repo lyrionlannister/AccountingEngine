@@ -18,3 +18,14 @@ public sealed record OpeningBalanceDto(
     string CurrencyCode,
     decimal DebitAmount,
     decimal CreditAmount);
+
+/// <summary>
+/// Corrección de la apertura ya cargada: reemplaza sus saldos por estos, solo antes de contabilizar el primer
+/// asiento y con motivo obligatorio, que queda en la auditoría de cada saldo nuevo.
+/// </summary>
+public sealed record CorrectOpeningRequest(
+    Guid AccountingPeriodPublicId,
+    string CurrencyCode,
+    IReadOnlyList<OpeningLineRequest> Lines,
+    string Reason,
+    string Actor);

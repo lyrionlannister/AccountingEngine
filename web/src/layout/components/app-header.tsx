@@ -1,12 +1,17 @@
-import { ArrowLeftRight, Building2, LogOut, Menu, Plus, UserRound } from 'lucide-react'
+import { ArrowLeftRight, Building2, LogOut, Menu, Monitor, Moon, Plus, Settings, Sun, UserRound } from 'lucide-react'
 import { PeriodSwitcher } from '../../accounting/components/period-switcher'
 import { useActiveCompany } from '../../companies/hooks/use-active-company'
-import { canPostEntries } from '../../companies/utils/role-permissions'
+import { CreateCompanyDialog } from '../../companies/components/create-company-dialog'
+import { canPostEntries, isAdmin } from '../../companies/utils/role-permissions'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '../../ui/components/button'
 import { DropdownMenu } from '../../ui/components/dropdown-menu'
+import { THEME_LABELS } from '../../ui/constants/theme'
 import { useSidebar } from '../../ui/hooks/use-sidebar'
+import { useTheme } from '../../ui/hooks/use-theme'
 import { useAuth } from '../../auth/hooks/use-auth'
+import { NotificationBell } from '../../notifications/components/notification-bell'
 import type { DropdownMenuItem } from '../../ui/types/dropdown-menu'
 
 export const AppHeader = () => {
@@ -14,6 +19,8 @@ export const AppHeader = () => {
   const { logout, activeCompany, memberships, clearActiveCompany } = useAuth()
   const { terms } = useActiveCompany()
   const navigate = useNavigate()
+  const { theme, changeTheme } = useTheme()
+  const [creatingCompany, setCreatingCompany] = useState(false)
 
   const onLogout = async () => {
     await logout()
@@ -29,6 +36,15 @@ export const AppHeader = () => {
     ...(memberships.length > 1
       ? [{ label: 'Cambiar empresa', icon: <ArrowLeftRight className="size-4" aria-hidden />, onSelect: onChangeCompany }]
       : []),
+    ...(isAdmin(activeCompany)
+      ? [{ label: 'Nueva empresa', icon: <Building2 className="size-4" aria-hidden />, onSelect: () => setCreatingCompany(true) }]
+      : []),
+    { label: 'Mi cuenta', icon: <Settings className="size-4" aria-hidden />, onSelect: () => navigate('/cuenta') },
+    'divider',
+    { label: THEME_LABELS.light, icon: <Sun className="size-4" aria-hidden />, checked: theme === 'light', onSelect: () => changeTheme('light') },
+    { label: THEME_LABELS.dark, icon: <Moon className="size-4" aria-hidden />, checked: theme === 'dark', onSelect: () => changeTheme('dark') },
+    { label: THEME_LABELS.system, icon: <Monitor className="size-4" aria-hidden />, checked: theme === 'system', onSelect: () => changeTheme('system') },
+    'divider',
     { label: 'Cerrar sesión', icon: <LogOut className="size-4" aria-hidden />, danger: true, onSelect: onLogout },
   ]
 
@@ -70,6 +86,7 @@ export const AppHeader = () => {
           </>
         )}
 
+        <NotificationBell />
         <DropdownMenu
           aria-label="Menú de usuario"
           trigger={
@@ -80,6 +97,9 @@ export const AppHeader = () => {
           items={userMenuItems}
         />
       </div>
+      {creatingCompany && activeCompany && (
+        <CreateCompanyDialog basedOnCompanyPublicId={activeCompany.companyPublicId} onClose={() => setCreatingCompany(false)} />
+      )}
     </header>
   )
 }

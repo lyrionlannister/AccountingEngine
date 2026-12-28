@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     // apunta al nginx del compose (HTTP_PORT), no al contenedor api directo: api no publica puerto propio.
-    proxy: { '/api': 'http://localhost:8080' },
+    proxy: { '/api': 'http://localhost:8080', '/hubs': { target: 'http://localhost:8080', ws: true } },
   },
   test: {
     environment: 'jsdom',

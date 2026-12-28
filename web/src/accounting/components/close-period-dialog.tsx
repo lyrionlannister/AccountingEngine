@@ -10,16 +10,16 @@ import { formatDate } from '../utils/formatters'
 
 /** Confirmación del cierre: es difícil de deshacer, porque reabrir exige una solicitud aprobada por otro Admin. */
 export const ClosePeriodDialog = ({ period, onClose, onClosed }: ClosePeriodDialogProps) => {
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const onConfirm = async () => {
-    if (!accessToken || !activeCompany) return
+    if (!activeCompany) return
     setSubmitting(true)
     setError(null)
     try {
-      await closeAccountingPeriod(activeCompany.companyPublicId, period.publicId, accessToken)
+      await closeAccountingPeriod(activeCompany.companyPublicId, period.publicId)
       onClosed()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo cerrar el período. Intenta de nuevo.')

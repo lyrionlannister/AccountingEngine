@@ -28,3 +28,12 @@ describe('parseAmount', () => {
     expect(parseAmount(text)).toEqual({ cents: 0, error: AMOUNT_FORMAT_ERROR })
   })
 })
+
+describe('parseAmount Colombia', () => {
+  it.each([['1.500',150000],['100,50',10050],['1.500,50',150050],['1500',150000],['0,29',29]])('"%s" CO son %i centavos',(text,cents)=>{
+    expect(parseAmount(text,'CO')).toEqual({cents,error:null})
+  })
+  it('100.50 en CO se rechaza, no se lee como 100.50 ni 10050',()=>{
+    expect(parseAmount('100.50','CO').error).not.toBeNull()
+  })
+})

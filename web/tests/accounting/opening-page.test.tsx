@@ -47,7 +47,7 @@ describe('Apertura', () => {
     expect(save).toBeDisabled()
 
     await setLine(2, '3105 · Capital', '', '1500')
-    expect(screen.getByText('Cuadrada')).toBeInTheDocument()
+    expect(screen.getByText('Cuadra')).toBeInTheDocument()
     expect(save).toBeEnabled()
   })
 
@@ -73,7 +73,7 @@ describe('Apertura', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar apertura' }))
 
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
-    const post = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === 'POST')!
+    const post = fetchMock.mock.calls.find((c) => String(c[0]).endsWith('/opening-balances') && (c[1] as RequestInit | undefined)?.method === 'POST')!
     expect(JSON.parse((post[1] as RequestInit).body as string)).toEqual({
       accountingPeriodPublicId: 'p-ene',
       currencyCode: 'MXN',
@@ -111,5 +111,38 @@ describe('Apertura', () => {
 
     await waitFor(() => expect(screen.getByText('Solo un administrador puede cargar la apertura.')).toBeInTheDocument())
     expect(screen.queryByRole('button', { name: 'Guardar apertura' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['MX', 'Corregir la apertura', 'Debe', '1,500.50'],
+    ['CO', 'Corregir los saldos iniciales', 'Débito', '1.500,50'],
+  ])('un administrador la corrige con motivo, con los importes como se escriben en su país (%s)', async (countryCode, action, debit, shown) => {
+    const saved = [savedLine('a-1105', '1105', 'Caja', 1500.5, 0), savedLine('a-3105', '3105', 'Capital', 0, 1500.5)]
+    const fetchMock = mockApi([
+      { match: (u) => u.endsWith('/api/companies/c-acme'), body: { ...mx, countryCode } },
+      { match: (u, m) => u.endsWith('/opening-balances') && m === 'PUT', body: saved },
+      { match: (u) => u.includes('/opening-balances'), body: paged(saved) },
+      ...baseRoutes,
+    ])
+    renderAppAt('/apertura')
+
+    fireEvent.click(await screen.findByRole('button', { name: action }))
+    expect(screen.getByLabelText(`${debit} de la línea 1`)).toHaveValue(shown)
+    const save = screen.getByRole('button', { name: 'Guardar corrección' })
+    expect(save).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Motivo de la corrección'), { target: { value: 'Faltó un depósito' } })
+    fireEvent.click(save)
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Guardar corrección' })).not.toBeInTheDocument())
+    const put = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === 'PUT')!
+    expect(JSON.parse((put[1] as RequestInit).body as string)).toEqual({
+      accountingPeriodPublicId: 'p-ene',
+      currencyCode: 'MXN',
+      reason: 'Faltó un depósito',
+      lines: [
+        { accountPublicId: 'a-1105', debitAmount: 1500.5, creditAmount: 0 },
+        { accountPublicId: 'a-3105', debitAmount: 0, creditAmount: 1500.5 },
+      ],
+    })
   })
 })

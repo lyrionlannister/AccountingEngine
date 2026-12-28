@@ -68,6 +68,9 @@ return { 'ok' }
     public async Task<UserSession?> FindAsync(long userId, Guid sessionId, CancellationToken cancellationToken)
     {
         var db = _connection.GetDatabase();
+        if (await db.KeyExistsAsync(RevokedKey(userId, sessionId)))
+            return null;
+
         var entries = await db.HashGetAllAsync(SessionKey(userId, sessionId));
 
         return ToSession(userId, sessionId, entries);
@@ -91,8 +94,32 @@ return { 'ok' }
     {
         var db = _connection.GetDatabase();
 
+        // Tombstone primero: aunque el espejo a Postgres falle, esta sesión
+        // no vuelve a aceptarse mientras Redis responda.
+        await db.StringSetAsync(RevokedKey(userId, sessionId), "1", TimeSpan.FromHours(2));
         await db.KeyDeleteAsync(SessionKey(userId, sessionId));
         await db.HashDeleteAsync(UserSessionsIndexKey(userId), sessionId.ToString());
+    }
+
+    public async Task RevokeAllAsync(long userId, CancellationToken cancellationToken)
+    {
+        var db = _connection.GetDatabase();
+        var entries = await db.HashGetAllAsync(UserSessionsIndexKey(userId));
+        foreach (var entry in entries)
+        {
+            if (Guid.TryParse(entry.Name.ToString(), out var sessionId))
+                await RevokeAsync(userId, sessionId, cancellationToken);
+        }
+    }
+
+    internal async Task<IReadOnlyList<Guid>> ListSessionIdsAsync(long userId)
+    {
+        var db = _connection.GetDatabase();
+        var entries = await db.HashGetAllAsync(UserSessionsIndexKey(userId));
+        return entries
+            .Select(e => Guid.TryParse(e.Name.ToString(), out var id) ? id : Guid.Empty)
+            .Where(id => id != Guid.Empty)
+            .ToList();
     }
 
     private static async Task WriteSessionAsync(IDatabase db, UserSession session)
@@ -121,6 +148,8 @@ return { 'ok' }
     }
 
     private static string SessionKey(long userId, Guid sessionId) => $"session:{userId}:{sessionId}";
+
+    private static string RevokedKey(long userId, Guid sessionId) => $"revoked:{userId}:{sessionId}";
 
     private static string UserSessionsIndexKey(long userId) => $"user_sessions:{userId}";
 }

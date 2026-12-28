@@ -33,7 +33,7 @@ import { unavailableAccountsMessage } from '../utils/unavailable-accounts-messag
 
 export const NewJournalEntryPage = () => {
   const navigate = useNavigate()
-  const { accessToken, activeCompany } = useAuth()
+  const { activeCompany } = useAuth()
   const { company, terms } = useActiveCompany()
   const { periods, current } = useCurrentPeriod()
 
@@ -73,10 +73,10 @@ export const NewJournalEntryPage = () => {
   const preferredCurrency = (company && DEFAULT_CURRENCY_BY_COUNTRY[company.countryCode]) || currencies[0]?.code || ''
   const effectiveCurrency = currencyCode || (currencies.some((c) => c.code === preferredCurrency) ? preferredCurrency : currencies[0]?.code || '')
 
-  const { debitCents, creditCents } = draftTotals(lines)
+  const { debitCents, creditCents } = draftTotals(lines, company?.countryCode)
   const difference = debitCents - creditCents
   const accountOf = (line: DraftLine) => postingAccounts.find((a) => a.publicId === line.accountPublicId)
-  const linesComplete = lines.length >= 2 && lines.every((l) => isLineComplete(l, accountOf(l)))
+  const linesComplete = lines.length >= 2 && lines.every((l) => isLineComplete(l, accountOf(l), company?.countryCode))
   const dateInPeriod = effectivePeriod ? effectiveDate >= effectivePeriod.startDate && effectiveDate <= effectivePeriod.endDate : false
   const canSubmit =
     !submitting &&
@@ -96,14 +96,13 @@ export const NewJournalEntryPage = () => {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!canSubmit || !accessToken || !activeCompany || !effectivePeriod) return
+    if (!canSubmit || !activeCompany || !effectivePeriod) return
     setSubmitting(true)
     setError(null)
     try {
       const unavailable = await findUnavailableAccounts(
         activeCompany.companyPublicId,
         lines.map((l) => ({ publicId: l.accountPublicId, label: accountOptions.find((o) => o.value === l.accountPublicId)?.label ?? l.accountPublicId })),
-        accessToken,
       )
       if (unavailable.length > 0) {
         setError(
@@ -132,13 +131,12 @@ export const NewJournalEntryPage = () => {
             costCenterPublicId: l.costCenterPublicId || null,
             partyPublicId: l.partyPublicId || null,
             currencyCode: effectiveCurrency,
-            debitAmount: amountToCents(l.debit) / 100,
-            creditAmount: amountToCents(l.credit) / 100,
+            debitAmount: amountToCents(l.debit, company?.countryCode) / 100,
+            creditAmount: amountToCents(l.credit, company?.countryCode) / 100,
             description: l.description.trim() || null,
           })),
           ...(manualNumbering ? { sequenceNumber: Number(folio.trim()) } : {}),
         },
-        accessToken,
       )
       navigate(`/polizas/${result.publicId}`, { replace: true })
     } catch (err) {
@@ -159,16 +157,16 @@ export const NewJournalEntryPage = () => {
       <CatalogLoadAlert
         catalogs={[
           { name: 'cuentas', state: accounts },
-          { name: 'tipos de comprobante', state: voucherTypesCatalog },
+          { name: terms.voucherTypes.toLowerCase(), state: voucherTypesCatalog },
           { name: 'centros de costo', state: costCenters },
-          { name: 'terceros', state: parties },
+          { name: terms.thirdParties.toLowerCase(), state: parties },
           { name: 'monedas', state: currenciesCatalog },
         ]}
       />
       {openPeriods.length === 0 && <Alert tone="warning">No hay períodos abiertos: crea o reabre un período para contabilizar.</Alert>}
 
       <section className="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-4.5 shadow-card md:grid-cols-4">
-        <Field id="entry-voucher-type" label="Tipo de comprobante">
+        <Field id="entry-voucher-type" label={terms.voucherType}>
           <Select id="entry-voucher-type" value={effectiveVoucherTypeId} onChange={(e) => setVoucherTypeId(e.target.value)}>
             {voucherTypes.map((v) => (
               <option key={v.publicId} value={v.publicId}>
@@ -201,9 +199,9 @@ export const NewJournalEntryPage = () => {
         {manualNumbering && (
           <Field
             id="entry-folio"
-            label="Folio"
+            label={terms.sequence}
             tone={folio && !folioValid ? 'error' : 'default'}
-            help={folio && !folioValid ? 'El folio es un número entero mayor que cero.' : 'Este tipo de comprobante se numera a mano.'}
+            help={folio && !folioValid ? `El ${terms.sequence.toLowerCase()} es un número entero mayor que cero.` : `Este ${terms.voucherType.toLowerCase()} se numera a mano.`}
           >
             <Input id="entry-folio" inputMode="numeric" mono value={folio} invalid={Boolean(folio) && !folioValid} onChange={(e) => setFolio(e.target.value)} />
           </Field>
@@ -221,14 +219,14 @@ export const NewJournalEntryPage = () => {
               Agregar línea
             </Button>
             <div className="flex flex-wrap items-center gap-4 font-mono text-[12.5px] tabular-nums">
-              <span>Debe {formatCents(debitCents)}</span>
-              <span>Haber {formatCents(creditCents)}</span>
+              <span>{terms.debit} {formatCents(debitCents, company?.countryCode)}</span>
+              <span>{terms.credit} {formatCents(creditCents, company?.countryCode)}</span>
               {difference === 0 && debitCents > 0 ? (
                 <Badge tone="success" icon={<CheckCircle2 className="size-3" aria-hidden />}>
-                  Cuadrada
+                  {terms.balanced}
                 </Badge>
               ) : (
-                <Badge tone="warning">Diferencia: {formatCents(Math.abs(difference))}</Badge>
+                <Badge tone="warning">Diferencia: {formatCents(Math.abs(difference), company?.countryCode)}</Badge>
               )}
               <Button type="submit" size="md" variant="primary" disabled={!canSubmit} loading={submitting}>
                 Contabilizar

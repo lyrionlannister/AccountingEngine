@@ -49,6 +49,11 @@
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
   color-scheme: light;
+  scrollbar-color: var(--muted) transparent;
+}
+
+* {
+  scrollbar-width: thin;
 }
 
 @theme inline {

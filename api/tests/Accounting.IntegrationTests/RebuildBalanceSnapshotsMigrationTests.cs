@@ -7,7 +7,7 @@ namespace Accounting.IntegrationTests;
 /// <summary>
 /// La migración de reconstrucción deja cada snapshot igual a la suma de las líneas contabilizadas de su cuenta y
 /// período: corrige los desactualizados, crea los que faltan y pone en cero los que no tienen movimientos. El
-/// arrastre de saldos se calcula desde los snapshots, así que un snapshot viejo no puede sobrevivir (§5.7).
+/// arrastre de saldos se calcula desde los snapshots, así que un snapshot viejo no puede sobrevivir.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class RebuildBalanceSnapshotsMigrationTests : IAsyncLifetime

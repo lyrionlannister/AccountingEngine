@@ -65,7 +65,7 @@ REVOKE UPDATE, DELETE ON auditoria_contable FROM {AppRole};
             // No hace DROP ROLE si la app sigue conectada con este rol en el momento del
             // rollback — Postgres rechaza borrar un rol con sesiones activas o privilegios
             // pendientes de revocar en otras bases. Desconectar la app antes de revertir esta
-            // migracion en un entorno real (documentado aqui, no oculto).
+            // migracion en un entorno real.
             migrationBuilder.Sql($@"
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLES FROM {AppRole};
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE USAGE, SELECT ON SEQUENCES FROM {AppRole};

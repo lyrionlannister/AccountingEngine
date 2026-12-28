@@ -5,9 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Accounting.Persistence.Migrations
 {
     /// <summary>
-    /// Fase 1 agente: recordatorios, notificaciones in-app y preferencias por usuario.
-    /// Migración manual verificada contra el modelo EF el 2026-12-26; Designer y snapshot
-    /// regenerados con dotnet ef (has-pending-model-changes: sin cambios).
+    /// Recordatorios, notificaciones in-app y preferencias por usuario.
     /// </summary>
     public partial class AddRemindersNotifications : Migration
     {

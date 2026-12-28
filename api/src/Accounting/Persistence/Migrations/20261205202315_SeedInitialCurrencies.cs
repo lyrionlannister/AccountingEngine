@@ -5,8 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Accounting.Persistence.Migrations
 {
     /// <summary>
-    /// Catálogo inicial de monedas (decisión D-05, opción b: el catálogo global se carga con una migración
-    /// versionada, no por API). Monedas de los primeros mercados y USD, con los decimales de ISO 4217.
+    /// Catálogo inicial de monedas: es global y se carga por migración, no por API. Monedas de los primeros mercados y USD, con los decimales de ISO 4217.
     /// Es idempotente: una moneda ya cargada a mano no se duplica ni se modifica.
     /// </summary>
     public partial class SeedInitialCurrencies : Migration

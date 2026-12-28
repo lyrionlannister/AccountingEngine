@@ -10,7 +10,7 @@ public sealed class JournalEntryNotBalancedException : InvalidOperationException
 }
 
 /// <summary>
-/// Las líneas del asiento usan más de una moneda. Decisión A2, opción A: un asiento se contabiliza en una sola
+/// Las líneas del asiento usan más de una moneda. Un asiento se contabiliza en una sola
 /// moneda, porque cuadrar importes de monedas distintas sin convertirlos no tiene sentido contable.
 /// </summary>
 public sealed class JournalEntryMixedCurrenciesException : InvalidOperationException

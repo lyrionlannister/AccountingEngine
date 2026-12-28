@@ -7,7 +7,7 @@ import { useSearchParams } from 'react-router'
  *
  * Los cambios parten de lo último que se escribió, no de lo último que se pintó: la forma funcional de
  * `setSearchParams` recibe los parámetros del render anterior, y dos cambios seguidos (p. ej. "Limpiar filtros"
- * y luego una fecha) hacían que el segundo restaurara lo que el primero había quitado.
+ * y luego una fecha) harían que el segundo restaurara lo que el primero quitó.
  */
 export const useQueryParams = () => {
   const [searchParams, setSearchParams] = useSearchParams()

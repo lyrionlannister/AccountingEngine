@@ -11,6 +11,6 @@ export type NavItem = {
   adminOnly?: boolean
   /** Países de la empresa en los que existe; sin él, en todos. */
   countries?: string[]
-  /** Si existe, la etiqueta sale de la terminología del país de la empresa (P-W4). */
+  /** Si existe, la etiqueta sale de la terminología del país de la empresa. */
   term?: 'entries' | 'trialBalanceShort' | 'accountsNav' | 'opening'
 }

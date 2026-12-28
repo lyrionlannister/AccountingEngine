@@ -7,7 +7,7 @@ import type { PagedResult } from '../types/paged-result'
 import { buildPath } from '../utils/build-path'
 import { useRevalidateOnFocus } from './use-revalidate-on-focus'
 
-/** Máximo que el API entrega por página (D-02). */
+/** Máximo que el API entrega por página. */
 export const CATALOG_FETCH_PAGE_SIZE = 100
 
 type CatalogResult<T> = { key: string; reloadToken: number; items: T[]; error: ApiError | null; loadedAt: number }

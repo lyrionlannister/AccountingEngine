@@ -6,7 +6,6 @@ namespace Api.Security;
 /// Verificación anti-abuso del registro (Cloudflare Turnstile), configurable
 /// por entorno: si Registration:TurnstileSecretKey no está definida no se
 /// exige (la verificación de correo sigue siendo la barrera en producción).
-/// Nunca se inventan claves.
 /// </summary>
 public sealed class TurnstileVerifier
 {

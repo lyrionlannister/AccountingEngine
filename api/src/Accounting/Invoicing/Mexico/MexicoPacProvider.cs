@@ -19,7 +19,7 @@ public sealed record PacResponse(bool Ok, string? Uuid, string? Xml, string? Pdf
 
 /// <summary>
 /// Cliente HTTP genérico de PAC: endpoint y credenciales vienen de la configuración por empresa.
-/// El contrato JSON exacto depende del PAC que Luis elija; este adaptador aísla ese detalle aquí.
+/// El contrato JSON exacto depende del PAC contratado; este adaptador aísla ese detalle aquí.
 /// </summary>
 public sealed class HttpPacClient : IPacClient
 {

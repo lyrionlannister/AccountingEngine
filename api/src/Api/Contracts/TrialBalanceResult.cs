@@ -2,7 +2,7 @@ using Accounting.DTOs;
 
 namespace Api.Contracts;
 
-/// <summary>Mismo sobre que <see cref="PagedResult{T}"/> más los totales del período completo (P-W2).</summary>
+/// <summary>Mismo sobre que <see cref="PagedResult{T}"/> más los totales del período completo.</summary>
 public sealed record TrialBalanceResult(
     IReadOnlyList<TrialBalanceLineDto> Items, int Page, int PageSize, int TotalItems, TrialBalanceTotalsDto Totals)
 {

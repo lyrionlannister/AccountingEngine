@@ -54,7 +54,7 @@ public sealed class FiscalYearClosingRepository : IFiscalYearClosingRepository
 
         if (result.Entries.Count > 0)
         {
-            // Mismo criterio que contabilizar: los saldos de las cuentas tocadas se recalculan en la transacción (§5.7).
+            // Mismo criterio que contabilizar: los saldos de las cuentas tocadas se recalculan en la transacción.
             var accountIds = result.Entries.SelectMany(e => e.Lines).Select(l => l.AccountId).Distinct().ToList();
             await BalanceSnapshotRefresher.RefreshAsync(
                 _context, companyId, result.Closing.AccountingPeriodId, accountIds, DateTimeOffset.UtcNow, cancellationToken);

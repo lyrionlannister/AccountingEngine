@@ -1,6 +1,6 @@
 namespace Accounting.DTOs;
 
-/// <summary>Apertura de la empresa: todos sus saldos iniciales, en una moneda, de una sola vez (D-C3).</summary>
+/// <summary>Apertura de la empresa: todos sus saldos iniciales, en una moneda, de una sola vez.</summary>
 public sealed record CreateOpeningRequest(
     Guid AccountingPeriodPublicId,
     string CurrencyCode,
@@ -9,7 +9,7 @@ public sealed record CreateOpeningRequest(
 
 public sealed record OpeningLineRequest(Guid AccountPublicId, decimal DebitAmount, decimal CreditAmount);
 
-/// <summary>Saldo inicial de una cuenta en un período. No tiene PublicId propio: lo identifican cuenta + período (D-08).</summary>
+/// <summary>Saldo inicial de una cuenta en un período. No tiene PublicId propio: lo identifican cuenta + período.</summary>
 public sealed record OpeningBalanceDto(
     Guid AccountingPeriodPublicId,
     Guid AccountPublicId,

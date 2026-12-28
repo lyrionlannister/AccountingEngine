@@ -14,9 +14,9 @@ public sealed class OpeningBalancesService(
     ICurrentCompanyContext currentCompany)
 {
     /// <summary>
-    /// Alta de la apertura de la empresa (D-C3): todos sus saldos iniciales en una operación, en la moneda base.
+    /// Alta de la apertura de la empresa: todos sus saldos iniciales en una operación, en la moneda base.
     /// Solo <c>Admin</c> y solo antes de contabilizar el primer asiento. Período y cuentas deben ser de la
-    /// empresa; cada cuenta debe admitir movimientos y aparecer una sola vez; la apertura debe cuadrar (§5.1).
+    /// empresa; cada cuenta debe admitir movimientos y aparecer una sola vez; la apertura debe cuadrar.
     /// La empresa tiene una sola apertura vigente y el período debe estar abierto: ambas cosas se verifican en el
     /// repositorio con los períodos bloqueados. Cada saldo se audita en la misma transacción.
     /// </summary>

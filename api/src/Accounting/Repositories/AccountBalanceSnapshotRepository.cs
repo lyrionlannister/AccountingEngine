@@ -111,7 +111,7 @@ public sealed class AccountBalanceSnapshotRepository : IAccountBalanceSnapshotRe
 
     // Arrastre calculado (no se guarda copia), solo en moneda base: apertura de los períodos que empiezan hasta ese
     // día más movimientos de los períodos que empiezan antes. Se calcula desde los snapshots, que se mantienen en
-    // la transacción de cada asiento y se pueden verificar contra las líneas (§5.7).
+    // la transacción de cada asiento y se pueden verificar contra las líneas.
     private IQueryable<OpeningNet> OpeningNetsQuery(long companyId, DateOnly periodStart, long baseCurrencyId)
     {
         var periods = _context.AccountingPeriods.AsNoTracking().Where(p => p.CompanyId == companyId);

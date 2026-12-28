@@ -28,7 +28,7 @@ export const AppSidebar = ({ variant = 'rail' }: AppSidebarProps) => {
     <aside
       onMouseEnter={() => variant === 'rail' && setIsHovered(true)}
       onMouseLeave={() => variant === 'rail' && setIsHovered(false)}
-      className={`flex h-full flex-col gap-5 overflow-y-auto border-r border-side-line bg-side px-3 py-4.5 text-side-text transition-[width] duration-200 ${
+      className={`flex h-full flex-col gap-5 overflow-y-auto [scrollbar-color:var(--side-muted)_transparent] border-r border-side-line bg-side px-3 py-4.5 text-side-text transition-[width] duration-200 ${
         expanded ? 'w-59' : 'w-18'
       }`}
     >

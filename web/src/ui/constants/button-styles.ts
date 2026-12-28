@@ -15,13 +15,13 @@ export const BUTTON_VARIANT_CLASSES: Record<ButtonVariant, string> = {
 }
 
 export const BUTTON_SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-7 px-2.5 text-xs',
-  md: 'h-8.5 px-3 text-sm',
-  lg: 'h-10 px-4 text-sm',
+  sm: 'h-7 max-md:min-h-11 px-2.5 text-xs',
+  md: 'h-8.5 max-md:min-h-11 px-3 text-sm',
+  lg: 'h-10 max-md:min-h-11 px-4 text-sm',
 }
 
 export const BUTTON_ICON_SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-7 w-7 p-0',
-  md: 'h-8.5 w-8.5 p-0',
-  lg: 'h-10 w-10 p-0',
+  sm: 'h-7 w-7 max-md:size-11 p-0',
+  md: 'h-8.5 w-8.5 max-md:size-11 p-0',
+  lg: 'h-10 w-10 max-md:size-11 p-0',
 }

@@ -44,7 +44,7 @@ export const DropdownMenu = ({ trigger, items, align = 'right', ...rest }: Dropd
                   item.onSelect?.()
                   setOpen(false)
                 }}
-                className={`flex w-full items-center gap-2.5 rounded-sm px-2.5 py-2 text-left font-body text-sm hover:bg-muted/12 ${
+                className={`flex w-full max-md:min-h-11 items-center gap-2.5 rounded-sm px-2.5 py-2 text-left font-body text-sm hover:bg-muted/12 ${
                   item.danger ? 'text-error-text' : 'text-text'
                 }`}
               >

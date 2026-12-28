@@ -22,7 +22,17 @@ public sealed class FiscalDocument
     public string ReceiverTaxId { get; private set; } = string.Empty;
     public string ReceiverName { get; private set; } = string.Empty;
     public DateTimeOffset IssuedAt { get; private set; }
-    public string? ExternalId { get; private set; } // UUID (MX) o CUFE (CO)
+    /// <summary>UUID del SAT (MX) o identificador del documento en el servicio de facturación (CO).</summary>
+    public string? ExternalId { get; private set; }
+    /// <summary>Número oficial con prefijo, asignado por el proveedor desde el rango autorizado (CO).</summary>
+    public string? OfficialNumber { get; private set; }
+    /// <summary>CUFE del documento (CO).</summary>
+    public string? UniqueCode { get; private set; }
+    /// <summary>Nota crédito que anula el documento, mientras el proveedor la valida y después.</summary>
+    public string? CancellationExternalId { get; private set; }
+    public int SubmissionAttempt { get; private set; } = 1;
+    public FiscalReceiver? Receiver { get; private set; }
+    public FiscalPayment? Payment { get; private set; }
     public string? XmlReference { get; private set; }
     public string? PdfReference { get; private set; }
     public string? ProviderError { get; private set; }
@@ -39,7 +49,8 @@ public sealed class FiscalDocument
     public static FiscalDocument CreateDraft(long companyId, string countryCode, string currencyCode,
         FiscalDocumentType type, string series, string idempotencyKey, string contentHash,
         string issuerTaxId, string issuerName, string receiverTaxId, string receiverName,
-        DateTimeOffset issuedAt, IEnumerable<FiscalDocumentLine> lines, string actor)
+        DateTimeOffset issuedAt, IEnumerable<FiscalDocumentLine> lines, string actor,
+        FiscalReceiver? receiver = null, FiscalPayment? payment = null)
     {
         var list = lines.ToList();
         if (list.Count == 0) throw new ArgumentException("El documento fiscal necesita al menos una línea.", nameof(lines));
@@ -58,45 +69,96 @@ public sealed class FiscalDocument
             ReceiverTaxId = receiverTaxId.Trim(),
             ReceiverName = receiverName.Trim(),
             IssuedAt = issuedAt,
-            Lines = list
+            Lines = list,
+            Receiver = receiver,
+            Payment = payment
         };
         doc.RecordEvent("created", actor, null);
         return doc;
     }
 
+    /// <summary>
+    /// Clave estable del envío: repetirlo tras un fallo de red usa la misma, y volver a emitir un documento
+    /// rechazado usa otra, porque el proveedor devolvería el mismo rechazo.
+    /// </summary>
+    public string SubmissionKey => SubmissionAttempt == 1 ? PublicId.ToString() : $"{PublicId}-{SubmissionAttempt}";
+
+    /// <summary>El proveedor ya recibió el documento y aún no informa el resultado.</summary>
+    public bool AwaitingProvider => Status == FiscalDocumentStatus.Sent && ExternalId is not null;
+
+    public bool CancellationPending => Status == FiscalDocumentStatus.Accepted && CancellationExternalId is not null;
+
     public void MarkSent(string actor)
     {
         if (Status is FiscalDocumentStatus.Accepted or FiscalDocumentStatus.Cancelled)
             throw new InvalidOperationException($"Un documento en estado {Status} no se puede enviar de nuevo.");
+        if (Status == FiscalDocumentStatus.Rejected)
+        {
+            SubmissionAttempt++;
+            ExternalId = null;
+            ProviderError = null;
+        }
         Status = FiscalDocumentStatus.Sent;
         RecordEvent("sent", actor, null);
     }
 
-    public void MarkAccepted(string externalId, long? consecutive, string? xml, string? pdf, string actor)
+    public void RegisterSubmission(string externalId) => ExternalId = externalId;
+
+    public void MarkAccepted(string externalId, long? consecutive, string? xml, string? pdf, string actor,
+        string? officialNumber = null, string? uniqueCode = null)
     {
         Status = FiscalDocumentStatus.Accepted;
         ExternalId = externalId; Consecutive = consecutive ?? Consecutive;
         XmlReference = xml; PdfReference = pdf; ProviderError = null;
-        RecordEvent("accepted", actor, externalId);
+        OfficialNumber = officialNumber; UniqueCode = uniqueCode;
+        RecordEvent("accepted", actor, officialNumber ?? externalId);
     }
 
     public void MarkRejected(string error, string actor)
     {
-        Status = FiscalDocumentStatus.Rejected; ProviderError = error;
-        RecordEvent("rejected", actor, error);
+        Status = FiscalDocumentStatus.Rejected; ProviderError = Truncate(error);
+        RecordEvent("rejected", actor, ProviderError);
+    }
+
+    /// <summary>La nota crédito quedó en validación: el documento sigue aceptado hasta que el proveedor la confirme.</summary>
+    public void RequestCancellation(string cancellationExternalId, string reason, string actor)
+    {
+        EnsureCancellable();
+        CancellationExternalId = cancellationExternalId; CancellationReason = reason; ProviderError = null;
+        RecordEvent("cancel_requested", actor, reason);
+    }
+
+    public void MarkCancellationRejected(string error, string actor)
+    {
+        CancellationExternalId = null; CancellationReason = null; ProviderError = Truncate(error);
+        RecordEvent("cancel_rejected", actor, ProviderError);
     }
 
     public void MarkCancelled(string reason, string actor)
     {
-        if (Status != FiscalDocumentStatus.Accepted)
-            throw new InvalidOperationException("Solo se puede anular un documento aceptado.");
+        EnsureCancellable();
         Status = FiscalDocumentStatus.Cancelled; CancellationReason = reason;
         RecordEvent("cancelled", actor, reason);
     }
 
+    private void EnsureCancellable()
+    {
+        if (Status != FiscalDocumentStatus.Accepted)
+            throw new InvalidOperationException("Solo se puede anular un documento aceptado.");
+    }
+
+    private static string Truncate(string text) => text.Length <= 2000 ? text : text[..2000];
+
     private void RecordEvent(string kind, string actor, string? detail) =>
         Events.Add(FiscalDocumentEvent.Create(CompanyId, kind, actor, detail));
 }
+
+/// <summary>Datos del adquiriente que el proveedor exige además del número y el nombre.</summary>
+public sealed record FiscalReceiver(string IdentificationType, bool IsLegalEntity, string? Email,
+    string? Address, string? MunicipalityCode);
+
+/// <summary>Forma y medio de pago del documento, con los códigos de la autoridad fiscal del país.</summary>
+public sealed record FiscalPayment(bool IsCredit, string MethodCode, DateOnly? DueDate);
 
 public sealed class FiscalDocumentLine
 {
@@ -179,4 +241,42 @@ public sealed class CompanyInvoicingConfiguration
         SettingsJson = string.IsNullOrWhiteSpace(settingsJson) ? "{}" : settingsJson;
         DefaultTaxRate = defaultTaxRate; IsActive = true;
     }
+}
+
+/// <summary>
+/// Emisor de la empresa en el servicio de facturación. El identificador lo asigna ese servicio y nunca se acepta
+/// del cliente: con el de otra empresa se facturaría a su nombre. Uno activo por empresa; los anteriores se
+/// conservan porque sus documentos siguen recibiendo eventos.
+/// </summary>
+public sealed class InvoiceIssuer
+{
+    public long Id { get; private set; }
+    public Guid PublicId { get; private set; }
+    public long CompanyId { get; private set; }
+    public string ExternalId { get; private set; } = string.Empty;
+    public string TaxId { get; private set; } = string.Empty;
+    public string LegalName { get; private set; } = string.Empty;
+    public long? NumberingRangeId { get; private set; }
+    public long? CreditNoteRangeId { get; private set; }
+    public bool IsActive { get; private set; }
+    public string CreatedBy { get; private set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    private InvoiceIssuer() { }
+
+    public static InvoiceIssuer Create(long companyId, string externalId, string taxId, string legalName,
+        long? numberingRangeId, long? creditNoteRangeId, string actor, DateTimeOffset now) => new()
+        {
+            CompanyId = companyId,
+            ExternalId = externalId.Trim(),
+            TaxId = taxId.Trim(),
+            LegalName = legalName.Trim(),
+            NumberingRangeId = numberingRangeId,
+            CreditNoteRangeId = creditNoteRangeId,
+            IsActive = true,
+            CreatedBy = actor,
+            CreatedAt = now
+        };
+
+    public void Deactivate() => IsActive = false;
 }

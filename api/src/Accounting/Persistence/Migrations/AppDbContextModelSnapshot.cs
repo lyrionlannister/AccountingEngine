@@ -613,6 +613,10 @@ namespace Accounting.Persistence.Migrations
 
                     b.HasIndex("CompanyId", "CreatedAt");
 
+                    b.HasIndex(new[] { "SubscriptionId" }, "ux_cobros_suscripcion_pendiente")
+                        .IsUnique()
+                        .HasFilter("estado = 'Pending'");
+
                     b.ToTable("cobros_suscripcion", (string)null);
                 });
 
@@ -924,6 +928,11 @@ namespace Accounting.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("CancellationExternalId")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("id_externo_anulacion");
+
                     b.Property<string>("CancellationReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -982,6 +991,11 @@ namespace Accounting.Persistence.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("emisor_id_fiscal");
 
+                    b.Property<string>("OfficialNumber")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("numero_oficial");
+
                     b.Property<string>("PdfReference")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
@@ -1022,11 +1036,22 @@ namespace Accounting.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("estado");
 
+                    b.Property<int>("SubmissionAttempt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("intento_envio");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("tipo");
+
+                    b.Property<string>("UniqueCode")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("codigo_unico");
 
                     b.Property<string>("XmlReference")
                         .HasMaxLength(1000)
@@ -1034,6 +1059,10 @@ namespace Accounting.Persistence.Migrations
                         .HasColumnName("referencia_xml");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CancellationExternalId");
+
+                    b.HasIndex("ExternalId");
 
                     b.HasIndex("PublicId")
                         .IsUnique();
@@ -1139,6 +1168,80 @@ namespace Accounting.Persistence.Migrations
                     b.HasIndex("FiscalDocumentId");
 
                     b.ToTable("lineas_documento_fiscal", (string)null);
+                });
+
+            modelBuilder.Entity("Accounting.Domain.Invoicing.InvoiceIssuer", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CompanyId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("creado_por");
+
+                    b.Property<long?>("CreditNoteRangeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("rango_nota_credito_id");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("id_externo");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<string>("LegalName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("razon_social");
+
+                    b.Property<long?>("NumberingRangeId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("rango_factura_id");
+
+                    b.Property<Guid>("PublicId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id_publico")
+                        .HasDefaultValueSql("uuidv7()");
+
+                    b.Property<string>("TaxId")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("id_fiscal");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExternalId")
+                        .IsUnique();
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "CompanyId" }, "ux_emisores_facturacion_empresa_activo")
+                        .IsUnique()
+                        .HasFilter("activo");
+
+                    b.ToTable("emisores_facturacion", (string)null);
                 });
 
             modelBuilder.Entity("Accounting.Domain.JournalEntry", b =>
@@ -1941,6 +2044,78 @@ namespace Accounting.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_cierres_ejercicio_cuenta_utilidad");
+                });
+
+            modelBuilder.Entity("Accounting.Domain.Invoicing.FiscalDocument", b =>
+                {
+                    b.OwnsOne("Accounting.Domain.Invoicing.FiscalPayment", "Payment", b1 =>
+                        {
+                            b1.Property<long>("FiscalDocumentId")
+                                .HasColumnType("bigint");
+
+                            b1.Property<DateOnly?>("DueDate")
+                                .HasColumnType("date")
+                                .HasColumnName("pago_vencimiento");
+
+                            b1.Property<bool>("IsCredit")
+                                .HasColumnType("boolean")
+                                .HasColumnName("pago_credito");
+
+                            b1.Property<string>("MethodCode")
+                                .IsRequired()
+                                .HasMaxLength(5)
+                                .HasColumnType("character varying(5)")
+                                .HasColumnName("pago_medio");
+
+                            b1.HasKey("FiscalDocumentId");
+
+                            b1.ToTable("documentos_fiscales");
+
+                            b1.WithOwner()
+                                .HasForeignKey("FiscalDocumentId");
+                        });
+
+                    b.OwnsOne("Accounting.Domain.Invoicing.FiscalReceiver", "Receiver", b1 =>
+                        {
+                            b1.Property<long>("FiscalDocumentId")
+                                .HasColumnType("bigint");
+
+                            b1.Property<string>("Address")
+                                .HasMaxLength(300)
+                                .HasColumnType("character varying(300)")
+                                .HasColumnName("receptor_direccion");
+
+                            b1.Property<string>("Email")
+                                .HasMaxLength(300)
+                                .HasColumnType("character varying(300)")
+                                .HasColumnName("receptor_correo");
+
+                            b1.Property<string>("IdentificationType")
+                                .IsRequired()
+                                .HasMaxLength(5)
+                                .HasColumnType("character varying(5)")
+                                .HasColumnName("receptor_tipo_documento");
+
+                            b1.Property<bool>("IsLegalEntity")
+                                .HasColumnType("boolean")
+                                .HasColumnName("receptor_persona_juridica");
+
+                            b1.Property<string>("MunicipalityCode")
+                                .HasMaxLength(10)
+                                .HasColumnType("character varying(10)")
+                                .HasColumnName("receptor_municipio");
+
+                            b1.HasKey("FiscalDocumentId");
+
+                            b1.ToTable("documentos_fiscales");
+
+                            b1.WithOwner()
+                                .HasForeignKey("FiscalDocumentId");
+                        });
+
+                    b.Navigation("Payment");
+
+                    b.Navigation("Receiver");
                 });
 
             modelBuilder.Entity("Accounting.Domain.Invoicing.FiscalDocumentEvent", b =>

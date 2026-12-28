@@ -43,9 +43,10 @@ public sealed class RemindersController(RemindersService reminders) : Controller
         [Required, MaxLength(60)] string TimeZoneId,
         string Recurrence = "None",
         bool Urgent = false,
-        Guid? AssignedUserPublicId = null)
+        Guid? AssignedUserPublicId = null,
+        bool KeepAssignee = false)
     {
-        public ReminderInput ToInput() => new(Title, Detail, DueAtUtc, TimeZoneId, Recurrence, Urgent, AssignedUserPublicId);
+        public ReminderInput ToInput() => new(Title, Detail, DueAtUtc, TimeZoneId, Recurrence, Urgent, AssignedUserPublicId, KeepAssignee);
     }
 
     public sealed record SnoozeBody([Required] string Option);

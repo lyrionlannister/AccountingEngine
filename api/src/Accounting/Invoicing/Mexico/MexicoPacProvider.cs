@@ -24,7 +24,7 @@ public sealed record PacResponse(bool Ok, string? Uuid, string? Xml, string? Pdf
 public sealed class HttpPacClient : IPacClient
 {
     public Task<PacResponse> StampAsync(ProviderConnection c, string xml, string key, CancellationToken ct) =>
-        SendAsync(c, "timbrar", new { xml, idempotencyKey = key }, ct);
+        SendAsync(c, "timbrar", new { xml, idempotencyKey = key }, ct, key);
     public Task<PacResponse> CancelAsync(ProviderConnection c, string uuid, string reason, CancellationToken ct) =>
         SendAsync(c, "cancelar", new { uuid, motivo = reason }, ct);
     public Task<PacResponse> GetStatusAsync(ProviderConnection c, string uuid, CancellationToken ct) =>
@@ -32,12 +32,13 @@ public sealed class HttpPacClient : IPacClient
     public Task<PacResponse> DownloadAsync(ProviderConnection c, string uuid, string format, CancellationToken ct) =>
         SendAsync(c, "descargar", new { uuid, formato = format }, ct);
 
-    private static async Task<PacResponse> SendAsync(ProviderConnection connection, string path, object body, CancellationToken ct)
+    private static async Task<PacResponse> SendAsync(ProviderConnection connection, string path, object body, CancellationToken ct, string? idempotencyKey = null)
     {
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{connection.Endpoint.TrimEnd('/')}/{path}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ExtractToken(connection.CredentialsJson));
-        request.Headers.Add("X-Idempotency-Key", Guid.NewGuid().ToString("N"));
+        // La clave del documento, no una al azar: si cambia en cada intento, un reintento timbra dos veces.
+        if (idempotencyKey is not null) request.Headers.Add("X-Idempotency-Key", idempotencyKey);
         request.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
         using var response = await http.SendAsync(request, ct);
         var text = await response.Content.ReadAsStringAsync(ct);
@@ -144,7 +145,7 @@ public sealed class MexicoPacInvoiceProvider(IPacClient pac) :
     public async Task<ProviderStatusResult> GetStatusAsync(ProviderConnection connection, string externalId, CancellationToken ct)
     {
         var result = await pac.GetStatusAsync(connection, externalId, ct);
-        return new(result.Status ?? (result.Ok ? "accepted" : "unknown"), result.Uuid ?? externalId, result.Error);
+        return new(result.Ok ? ProviderDocumentStatus.Accepted : ProviderDocumentStatus.Pending, result.Uuid ?? externalId, result.Error);
     }
 
     public async Task<ProviderRepresentationResult> DownloadAsync(ProviderConnection connection, string externalId, string format, CancellationToken ct)

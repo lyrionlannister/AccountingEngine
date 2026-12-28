@@ -38,6 +38,7 @@ public sealed class AppDbContext : DbContext
     public DbSet<AuditTrailEntry> AuditTrailEntries => Set<AuditTrailEntry>();
     public DbSet<FiscalDocument> FiscalDocuments => Set<FiscalDocument>();
     public DbSet<CompanyInvoicingConfiguration> CompanyInvoicingConfigurations => Set<CompanyInvoicingConfiguration>();
+    public DbSet<InvoiceIssuer> InvoiceIssuers => Set<InvoiceIssuer>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<SubscriptionCharge> SubscriptionCharges => Set<SubscriptionCharge>();
     public DbSet<SubscriptionEvent> SubscriptionEvents => Set<SubscriptionEvent>();

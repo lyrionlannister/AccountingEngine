@@ -62,4 +62,10 @@ public sealed class CurrentCompanyContext : ICurrentCompanyContext
         _companyId = companyId;
         _countryCode = CompanyCountry.Normalize(countryCode);
     }
+
+    /// <summary>
+    /// Fija la empresa de una operación sin usuario, como el aviso firmado de un proveedor. El id sale de nuestra base
+    /// tras verificar la firma, nunca del mensaje. Tampoco otorga rol.
+    /// </summary>
+    public void BeginSystemOperation(long companyId, string countryCode) => BeginProvisioning(companyId, countryCode);
 }

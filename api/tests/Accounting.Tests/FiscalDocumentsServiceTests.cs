@@ -1,19 +1,21 @@
 using Accounting.Domain.Invoicing;
 using Accounting.Invoicing;
-using Accounting.Invoicing.Colombia;
 using Accounting.Invoicing.Mexico;
 
 namespace Accounting.Tests;
 
 public class FiscalDocumentsServiceTests
 {
-    private sealed class FakeDocuments : IFiscalDocumentRepository
+    internal sealed class FakeDocuments : IFiscalDocumentRepository
     {
         public List<FiscalDocument> Docs { get; } = new();
         public Task<FiscalDocument?> FindByPublicIdAsync(long companyId, Guid publicId, CancellationToken ct) =>
             Task.FromResult(Docs.FirstOrDefault(d => d.CompanyId == companyId && d.PublicId == publicId));
         public Task<FiscalDocument?> FindByIdempotencyKeyAsync(long companyId, string key, CancellationToken ct) =>
             Task.FromResult(Docs.FirstOrDefault(d => d.CompanyId == companyId && d.IdempotencyKey == key));
+        public Task<FiscalDocument?> FindByProviderIdAsync(long companyId, string providerId, CancellationToken ct) =>
+            Task.FromResult(Docs.FirstOrDefault(d => d.CompanyId == companyId
+                && (d.ExternalId == providerId || d.CancellationExternalId == providerId)));
         public Task<(IReadOnlyList<FiscalDocument>, int)> ListAsync(long companyId, int page, int pageSize, CancellationToken ct)
         {
             var filtered = Docs.Where(d => d.CompanyId == companyId).ToList();
@@ -23,7 +25,7 @@ public class FiscalDocumentsServiceTests
         public Task SaveAsync(CancellationToken ct) => Task.CompletedTask;
     }
 
-    private sealed class FakeConfigurations : ICompanyInvoicingConfigurationRepository
+    internal sealed class FakeConfigurations : ICompanyInvoicingConfigurationRepository
     {
         public CompanyInvoicingConfiguration? Config { get; set; }
         public Task<CompanyInvoicingConfiguration?> FindActiveAsync(long companyId, CancellationToken ct) =>
@@ -32,7 +34,7 @@ public class FiscalDocumentsServiceTests
         public Task SaveAsync(CancellationToken ct) => Task.CompletedTask;
     }
 
-    private sealed class FakeProtector : ICredentialProtector
+    internal sealed class FakeProtector : ICredentialProtector
     {
         public string Protect(string plaintext) => "enc:" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(plaintext));
         public string Unprotect(string protectedValue) =>
@@ -55,7 +57,7 @@ public class FiscalDocumentsServiceTests
         public Task<ProviderCancellationResult> CancelAsync(ProviderConnection c, string id, string reason, CancellationToken ct) =>
             Task.FromResult(new ProviderCancellationResult(true, null));
         public Task<ProviderStatusResult> GetStatusAsync(ProviderConnection c, string id, CancellationToken ct) =>
-            Task.FromResult(new ProviderStatusResult("accepted", id, null));
+            Task.FromResult(new ProviderStatusResult(ProviderDocumentStatus.Accepted, id, null));
         public Task<ProviderRepresentationResult> DownloadAsync(ProviderConnection c, string id, string format, CancellationToken ct) =>
             Task.FromResult(new ProviderRepresentationResult(Array.Empty<byte>(), "application/pdf", null));
     }
@@ -69,7 +71,7 @@ public class FiscalDocumentsServiceTests
             new IElectronicInvoiceEmitter[] { provider }, new IElectronicInvoiceCanceller[] { provider },
             new IElectronicInvoiceStatusQuery[] { provider }, new IElectronicInvoiceRepresentationDownloader[] { provider });
         var service = new FiscalDocumentsService(docs, new FakeConfigurations(), registry, new FakeProtector(),
-            new FakeCurrentCompanyContext(companyId, "Admin", country));
+            new FakeCurrentCompanyContext(companyId, "Admin", country), new FakeInvoiceIssuers());
         return (service, docs, provider);
     }
 
@@ -141,7 +143,7 @@ public class FiscalDocumentsServiceTests
             new ElectronicInvoiceProviderRegistry(Array.Empty<IElectronicInvoiceEmitter>(),
                 Array.Empty<IElectronicInvoiceCanceller>(), Array.Empty<IElectronicInvoiceStatusQuery>(),
                 Array.Empty<IElectronicInvoiceRepresentationDownloader>()),
-            new FakeProtector(), new FakeCurrentCompanyContext(2, "Admin", "MX"));
+            new FakeProtector(), new FakeCurrentCompanyContext(2, "Admin", "MX"), new FakeInvoiceIssuers());
         Assert.Null(await isolated.GetAsync(draft.PublicId, CancellationToken.None));
         Assert.NotNull(otherService);
     }
@@ -165,18 +167,19 @@ public class FiscalDocumentsServiceTests
         Assert.Contains("Version=\"4.0\"", xml);
         Assert.Contains("Total=\"116.00\"", xml);
     }
+}
 
-    [Fact]
-    public void UblXml_AndCufe_AreGenerated()
+internal sealed class FakeInvoiceIssuers : IInvoiceIssuerRepository
+{
+    public List<InvoiceIssuer> Items { get; } = [];
+    public Task<InvoiceIssuer?> FindActiveAsync(long companyId, CancellationToken ct) =>
+        Task.FromResult(Items.FirstOrDefault(i => i.CompanyId == companyId && i.IsActive));
+    public Task ReplaceActiveAsync(InvoiceIssuer issuer, CancellationToken ct)
     {
-        var request = new ProviderInvoiceRequest(Guid.NewGuid(), "CO", "COP", FiscalDocumentType.Invoice,
-            "FE", "k", "900123456", "Emisor SAS", "800987654", "Receptor SAS", DateTimeOffset.UtcNow,
-            new[] { new ProviderInvoiceLine("Servicio", null, 1, 100000m, 0.19m, "01", 100000m, 19000m) },
-            100000m, 19000m, 119000m);
-        var cufe = CufeCalculator.Compute(request, "FE1", "clave-tecnica-prueba");
-        Assert.Equal(96, cufe.Length);
-        var xml = UblXmlBuilder.Build(request, cufe, "FE1", "{}");
-        Assert.Contains("UBL 2.1", xml);
-        Assert.Contains(cufe, xml);
+        foreach (var previous in Items.Where(i => i.CompanyId == issuer.CompanyId)) previous.Deactivate();
+        Items.Add(issuer);
+        return Task.CompletedTask;
     }
+    public Task<long?> FindCompanyIdByExternalIdAsync(string externalId, CancellationToken ct) =>
+        Task.FromResult(Items.Where(i => i.ExternalId == externalId).Select(i => (long?)i.CompanyId).FirstOrDefault());
 }

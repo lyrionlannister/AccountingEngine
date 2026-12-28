@@ -30,6 +30,14 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status422UnprocessableEntity,
                 "La cuenta no admite contabilización",
                 "La cuenta indicada no está habilitada para recibir movimientos."),
+            InactivePostingReferenceException inactive => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Referencia inactiva",
+                inactive.Message),
+            AccountRequiresDimensionException dimension => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Falta un dato que la cuenta exige",
+                dimension.Message),
             JournalEntryIdempotencyConflictException => (
                 StatusCodes.Status409Conflict,
                 "Conflicto de idempotencia",
@@ -202,6 +210,22 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status422UnprocessableEntity,
                 "Proveedor no disponible para el país",
                 $"No hay proveedor '{provider.ProviderKey}' registrado para el país {provider.CountryCode} de la empresa."),
+            InvoiceIssuerNotConnectedException notConnected => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Emisor sin conectar",
+                notConnected.Message),
+            InvoicingProviderUnavailableException unavailable => (
+                StatusCodes.Status503ServiceUnavailable,
+                "Servicio de facturación no disponible",
+                unavailable.Message),
+            InvoicingProviderRejectedException rejected => (
+                StatusCodes.Status422UnprocessableEntity,
+                "El servicio de facturación rechazó la operación",
+                rejected.Message),
+            InvoicingWebhookSignatureException signature => (
+                StatusCodes.Status401Unauthorized,
+                "Firma de aviso inválida",
+                signature.Message),
             FiscalDocumentNotFoundException => (
                 StatusCodes.Status404NotFound,
                 "Documento fiscal no encontrado",
@@ -234,6 +258,18 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status422UnprocessableEntity,
                 "Método de pago no disponible",
                 paymentMethod.Message),
+            SubscriptionChargeNotDueException notDue => (
+                StatusCodes.Status409Conflict,
+                "Nada por cobrar",
+                notDue.Message),
+            SubscriptionChargeInProgressException inProgress => (
+                StatusCodes.Status409Conflict,
+                "Cobro en proceso",
+                inProgress.Message),
+            BillingGatewayUnreachableException unreachable => (
+                StatusCodes.Status503ServiceUnavailable,
+                "Pasarela sin respuesta",
+                unreachable.Message),
             BillingWebhookSignatureException => (
                 StatusCodes.Status400BadRequest,
                 "Firma de evento inválida",

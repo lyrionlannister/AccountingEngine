@@ -4,6 +4,8 @@ export type RegisterRequest = {
   tenantName: string
   companyName: string
   countryCode: string
+  /** Resultado de la verificación anti-abuso, si está configurada. */
+  captchaToken?: string
 }
 
 export type RegisterResponse = {

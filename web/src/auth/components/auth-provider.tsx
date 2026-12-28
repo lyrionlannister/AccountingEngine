@@ -4,7 +4,7 @@ import { markAuthenticatedActivity, setUnauthorizedHandler } from '../../lib/htt
 import { fetchMe, login as loginRequest, logout as logoutRequest } from '../utils/auth-api'
 import { clearStoredSession, readStoredSession, writeStoredSession } from '../utils/session-storage'
 import { AuthContext } from '../hooks/use-auth'
-import type { LoginRequest, MeResponse, MembershipSummary, Session } from '../types/auth'
+import type { LoginRequest, LoginResponse, MeResponse, MembershipSummary, PendingMfa, Session } from '../types/auth'
 
 /** Empresa activa tras recibir membresías nuevas: se conserva si sigue entre ellas; con una sola no hay nada que elegir. */
 const resolveActiveCompany = (current: string | null, memberships: MembershipSummary[]): string | null => {
@@ -48,12 +48,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   /** Trae del API quién es el usuario de la cookie; un fallo deja la sesión como estaba (el 401 ya avisa por su lado). */
   const refreshFromServer = useCallback(
-    async (anonymous: boolean): Promise<boolean> => {
+    async (anonymous: boolean, companyPublicId?: string): Promise<boolean> => {
       try {
         const me = await fetchMe({ anonymous })
         if (!isMe(me)) return false
-        const stored = readStoredSession()
-        updateSession(sessionFromMe(me, stored?.activeCompanyPublicId ?? null))
+        updateSession(sessionFromMe(me, companyPublicId ?? readStoredSession()?.activeCompanyPublicId ?? null))
         return true
       } catch {
         return false
@@ -63,7 +62,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   )
 
   // Al montar: con algo guardado se pinta ya y se refresca por detrás (un 401 abre "Tu sesión venció"); sin nada, se
-  // sondea en anónimo (un 401 solo significa "no hay sesión"). Después, login/reauthenticate refrescan por su cuenta.
+  // sondea en anónimo (un 401 solo significa "no hay sesión"). Después, login refresca por su cuenta.
   const [hadStoredSession] = useState(() => session !== null)
   useEffect(() => {
     let cancelled = false
@@ -82,21 +81,34 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [hadStoredSession, updateSession])
 
-  const login = useCallback(
-    async (request: LoginRequest) => {
-      const response = await loginRequest(request)
+  const completeLogin = useCallback(
+    (email: string, response: LoginResponse) => {
       markAuthenticatedActivity()
-      setSessionExpired(false)
+      // El correo identifica a la cuenta: si es otro usuario, empieza de cero (sin la empresa del anterior).
+      const previous = session?.email?.toLowerCase() === email.toLowerCase() ? session : null
       updateSession({
         memberships: response.memberships,
-        activeCompanyPublicId: resolveActiveCompany(null, response.memberships),
-        email: request.email,
-        userId: null,
+        activeCompanyPublicId: resolveActiveCompany(previous?.activeCompanyPublicId ?? null, response.memberships),
+        email,
+        userId: previous?.userId ?? null,
         expiresAt: null,
       })
+      setSessionExpired(false)
       void refreshFromServer(false)
     },
-    [updateSession, refreshFromServer],
+    [session, updateSession, refreshFromServer],
+  )
+
+  const login = useCallback(
+    async (request: LoginRequest): Promise<PendingMfa | null> => {
+      const response = await loginRequest(request)
+      // Con reto pendiente el API no abrió sesión: entrar aquí mostraría "Tu sesión venció" en la primera petición.
+      if (response.mfaChallenge)
+        return { email: request.email, challenge: response.mfaChallenge, enrollmentRequired: response.mfaEnrollmentRequired === true }
+      completeLogin(request.email, response)
+      return null
+    },
+    [completeLogin],
   )
 
   // Tras registrarse el API ya puso la cookie: se entra con lo que diga /auth/me. En anónimo, porque un 401 aquí
@@ -110,23 +122,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return entered
   }, [refreshFromServer])
 
-  const reauthenticate = useCallback(
-    async (request: LoginRequest) => {
-      const response = await loginRequest(request)
-      markAuthenticatedActivity()
-      // El correo identifica a la cuenta: si es otro usuario, empieza de cero (sin la empresa del anterior).
-      const sameUser = session?.email !== undefined && session.email.toLowerCase() === request.email.toLowerCase()
-      updateSession({
-        memberships: response.memberships,
-        activeCompanyPublicId: resolveActiveCompany(sameUser ? session!.activeCompanyPublicId : null, response.memberships),
-        email: request.email,
-        userId: sameUser ? (session!.userId ?? null) : null,
-        expiresAt: null,
-      })
-      setSessionExpired(false)
-      void refreshFromServer(false)
+  const openCompany = useCallback(
+    async (companyPublicId: string): Promise<boolean> => {
+      const refreshed = await refreshFromServer(false, companyPublicId)
+      return refreshed && readStoredSession()?.activeCompanyPublicId === companyPublicId
     },
-    [session, updateSession, refreshFromServer],
+    [refreshFromServer],
   )
 
   const logout = useCallback(async () => {
@@ -172,13 +173,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         memberships: session?.memberships ?? [],
         activeCompany,
         login,
+        completeLogin,
         logout,
         selectCompany,
         clearActiveCompany,
         email: session?.email ?? null,
         sessionExpired,
-        reauthenticate,
         enterWithServerSession,
+        openCompany,
         expireSession,
       }}
     >

@@ -61,27 +61,6 @@ describe('LoginPage', () => {
     expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
   })
 
-  it('con verificación en dos pasos explica que la web no la admite y no entra', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation(async (url: string) =>
-        url.endsWith('/auth/me')
-          ? new Response(JSON.stringify({ title: 'No autorizado' }), { status: 401 })
-          : new Response(JSON.stringify({ memberships: [], mfaChallenge: 'reto' }), { status: 200 }),
-      ),
-    )
-
-    renderAtLogin()
-
-    fireEvent.change(screen.getByLabelText('Correo'), { target: { value: 'admin@acme.test' } })
-    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 's3cret' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
-
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('verificación en dos pasos'))
-    expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
-    expect(sessionStorage.getItem('ae_session')).toBeNull()
-  })
-
   it('una pestaña nueva con la cookie de sesión vigente entra sin pedir la contraseña', async () => {
     const me = { userId: 7, email: 'ana@acme.mx', memberships: [{ companyPublicId: 'c-acme', companyName: 'Acme', role: 0 }], expiresAt: '2100-01-01T00:00:00Z' }
     vi.stubGlobal(

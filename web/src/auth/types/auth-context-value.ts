@@ -1,4 +1,4 @@
-import type { LoginRequest, MembershipSummary } from './auth'
+import type { LoginRequest, LoginResponse, MembershipSummary, PendingMfa } from './auth'
 
 export type AuthContextValue = {
   isAuthenticated: boolean
@@ -10,7 +10,13 @@ export type AuthContextValue = {
   expiresAt: number | null
   memberships: MembershipSummary[]
   activeCompany: MembershipSummary | null
-  login: (request: LoginRequest) => Promise<void>
+  /**
+   * Entra, o devuelve lo pendiente si la cuenta usa verificación en dos pasos. Con la sesión vencida no desmonta la
+   * pantalla; si entra otro usuario, empieza una sesión nueva.
+   */
+  login: (request: LoginRequest) => Promise<PendingMfa | null>
+  /** Abre la sesión con la respuesta que completó la verificación en dos pasos. */
+  completeLogin: (email: string, response: LoginResponse) => void
   logout: () => Promise<void>
   selectCompany: (companyPublicId: string) => void
   clearActiveCompany: () => void
@@ -18,10 +24,10 @@ export type AuthContextValue = {
   email: string | null
   /** true cuando el API rechazó la sesión (o venció): la página sigue montada hasta volver a entrar o salir. */
   sessionExpired: boolean
-  /** Vuelve a entrar sin desmontar la pantalla; si es otro usuario, empieza una sesión nueva. */
-  reauthenticate: (request: LoginRequest) => Promise<void>
   /** Entra con la sesión que el API ya abrió en la cookie (p. ej. al registrarse); false si no quedó sesión. */
   enterWithServerSession: () => Promise<boolean>
+  /** Vuelve a leer las empresas del usuario y activa la indicada (p. ej. recién creada); false si no se pudo. */
+  openCompany: (companyPublicId: string) => Promise<boolean>
   /** Marca la sesión como vencida (p. ej. el token pasó su hora de expiración). */
   expireSession: () => void
 }

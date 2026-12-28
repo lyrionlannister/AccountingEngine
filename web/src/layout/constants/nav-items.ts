@@ -1,4 +1,4 @@
-import { Bell, BookText, CalendarRange, CreditCard, Database, History, LayoutGrid, ListTree, Scale, Sunrise } from 'lucide-react'
+import { Bell, BookText, CalendarRange, CreditCard, Database, History, LayoutGrid, ListTree, ReceiptText, Scale, ShieldCheck, Sunrise, Users } from 'lucide-react'
 import type { NavItem } from '../types/nav-item'
 
 export const NAV_ITEMS: NavItem[] = [
@@ -10,10 +10,9 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'apertura', label: 'Apertura', term: 'opening', to: '/apertura', icon: Sunrise, group: 'Contabilidad', zone: true },
   { key: 'periodos', label: 'Períodos', to: '/periodos', icon: CalendarRange, group: 'Contabilidad', zone: true },
   { key: 'auditoria', label: 'Auditoría', to: '/auditoria', icon: History, group: 'Contabilidad', zone: true },
+  { key: 'facturacion', label: 'Facturación', to: '/facturacion', icon: ReceiptText, group: 'Ventas', countries: ['CO'] },
+  { key: 'miembros', label: 'Miembros', to: '/miembros', icon: Users, group: 'Cuenta', adminOnly: true },
+  { key: 'accesos', label: 'Accesos', to: '/accesos', icon: ShieldCheck, group: 'Cuenta' },
   { key: 'suscripcion', label: 'Suscripción', to: '/suscripcion', icon: CreditCard, group: 'Cuenta' },
   { key: 'recordatorios', label: 'Recordatorios', to: '/recordatorios', icon: Bell, group: 'Cuenta' },
 ]
-
-export const NAV_GROUP_START_KEYS = new Set(
-  NAV_ITEMS.filter((item, i, all) => i === 0 || all[i - 1].group !== item.group).map((item) => item.key),
-)

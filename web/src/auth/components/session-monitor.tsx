@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useSessionChannel } from '../hooks/use-session-channel'
+import type { ReauthenticateDialogProps } from '../props/reauthenticate-dialog-props'
+import type { PendingMfa } from '../types/auth'
 import { ApiError, NETWORK_ERROR_MESSAGE, getJson, getLastAuthenticatedActivity } from '../../lib/http'
 import { Alert } from '../../ui/components/alert'
 import { Button } from '../../ui/components/button'
@@ -9,6 +12,7 @@ import { Input } from '../../ui/components/input'
 import { SESSION_CHECK_INTERVAL_MS } from '../constants/session-timing'
 import { useAuth } from '../hooks/use-auth'
 import { sessionWarning } from '../utils/session-warning'
+import { MfaStep } from './mfa-step'
 
 const TIME = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit' })
 
@@ -24,9 +28,10 @@ const timeSentence = (at: number) => {
  * capturado sigue ahí y basta con repetir la acción.
  */
 export const SessionMonitor = () => {
-  const { expiresAt, email, sessionExpired, reauthenticate, expireSession, logout } = useAuth()
+  const { expiresAt, email, sessionExpired, expireSession, logout } = useAuth()
   const [now, setNow] = useState(() => Date.now())
   const [keepingAlive, setKeepingAlive] = useState(false)
+  useSessionChannel(!sessionExpired)
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), SESSION_CHECK_INTERVAL_MS)
@@ -51,7 +56,7 @@ export const SessionMonitor = () => {
     }
   }
 
-  if (sessionExpired) return <ReauthenticateDialog email={email} onSubmit={reauthenticate} onLogout={logout} />
+  if (sessionExpired) return <ReauthenticateDialog email={email} onLogout={logout} />
 
   if (warning.kind === 'token' || warning.kind === 'idle') {
     return (
@@ -80,15 +85,9 @@ export const SessionMonitor = () => {
   return null
 }
 
-const ReauthenticateDialog = ({
-  email: knownEmail,
-  onSubmit,
-  onLogout,
-}: {
-  email: string | null
-  onSubmit: (request: { email: string; password: string }) => Promise<void>
-  onLogout: () => Promise<void>
-}) => {
+const ReauthenticateDialog = ({ email: knownEmail, onLogout }: ReauthenticateDialogProps) => {
+  const { login, completeLogin } = useAuth()
+  const [pending, setPending] = useState<PendingMfa | null>(null)
   const [email, setEmail] = useState(knownEmail ?? '')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -100,11 +99,30 @@ const ReauthenticateDialog = ({
     setSubmitting(true)
     setError(null)
     try {
-      await onSubmit({ email, password })
+      const pendingMfa = await login({ email, password })
+      if (pendingMfa) {
+        setPending(pendingMfa)
+        setPassword('')
+        setSubmitting(false)
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : NETWORK_ERROR_MESSAGE)
       setSubmitting(false)
     }
+  }
+
+  if (pending) {
+    return (
+      <Dialog
+        open
+        dismissible={false}
+        onClose={() => {}}
+        title="Verificación en dos pasos"
+        description="Tu contraseña es correcta. Lo que tienes en pantalla no se pierde."
+      >
+        <MfaStep pending={pending} onVerified={(response) => completeLogin(pending.email, response)} onBack={() => setPending(null)} />
+      </Dialog>
+    )
   }
 
   return (

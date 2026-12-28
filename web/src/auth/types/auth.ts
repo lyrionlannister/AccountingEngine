@@ -18,7 +18,23 @@ export type LoginRequest = {
 export type LoginResponse = {
   /** Reto de verificación en dos pasos: el API lo manda en vez de abrir la sesión. */
   mfaChallenge?: string | null
+  /** La cuenta debe activar la verificación en dos pasos antes de poder entrar. */
+  mfaEnrollmentRequired?: boolean
+  /** Solo al activarla: se muestran una única vez. */
+  recoveryCodes?: string[] | null
   memberships: MembershipSummary[]
+}
+
+/** Contraseña aceptada pero sin sesión: falta el código de la verificación en dos pasos (o activarla). */
+export type PendingMfa = {
+  email: string
+  challenge: string
+  enrollmentRequired: boolean
+}
+
+export type MfaEnrollmentData = {
+  secret: string
+  otpAuthUri: string
 }
 
 /** Respuesta de `GET /auth/me`: quién es el usuario de la cookie de sesión y cuándo vence su JWT. */
@@ -28,6 +44,7 @@ export type MeResponse = {
   memberships: MembershipSummary[]
   /** Fecha ISO en que vence el JWT. */
   expiresAt: string
+  mfaEnabled?: boolean
 }
 
 /**

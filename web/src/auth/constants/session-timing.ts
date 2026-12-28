@@ -9,3 +9,6 @@ export const TOKEN_WARNING_MS = 5 * 60_000
 
 /** Cada cuánto se revisa el reloj de la sesión. */
 export const SESSION_CHECK_INTERVAL_MS = 15_000
+
+/** Espera antes de volver a abrir el canal en vivo de la sesión. */
+export const SESSION_CHANNEL_RETRY_MS = 60_000

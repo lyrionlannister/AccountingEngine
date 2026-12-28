@@ -1,7 +1,9 @@
-import { ArrowLeftRight, Building2, LogOut, Menu, Plus, UserRound } from 'lucide-react'
+import { ArrowLeftRight, Building2, LogOut, Menu, Plus, Settings, UserRound } from 'lucide-react'
 import { PeriodSwitcher } from '../../accounting/components/period-switcher'
 import { useActiveCompany } from '../../companies/hooks/use-active-company'
-import { canPostEntries } from '../../companies/utils/role-permissions'
+import { CreateCompanyDialog } from '../../companies/components/create-company-dialog'
+import { canPostEntries, isAdmin } from '../../companies/utils/role-permissions'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '../../ui/components/button'
 import { DropdownMenu } from '../../ui/components/dropdown-menu'
@@ -15,6 +17,7 @@ export const AppHeader = () => {
   const { logout, activeCompany, memberships, clearActiveCompany } = useAuth()
   const { terms } = useActiveCompany()
   const navigate = useNavigate()
+  const [creatingCompany, setCreatingCompany] = useState(false)
 
   const onLogout = async () => {
     await logout()
@@ -30,6 +33,10 @@ export const AppHeader = () => {
     ...(memberships.length > 1
       ? [{ label: 'Cambiar empresa', icon: <ArrowLeftRight className="size-4" aria-hidden />, onSelect: onChangeCompany }]
       : []),
+    ...(isAdmin(activeCompany)
+      ? [{ label: 'Nueva empresa', icon: <Building2 className="size-4" aria-hidden />, onSelect: () => setCreatingCompany(true) }]
+      : []),
+    { label: 'Mi cuenta', icon: <Settings className="size-4" aria-hidden />, onSelect: () => navigate('/cuenta') },
     { label: 'Cerrar sesión', icon: <LogOut className="size-4" aria-hidden />, danger: true, onSelect: onLogout },
   ]
 
@@ -82,6 +89,9 @@ export const AppHeader = () => {
           items={userMenuItems}
         />
       </div>
+      {creatingCompany && activeCompany && (
+        <CreateCompanyDialog basedOnCompanyPublicId={activeCompany.companyPublicId} onClose={() => setCreatingCompany(false)} />
+      )}
     </header>
   )
 }

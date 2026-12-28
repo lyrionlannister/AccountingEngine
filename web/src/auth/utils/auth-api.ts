@@ -1,18 +1,33 @@
-import { ApiError, getJson, postJson } from '../../lib/http'
-import type { LoginRequest, LoginResponse, MeResponse } from '../types/auth'
+import { getJson, postJson } from '../../lib/http'
+import type { LoginRequest, LoginResponse, MeResponse, MfaEnrollmentData } from '../types/auth'
 
-export const MFA_UNSUPPORTED_MESSAGE =
-  'Tu cuenta pide verificación en dos pasos y la versión web todavía no la admite. Avisa a soporte para poder entrar.'
-
-export const login = async (request: LoginRequest): Promise<LoginResponse> => {
-  const response = await postJson<LoginResponse>('/auth/login', request, { anonymous: true })
-  // Con reto pendiente el API no abrió sesión: entrar aquí mostraría "Tu sesión venció" en la primera petición.
-  if (response.mfaChallenge) throw new ApiError(403, MFA_UNSUPPORTED_MESSAGE)
-  return response
-}
+export const login = (request: LoginRequest): Promise<LoginResponse> =>
+  postJson<LoginResponse>('/auth/login', request, { anonymous: true })
 
 export const logout = (): Promise<void> => postJson<void>('/auth/logout')
 
 /** Usuario de la cookie de sesión. `anonymous` para sondear al arrancar sin que un 401 abra "Tu sesión venció". */
 export const fetchMe = (options: { anonymous?: boolean } = {}): Promise<MeResponse> =>
   getJson<MeResponse>('/auth/me', undefined, options)
+
+// Con el reto del login (todavía sin sesión).
+export const verifyMfa = (challenge: string, code: string): Promise<LoginResponse> =>
+  postJson<LoginResponse>('/auth/mfa/verify', { challenge, code }, { anonymous: true })
+
+export const startRequiredEnrollment = (challenge: string): Promise<MfaEnrollmentData> =>
+  postJson<MfaEnrollmentData>('/auth/mfa/enroll/start', { challenge }, { anonymous: true })
+
+export const confirmRequiredEnrollment = (challenge: string, code: string): Promise<LoginResponse> =>
+  postJson<LoginResponse>('/auth/mfa/enroll/confirm', { challenge, code }, { anonymous: true })
+
+// Con la sesión abierta, desde la cuenta.
+export const startEnrollment = (): Promise<MfaEnrollmentData> =>
+  postJson<MfaEnrollmentData>('/auth/mfa/enroll/start-authenticated')
+
+export const confirmEnrollment = (code: string): Promise<string[]> =>
+  postJson<string[]>('/auth/mfa/enroll/confirm-authenticated', { code })
+
+export const disableMfa = (code: string): Promise<void> => postJson<void>('/auth/mfa/disable', { code })
+
+/** Permiso de un minuto para abrir el canal en vivo. */
+export const requestHubTicket = (): Promise<{ ticket: string }> => postJson<{ ticket: string }>('/auth/hub-ticket')

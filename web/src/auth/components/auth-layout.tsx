@@ -7,7 +7,7 @@ export const AuthLayout = ({ title, description, children }: { title: string; de
       <div className="grid w-full max-w-90 gap-6">
         <div className="flex items-center gap-2 text-text">
           <Logo className="size-6 text-primary" />
-          <span className="font-head text-[15px] font-semibold">AccountingEngine</span>
+          <span className="font-head text-[15px] font-semibold">EsQuadra</span>
         </div>
 
         <div className="grid gap-5 rounded-md border border-line bg-surface p-6 shadow-card">

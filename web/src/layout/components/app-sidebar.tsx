@@ -5,16 +5,18 @@ import { initials } from '../../companies/utils/initials'
 import { useSidebar } from '../../ui/hooks/use-sidebar'
 import { Logo } from '../../ui/components/logo'
 import { useActiveCompany } from '../../companies/hooks/use-active-company'
-import { NAV_GROUP_START_KEYS, NAV_ITEMS } from '../constants/nav-items'
+import { NAV_ITEMS } from '../constants/nav-items'
 import { isNavPathActive } from '../utils/is-nav-path-active'
+import { visibleNavItems } from '../utils/visible-nav-items'
 import type { AppSidebarProps } from '../props/app-sidebar-props'
 
 export const AppSidebar = ({ variant = 'rail' }: AppSidebarProps) => {
-  const { terms } = useActiveCompany()
+  const { company, terms } = useActiveCompany()
   const { activeCompany, memberships, clearActiveCompany } = useAuth()
   const navigate = useNavigate()
   const { isExpanded, isHovered, setIsHovered, closeMobileSidebar } = useSidebar()
   const { pathname } = useLocation()
+  const items = visibleNavItems(NAV_ITEMS, activeCompany, company)
   const expanded = variant === 'drawer' || isExpanded || isHovered
 
   const onChangeCompany = () => {
@@ -55,12 +57,12 @@ export const AppSidebar = ({ variant = 'rail' }: AppSidebarProps) => {
       )}
 
       <nav aria-label="Módulos" className="grid gap-0.5">
-        {NAV_ITEMS.map((item) => {
+        {items.map((item, index) => {
           const Icon = item.icon
           const active = isNavPathActive(pathname, item.to)
           return (
             <div key={item.key}>
-              {NAV_GROUP_START_KEYS.has(item.key) && expanded && (
+              {items[index - 1]?.group !== item.group && expanded && (
                 <div className={`px-2.5 pt-3.5 pb-1.5 font-mono text-[10.5px] tracking-wider text-side-muted uppercase ${item.zone ? 'text-zone-text' : ''}`}>
                   {item.group}
                 </div>

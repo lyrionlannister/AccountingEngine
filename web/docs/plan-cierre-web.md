@@ -14,7 +14,7 @@ fase 7 terminó con 25 de 25 pasos en verde.
 | 4. Frescura y panel | Las consultas se recargan al volver a la pestaña cuando los datos tienen más de 15 s. El panel suma la balanza completa, muestra "Actualizado a las…" y tiene el botón Actualizar. Avisa si faltan cálculos y lleva a Períodos cuando no hay período. | Guion, pasos 2, 14 y 21. |
 | 5. Usabilidad de listas | Cuentas: búsqueda, filtros, conteo y Limpiar filtros. Pólizas: filtros por cuenta y por rango de fechas (el rango invertido se avisa), tipo, búsqueda y Limpiar filtros (conserva el período). | Guion, pasos 7 y 15. |
 | 6. Sesión en el navegador | Aviso a los 25 min de inactividad y 5 min antes de que venza el token, con el botón "Seguir conectado". Si la sesión vence, se abre el diálogo "Tu sesión venció": se vuelve a entrar con la contraseña sin salir de la pantalla y lo capturado se conserva. | Guion, pasos 23 y 24: la sesión se borra con la póliza a medio capturar, se vuelve a entrar y se contabiliza sin volver a teclear nada. |
-| 7. Aceptación | `web/scripts/aceptacion-cierre.cjs` (ver abajo). | 25 de 25 pasos. |
+| 7. Aceptación | Guion en el navegador (ver abajo). | 25 de 25 pasos. |
 
 ## Decisiones que tomé
 
@@ -57,7 +57,7 @@ Escritorio:
 
 ## Guion de aceptación (fase 7)
 
-`web/scripts/aceptacion-cierre.cjs` registra una empresa nueva y recorre el flujo completo en el navegador. Los requisitos y las variables están en el encabezado del archivo.
+El guion registró una empresa nueva y recorrió el flujo completo en el navegador. Era una herramienta de esa entrega y ya no está en el repositorio.
 
 | # | Paso | Resultado |
 | --- | --- | --- |

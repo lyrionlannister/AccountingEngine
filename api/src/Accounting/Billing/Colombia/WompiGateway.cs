@@ -66,6 +66,10 @@ public sealed class HttpWompiClient(IOptions<BillingOptions> options) : IWompiCl
         {
             return new WompiResponse(false, 0, null, "Wompi tardó demasiado en responder.");
         }
+        catch (JsonException)
+        {
+            return new WompiResponse(false, 0, null, "Wompi devolvió una respuesta que no se pudo leer.");
+        }
     }
 
     private static string? ExtractError(JsonElement error)
@@ -148,6 +152,10 @@ public sealed class WompiGateway(IWompiClient client, IOptions<BillingOptions> o
             acceptance_token = tokens.AcceptanceToken,
             accept_personal_auth = tokens.PersonalAuthToken
         }, usePrivateKey: true, ct);
+        // Sin respuesta o con error del servidor no se sabe si Wompi creó la transacción: queda pendiente.
+        // Darla por fallida permitiría un segundo cobro.
+        if (response.StatusCode is 0 or >= 500)
+            return new ChargeResult(null, SubscriptionChargeStatus.Pending, response.Error);
         if (!response.Ok || response.Data is null)
             return new ChargeResult(null, SubscriptionChargeStatus.Error,
                 response.Error ?? "Wompi rechazó la creación de la transacción.");

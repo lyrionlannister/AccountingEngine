@@ -1,6 +1,8 @@
+using Accounting.Configurations;
 using Accounting.Domain.Billing;
 using Accounting.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Accounting.Billing;
 
@@ -36,7 +38,21 @@ public sealed class SubscriptionRepository(AppDbContext db) : ISubscriptionRepos
         await db.SaveChangesAsync(ct);
     }
 
-    public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
+    public async Task SaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: SubscriptionChargeConfiguration.SinglePendingIndexName
+        })
+        {
+            throw new SubscriptionChargeInProgressException();
+        }
+    }
 }
 
 public sealed class PaymentWebhookRepository(AppDbContext db) : IPaymentWebhookRepository

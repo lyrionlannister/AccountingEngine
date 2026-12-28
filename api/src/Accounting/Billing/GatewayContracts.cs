@@ -93,5 +93,14 @@ public sealed class PaymentMethodNotReadyException(string? status)
     public string? Status { get; } = status;
 }
 
+public sealed class SubscriptionChargeNotDueException()
+    : Exception("El periodo actual ya está pagado o la suscripción está cancelada: no hay nada que cobrar.");
+
+public sealed class SubscriptionChargeInProgressException()
+    : Exception("Ya hay un cobro en proceso. Espera la confirmación de la pasarela antes de intentar otro.");
+
+public sealed class BillingGatewayUnreachableException()
+    : Exception("No se pudo confirmar con la pasarela el cobro anterior; intenta de nuevo en unos minutos.");
+
 public sealed class BillingWebhookSignatureException()
     : Exception("La firma del evento de pago no es válida; el evento fue rechazado.");

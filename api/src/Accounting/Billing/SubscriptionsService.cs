@@ -15,7 +15,7 @@ public sealed record SubscriptionDto(Guid PublicId, string PlanKey, string PlanN
     string CurrencyCode, int PeriodMonths, string Status, string ProviderKey, string ProviderEnvironment,
     string? CardBrand, string? CardLastFour, string? CardExpMonth, string? CardExpYear,
     string? PaymentSourceStatus, DateTimeOffset? TrialEndsAt, DateTimeOffset? CurrentPeriodEnd,
-    DateTimeOffset? NextChargeAt, bool CancelAtPeriodEnd);
+    DateTimeOffset? NextChargeAt, bool CancelAtPeriodEnd, bool ChargeDue);
 
 public sealed record BillingOverviewDto(
     string CountryCode, bool GatewayAvailable, string? ProviderKey, string? ProviderEnvironment,
@@ -121,12 +121,19 @@ public sealed class SubscriptionsService(
             return new CheckoutResultDto(ToDto(subscription), method.Status, null, null,
                 false, null, $"Prueba gratuita hasta el {subscription.TrialEndsAt:yyyy-MM-dd}; el primer cobro será ese día.");
 
+        if (!subscription.IsChargeDue(DateTimeOffset.UtcNow))
+            return new CheckoutResultDto(ToDto(subscription), method.Status, null, null,
+                false, null, "Método de pago actualizado; tu periodo actual ya está pagado.");
+
         var charge = await ChargeCurrentPeriodAsync(subscription, input.Actor, ct);
         return new CheckoutResultDto(ToDto(subscription), method.Status, null, null,
             true, charge.Status.ToString(),
-            charge.Status == SubscriptionChargeStatus.Approved
-                ? "Pago aprobado; tu suscripción quedó activa."
-                : "El cobro no fue aprobado; revisa tu tarjeta e intenta de nuevo.");
+            charge.Status switch
+            {
+                SubscriptionChargeStatus.Approved => "Pago aprobado; tu suscripción quedó activa.",
+                SubscriptionChargeStatus.Pending => "El cobro está en proceso; te avisaremos cuando la pasarela lo confirme.",
+                _ => "El cobro no fue aprobado; revisa tu tarjeta e intenta de nuevo."
+            });
     }
 
     /// <summary>Consulta la fuente de pago (polling 3DS) y, si quedó disponible y hay cobro debido, lo intenta.</summary>
@@ -155,6 +162,9 @@ public sealed class SubscriptionsService(
         if (subscription.EffectiveStatus(DateTimeOffset.UtcNow) == SubscriptionStatus.Trial)
             return new CheckoutResultDto(ToDto(subscription), method.Status, null, null,
                 false, null, "Método de pago listo; estás en prueba gratuita.");
+        if (!subscription.IsChargeDue(DateTimeOffset.UtcNow))
+            return new CheckoutResultDto(ToDto(subscription), method.Status, null, null,
+                false, null, "Método de pago listo; tu periodo actual ya está pagado.");
         var charge = await ChargeCurrentPeriodAsync(subscription, actor, ct);
         return new CheckoutResultDto(ToDto(subscription), method.Status, null, null,
             true, charge.Status.ToString(), null);
@@ -167,6 +177,8 @@ public sealed class SubscriptionsService(
         var subscription = await RequireSubscriptionAsync(ct);
         if (!subscription.PaymentMethodReady)
             throw new PaymentMethodNotReadyException(subscription.PaymentSourceStatus);
+        if (!subscription.IsChargeDue(DateTimeOffset.UtcNow))
+            throw new SubscriptionChargeNotDueException();
         await ChargeCurrentPeriodAsync(subscription, actor, ct);
         return ToDto(subscription);
     }
@@ -182,11 +194,17 @@ public sealed class SubscriptionsService(
 
     /// <summary>
     /// Crea el cobro con referencia única, lo guarda antes de llamar a la pasarela (idempotencia) y aplica
-    /// el resultado. Si la pasarela deja la transacción PENDING, el webhook la resuelve después.
+    /// el resultado. Si la pasarela deja la transacción PENDING, el webhook la resuelve después. Con un cobro
+    /// anterior sin resolver no se crea otro: primero se le pregunta a la pasarela qué pasó con él.
     /// </summary>
     internal async Task<SubscriptionCharge> ChargeCurrentPeriodAsync(
         Subscription subscription, string actor, CancellationToken ct)
     {
+        var charger = gateways.ChargerFor(subscription.CountryCode);
+        if (subscription.Charges.FirstOrDefault(c => c.Status == SubscriptionChargeStatus.Pending) is { } pending
+            && await ResolvePendingChargeAsync(subscription, pending, charger, actor, ct))
+            return pending;
+
         var now = DateTimeOffset.UtcNow;
         var reference = $"esquadra-{subscription.CompanyId}-{now:yyyyMMddHHmmss}-{Guid.NewGuid():N}";
         if (reference.Length > 60) reference = reference[..60];
@@ -195,13 +213,57 @@ public sealed class SubscriptionsService(
         subscription.Charges.Add(charge);
         await subscriptions.SaveAsync(ct);
 
-        var charger = gateways.ChargerFor(subscription.CountryCode);
-        var result = await charger.ChargeAsync(new ChargeRequest(
-            subscription.PaymentSourceId!, subscription.Price, subscription.CurrencyCode,
-            reference, subscription.CustomerEmail ?? string.Empty), ct);
+        ChargeResult result;
+        try
+        {
+            result = await charger.ChargeAsync(new ChargeRequest(
+                subscription.PaymentSourceId!, subscription.Price, subscription.CurrencyCode,
+                reference, subscription.CustomerEmail ?? string.Empty), ct);
+        }
+        catch (BillingGatewayNotConfiguredException ex)
+        {
+            // Falla antes de crear la transacción: el intento se cierra para no bloquear el siguiente.
+            charge.ApplyProviderStatus(SubscriptionChargeStatus.Error, null, ex.Message, DateTimeOffset.UtcNow);
+            await subscriptions.SaveAsync(ct);
+            throw;
+        }
+        await ApplyResultAsync(subscription, charge, result, actor, ct);
+        return charge;
+    }
 
-        if (result.Status != SubscriptionChargeStatus.Pending
-            && charge.ApplyProviderStatus(result.Status, result.TransactionId, result.Error, DateTimeOffset.UtcNow))
+    /// <summary>
+    /// Wompi reintenta sus eventos durante un día. Un cobro sin transacción conocida que pasó este plazo sin
+    /// webhook se da por no creado; si aun así llegara aprobado, el webhook todavía puede aplicarlo.
+    /// </summary>
+    private static readonly TimeSpan UnknownChargeTimeout = TimeSpan.FromHours(48);
+
+    /// <summary>Devuelve true si el cobro anterior quedó resuelto y es el resultado de este intento.</summary>
+    private async Task<bool> ResolvePendingChargeAsync(Subscription subscription, SubscriptionCharge pending,
+        ISubscriptionCharger charger, string actor, CancellationToken ct)
+    {
+        if (pending.ProviderTransactionId is null)
+        {
+            if (DateTimeOffset.UtcNow - pending.CreatedAt < UnknownChargeTimeout)
+                throw new SubscriptionChargeInProgressException();
+            pending.ApplyProviderStatus(SubscriptionChargeStatus.Error, null,
+                "La pasarela nunca confirmó la transacción.", DateTimeOffset.UtcNow);
+            await subscriptions.SaveAsync(ct);
+            return false;
+        }
+
+        var transaction = await charger.GetTransactionAsync(pending.ProviderTransactionId, ct)
+            ?? throw new BillingGatewayUnreachableException();
+        if (transaction.Status == SubscriptionChargeStatus.Pending)
+            throw new SubscriptionChargeInProgressException();
+        await ApplyResultAsync(subscription, pending,
+            new ChargeResult(transaction.TransactionId, transaction.Status, transaction.Error), actor, ct);
+        return true;
+    }
+
+    private async Task ApplyResultAsync(Subscription subscription, SubscriptionCharge charge, ChargeResult result,
+        string actor, CancellationToken ct)
+    {
+        if (charge.ApplyProviderStatus(result.Status, result.TransactionId, result.Error, DateTimeOffset.UtcNow))
         {
             if (result.Status == SubscriptionChargeStatus.Approved)
                 subscription.MarkChargeApproved(DateTimeOffset.UtcNow, actor);
@@ -215,14 +277,9 @@ public sealed class SubscriptionsService(
                         "/suscripcion", $"charge-failed:{charge.Reference}", ct);
             }
         }
-        else if (result.TransactionId is not null)
-        {
-            charge.ApplyProviderStatus(SubscriptionChargeStatus.Pending, result.TransactionId, null, DateTimeOffset.UtcNow);
-        }
         await subscriptions.SaveAsync(ct);
         logger.LogInformation("Cobro {Reference} empresa {CompanyId} estado {Status}",
-            reference, subscription.CompanyId, charge.Status);
-        return charge;
+            charge.Reference, subscription.CompanyId, charge.Status);
     }
 
     private async Task<Subscription> RequireSubscriptionAsync(CancellationToken ct) =>
@@ -244,5 +301,6 @@ public sealed class SubscriptionsService(
     private static SubscriptionDto ToDto(Subscription s) => new(s.PublicId, s.PlanKey, s.PlanName, s.Price,
         s.CurrencyCode, s.PeriodMonths, s.EffectiveStatus(DateTimeOffset.UtcNow).ToString(),
         s.ProviderKey, s.ProviderEnvironment, s.CardBrand, s.CardLastFour, s.CardExpMonth, s.CardExpYear,
-        s.PaymentSourceStatus, s.TrialEndsAt, s.CurrentPeriodEnd, s.NextChargeAt, s.CancelAtPeriodEnd);
+        s.PaymentSourceStatus, s.TrialEndsAt, s.CurrentPeriodEnd, s.NextChargeAt, s.CancelAtPeriodEnd,
+        s.IsChargeDue(DateTimeOffset.UtcNow));
 }

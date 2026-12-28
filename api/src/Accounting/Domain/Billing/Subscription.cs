@@ -108,6 +108,14 @@ public sealed class Subscription
     public bool PaymentMethodReady => PaymentSourceId is not null
         && string.Equals(PaymentSourceStatus, "AVAILABLE", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Hay un periodo por cobrar: ni el ya pagado y vigente ni una suscripción cancelada se cobran.</summary>
+    public bool IsChargeDue(DateTimeOffset now) => EffectiveStatus(now) switch
+    {
+        SubscriptionStatus.Cancelled => false,
+        SubscriptionStatus.Active => CurrentPeriodEnd is null || CurrentPeriodEnd <= now,
+        _ => true
+    };
+
     /// <summary>Cobro aprobado: extiende el periodo desde el fin vigente si aún no venció, o desde hoy.</summary>
     public void MarkChargeApproved(DateTimeOffset now, string actor)
     {

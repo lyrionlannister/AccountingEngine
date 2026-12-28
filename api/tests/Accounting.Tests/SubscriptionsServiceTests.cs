@@ -51,6 +51,8 @@ public class SubscriptionsServiceTests
         public SubscriptionChargeStatus ChargeStatus { get; set; } = SubscriptionChargeStatus.Approved;
         public int ChargeCalls { get; private set; }
         public GatewayTransaction? Confirmed { get; set; }
+        public bool LoseResponse { get; set; }
+        public bool FailBeforeCharging { get; set; }
 
         public Task<AcceptanceTokens> GetAcceptanceTokensAsync(CancellationToken ct) =>
             Task.FromResult(new AcceptanceTokens("acc", "https://example.com/terms", "pers", "https://example.com/data"));
@@ -61,6 +63,8 @@ public class SubscriptionsServiceTests
         public Task<ChargeResult> ChargeAsync(ChargeRequest request, CancellationToken ct)
         {
             ChargeCalls++;
+            if (FailBeforeCharging) throw new BillingGatewayNotConfiguredException("Sin llaves");
+            if (LoseResponse) return Task.FromResult(new ChargeResult(null, SubscriptionChargeStatus.Pending, "timeout"));
             Confirmed = new GatewayTransaction("tx-1", request.Reference,
                 WompiGateway.ToCents(request.Amount), request.CurrencyCode, ChargeStatus, null);
             return Task.FromResult(new ChargeResult("tx-1", ChargeStatus,
@@ -200,6 +204,109 @@ public class SubscriptionsServiceTests
         Assert.True(cancelled.CancelAtPeriodEnd);
         Assert.Equal("Active", cancelled.Status);
         Assert.Null(cancelled.NextChargeAt);
+    }
+
+    [Fact]
+    public async Task CobrarAhora_ConPeriodoPagado_NoCobraDeNuevo()
+    {
+        var (service, _, gateway, _) = Build(trialDays: 0);
+        await service.CheckoutAsync(Input(), CancellationToken.None);
+        await Assert.ThrowsAsync<SubscriptionChargeNotDueException>(
+            () => service.ChargeNowAsync("actor-1", CancellationToken.None));
+        Assert.Equal(1, gateway.ChargeCalls);
+    }
+
+    [Fact]
+    public async Task Checkout_CambiarTarjetaConPeriodoPagado_NoCobraDeNuevo()
+    {
+        var (service, _, gateway, _) = Build(trialDays: 0);
+        await service.CheckoutAsync(Input(), CancellationToken.None);
+        var second = await service.CheckoutAsync(Input(), CancellationToken.None);
+        Assert.False(second.ChargeAttempted);
+        Assert.False(second.Subscription.ChargeDue);
+        Assert.Equal(1, gateway.ChargeCalls);
+    }
+
+    [Fact]
+    public async Task CobrarAhora_ConCobroPendiente_NoCreaOtro()
+    {
+        var (service, repo, gateway, _) = Build(trialDays: 0);
+        gateway.ChargeStatus = SubscriptionChargeStatus.Pending;
+        await service.CheckoutAsync(Input(), CancellationToken.None);
+        await Assert.ThrowsAsync<SubscriptionChargeInProgressException>(
+            () => service.ChargeNowAsync("actor-1", CancellationToken.None));
+        Assert.Equal(1, gateway.ChargeCalls);
+        Assert.Single(repo.Items[0].Charges);
+    }
+
+    [Fact]
+    public async Task CobrarAhora_PendienteYaAprobadoEnLaPasarela_LoAplicaSinCobrarOtraVez()
+    {
+        var (service, _, gateway, _) = Build(trialDays: 0);
+        gateway.ChargeStatus = SubscriptionChargeStatus.Pending;
+        await service.CheckoutAsync(Input(), CancellationToken.None);
+        gateway.Confirmed = gateway.Confirmed! with { Status = SubscriptionChargeStatus.Approved };
+        var result = await service.ChargeNowAsync("actor-1", CancellationToken.None);
+        Assert.Equal("Active", result.Status);
+        Assert.Equal(1, gateway.ChargeCalls);
+    }
+
+    [Fact]
+    public async Task CobrarAhora_PasarelaNoConfirmaElPendiente_FallaSinCobrar()
+    {
+        var (service, _, gateway, _) = Build(trialDays: 0);
+        gateway.ChargeStatus = SubscriptionChargeStatus.Pending;
+        await service.CheckoutAsync(Input(), CancellationToken.None);
+        gateway.Confirmed = null;
+        await Assert.ThrowsAsync<BillingGatewayUnreachableException>(
+            () => service.ChargeNowAsync("actor-1", CancellationToken.None));
+        Assert.Equal(1, gateway.ChargeCalls);
+    }
+
+    [Fact]
+    public async Task CobrarAhora_RespuestaPerdida_BloqueaElReintento()
+    {
+        var (service, _, gateway, _) = Build(trialDays: 0);
+        gateway.LoseResponse = true;
+        await service.CheckoutAsync(Input(), CancellationToken.None);
+        await Assert.ThrowsAsync<SubscriptionChargeInProgressException>(
+            () => service.ChargeNowAsync("actor-1", CancellationToken.None));
+        Assert.Equal(1, gateway.ChargeCalls);
+    }
+
+    [Fact]
+    public async Task CobrarAhora_FallaAntesDeCobrar_PermiteReintentar()
+    {
+        var (service, _, gateway, _) = Build(trialDays: 0);
+        gateway.FailBeforeCharging = true;
+        await Assert.ThrowsAsync<BillingGatewayNotConfiguredException>(
+            () => service.CheckoutAsync(Input(), CancellationToken.None));
+        gateway.FailBeforeCharging = false;
+        var result = await service.ChargeNowAsync("actor-1", CancellationToken.None);
+        Assert.Equal("Active", result.Status);
+    }
+
+    private sealed class ScriptedWompiClient(WompiResponse transaction) : IWompiClient
+    {
+        public Task<WompiResponse> GetAsync(string path, bool usePrivateKey, CancellationToken ct) =>
+            Task.FromResult(new WompiResponse(true, 200, JsonDocument.Parse("""
+                {"presigned_acceptance":{"acceptance_token":"a"},"presigned_personal_data_auth":{"acceptance_token":"p"}}
+                """).RootElement.Clone(), null));
+        public Task<WompiResponse> PostAsync(string path, object body, bool usePrivateKey, CancellationToken ct) =>
+            Task.FromResult(transaction);
+    }
+
+    [Theory]
+    [InlineData(0, SubscriptionChargeStatus.Pending)]
+    [InlineData(502, SubscriptionChargeStatus.Pending)]
+    [InlineData(422, SubscriptionChargeStatus.Error)]
+    public async Task Wompi_FalloAlCobrar_SoloEsErrorSiWompiRechazo(int statusCode, SubscriptionChargeStatus expected)
+    {
+        var gateway = new WompiGateway(new ScriptedWompiClient(new WompiResponse(false, statusCode, null, "fallo")),
+            Microsoft.Extensions.Options.Options.Create(Options()));
+        var result = await gateway.ChargeAsync(
+            new ChargeRequest("3891", 49900m, "COP", "ref-1", "cliente@example.com"), CancellationToken.None);
+        Assert.Equal(expected, result.Status);
     }
 
     [Fact]

@@ -48,6 +48,8 @@ public sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subscri
 
 public sealed class SubscriptionChargeConfiguration : IEntityTypeConfiguration<SubscriptionCharge>
 {
+    internal const string SinglePendingIndexName = "ux_cobros_suscripcion_pendiente";
+
     public void Configure(EntityTypeBuilder<SubscriptionCharge> b)
     {
         b.ToTable("cobros_suscripcion");
@@ -68,6 +70,9 @@ public sealed class SubscriptionChargeConfiguration : IEntityTypeConfiguration<S
         b.HasIndex(e => e.Reference).IsUnique();
         b.HasIndex(e => e.ProviderTransactionId).IsUnique();
         b.HasIndex(e => new { e.CompanyId, e.CreatedAt });
+        // Dos solicitudes simultáneas no pueden dejar dos cobros en curso para la misma suscripción.
+        b.HasIndex(e => e.SubscriptionId, SinglePendingIndexName).IsUnique().HasFilter("estado = 'Pending'");
+        b.HasIndex(e => e.SubscriptionId);
     }
 }
 

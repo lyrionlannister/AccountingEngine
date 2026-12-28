@@ -10,6 +10,7 @@ export type Reminder = {
   source: string
   isMine: boolean
   assignedToMe: boolean
+  isAssigned: boolean
   seriesId: string
   notifiedAt: string | null
   completedAt: string | null

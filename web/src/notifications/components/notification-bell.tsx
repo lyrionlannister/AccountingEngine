@@ -5,6 +5,7 @@ import { Button } from '../../ui/components/button'
 import { useAuth } from '../../auth/hooks/use-auth'
 import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { getJson, postJson } from '../../lib/http'
+import { isUserActive } from '../../lib/utils/user-activity'
 import type { UserNotification } from '../types/notifications'
 import { formatDateTime } from '../utils/notification-format'
 
@@ -32,7 +33,7 @@ export const NotificationBell = () => {
         .catch(() => undefined)
     }
     load()
-    const timer = window.setInterval(load, 60_000)
+    const timer = window.setInterval(() => { if (isUserActive()) load() }, 60_000)
     return () => { cancelled = true; window.clearInterval(timer) }
   }, [base])
 
@@ -80,7 +81,7 @@ export const NotificationBell = () => {
       >
         <Bell className="size-4.5" aria-hidden />
         {unread > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white">
+          <span className="absolute -top-0.5 -right-0.5 grid min-w-4 place-items-center rounded-full bg-error px-1 text-[10px] font-semibold text-on-error">
             {unread > 99 ? '99+' : unread}
           </span>
         )}
@@ -104,7 +105,7 @@ export const NotificationBell = () => {
                 <button
                   type="button"
                   role="menuitem"
-                  className={`block w-full px-4 py-3 text-left hover:bg-surface-hover ${item.isRead ? '' : 'bg-accent-soft'}`}
+                  className={`block w-full px-4 py-3 text-left hover:bg-row-hover ${item.isRead ? '' : 'bg-primary/12'}`}
                   onClick={() => void markRead(item)}
                 >
                   <span className="block text-sm font-medium text-text">{item.title}</span>
@@ -117,7 +118,7 @@ export const NotificationBell = () => {
             ))}
           </ul>
           <div className="border-t border-line px-4 py-3">
-            <Link to="/recordatorios" className="text-sm font-medium text-accent" onClick={() => setOpen(false)}>
+            <Link to="/recordatorios" className="text-sm font-medium text-link" onClick={() => setOpen(false)}>
               Ver recordatorios
             </Link>
           </div>

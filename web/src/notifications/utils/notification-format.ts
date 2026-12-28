@@ -25,4 +25,10 @@ export const groupReminders = (reminders: Reminder[]) => ({
 /** Convierte el valor de un input datetime-local (hora local del navegador) a ISO UTC. */
 export const localInputToUtcIso = (value: string): string => new Date(value).toISOString()
 
+/** Lo inverso: un instante ISO UTC como valor de un input datetime-local, en la hora local del navegador. */
+export const utcIsoToLocalInput = (iso: string): string => {
+  const date = new Date(iso)
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
 export const browserTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'

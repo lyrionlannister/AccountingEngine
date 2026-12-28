@@ -10,6 +10,7 @@ import { useAuth } from '../../auth/hooks/use-auth'
 import { canPostEntries, isAdmin } from '../../companies/utils/role-permissions'
 import { useApiQuery } from '../../lib/hooks/use-api-query'
 import { ApiError, getJson, postJson, putJson } from '../../lib/http'
+import { KEEP_ASSIGNEE } from '../constants/reminder-assignee'
 import type { CompanyMember, NotificationPreference, Reminder } from '../types/notifications'
 import {
   browserTimeZone,
@@ -18,6 +19,7 @@ import {
   localInputToUtcIso,
   recurrenceLabel,
   statusLabel,
+  utcIsoToLocalInput,
 } from '../utils/notification-format'
 
 
@@ -72,6 +74,10 @@ export const RemindersPage = () => {
     }
   }
 
+  const resetForm = () => {
+    setTitle(''); setDetail(''); setDueLocal(''); setRecurrence('None'); setUrgent(false); setAssignee(''); setEditing(null)
+  }
+
   const submit = () => {
     if (!base || !title.trim() || !dueLocal) return
     const body = {
@@ -81,12 +87,13 @@ export const RemindersPage = () => {
       timeZoneId: browserTimeZone(),
       recurrence,
       urgent,
-      assignedUserPublicId: assignee || null,
+      assignedUserPublicId: assignee === KEEP_ASSIGNEE ? null : assignee || null,
+      keepAssignee: assignee === KEEP_ASSIGNEE,
     }
     void run(async () => {
       if (editing) await putJson(`${base}/reminders/${editing.publicId}`, body)
       else await postJson(`${base}/reminders`, body)
-      setTitle(''); setDetail(''); setDueLocal(''); setRecurrence('None'); setUrgent(false); setAssignee(''); setEditing(null)
+      resetForm()
     }, editing ? 'Recordatorio actualizado.' : 'Recordatorio creado.')
   }
 
@@ -94,9 +101,10 @@ export const RemindersPage = () => {
     setEditing(reminder)
     setTitle(reminder.title)
     setDetail(reminder.detail ?? '')
-    setDueLocal(new Date(reminder.dueAtUtc).toISOString().slice(0, 16))
+    setDueLocal(utcIsoToLocalInput(reminder.dueAtUtc))
     setRecurrence(reminder.recurrence)
     setUrgent(reminder.urgent)
+    setAssignee(reminder.isAssigned ? KEEP_ASSIGNEE : '')
   }
 
   const action = (reminder: Reminder, name: string, body?: unknown) => {
@@ -168,6 +176,7 @@ export const RemindersPage = () => {
           {canPostEntries(activeCompany) && members.length > 0 && (
             <Field id="reminder-assignee" label="Asignar a" optional>
               <Select id="reminder-assignee" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+                {editing?.isAssigned && <option value={KEEP_ASSIGNEE}>Conservar la asignación</option>}
                 <option value="">Para mí</option>
                 {members.map((member) => (
                   <option key={member.userPublicId} value={member.userPublicId}>{member.email}</option>
@@ -183,7 +192,7 @@ export const RemindersPage = () => {
           <Button variant="primary" disabled={busy || !title.trim() || !dueLocal} onClick={submit}>
             {editing ? 'Guardar cambios' : 'Crear recordatorio'}
           </Button>
-          {editing && <Button variant="ghost" disabled={busy} onClick={() => setEditing(null)}>Cancelar edición</Button>}
+          {editing && <Button variant="ghost" disabled={busy} onClick={resetForm}>Cancelar edición</Button>}
         </div>
       </Panel>
 

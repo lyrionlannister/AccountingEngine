@@ -76,4 +76,13 @@ public class FindUserEmailServiceTests
 
         Assert.Null(await sut.FindActiveEmailAsync(42, CancellationToken.None));
     }
+
+    [Fact]
+    public async Task FindActiveAccountAsync_ReportsWhetherMfaIsEnabled()
+    {
+        var user = User.Create("someone@example.com", PasswordHasher.Hash("correct-password"));
+        var sut = new FindUserEmailService(new FakeUserRepository(user));
+
+        Assert.False((await sut.FindActiveAccountAsync(user.Id, CancellationToken.None))!.MfaEnabled);
+    }
 }

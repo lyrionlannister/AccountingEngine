@@ -172,7 +172,8 @@ public sealed class AuthController : ControllerBase
         long UserId,
         string Email,
         IReadOnlyList<MembershipSummary> Memberships,
-        DateTimeOffset ExpiresAt);
+        DateTimeOffset ExpiresAt,
+        bool MfaEnabled = false);
 
     // La web no puede leer la cookie HttpOnly: aquí obtiene quién es y cuándo vence el JWT.
     [HttpGet("me")]
@@ -186,7 +187,7 @@ public sealed class AuthController : ControllerBase
         if (user is null)
             return Unauthorized();
 
-        return Ok(new MeResponse(user.UserId, user.Email, user.Memberships, expiresAt));
+        return Ok(new MeResponse(user.UserId, user.Email, user.Memberships, expiresAt, user.MfaEnabled));
     }
 
     [HttpPost("logout")]

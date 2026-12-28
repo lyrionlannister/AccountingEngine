@@ -207,6 +207,7 @@ public sealed class AuthEndpointTests : IClassFixture<AuthApiFactory>
         Assert.Equal(email, me!.Email);
         Assert.True(me.UserId > 0);
         Assert.Empty(me.Memberships);
+        Assert.False(me.MfaEnabled);
         Assert.InRange(me.ExpiresAt, before.AddMinutes(59), before.AddMinutes(61));
     }
 

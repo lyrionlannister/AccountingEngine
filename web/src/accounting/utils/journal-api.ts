@@ -1,9 +1,9 @@
-import { ApiError, getJson, postJson } from '../../lib/http'
+import { ApiError, getJson, postJson, putJson } from '../../lib/http'
 import type { Account } from '../types/account'
 import type { PeriodReopenRequestResult } from '../types/audit-trail'
 import type { JournalEntryWriteResult, PostJournalEntryBody, ReverseJournalEntryBody } from '../types/journal-entry-request'
 import type { CloseFiscalYearBody, FiscalYearClosing } from '../types/fiscal-year-closing'
-import type { CreateOpeningBody, OpeningBalance } from '../types/opening'
+import type { CorrectOpeningBody, CreateOpeningBody, OpeningBalance } from '../types/opening'
 
 export const postJournalEntry = (companyPublicId: string, body: PostJournalEntryBody) =>
   postJson<JournalEntryWriteResult>(`/companies/${companyPublicId}/journal-entries`, body)
@@ -19,6 +19,9 @@ export const closeAccountingPeriod = (companyPublicId: string, periodPublicId: s
 
 export const postOpening = (companyPublicId: string, body: CreateOpeningBody) =>
   postJson<OpeningBalance[]>(`/companies/${companyPublicId}/opening-balances`, body)
+
+export const correctOpening = (companyPublicId: string, body: CorrectOpeningBody) =>
+  putJson<OpeningBalance[]>(`/companies/${companyPublicId}/opening-balances`, body)
 
 export const closeFiscalYear = (companyPublicId: string, body: CloseFiscalYearBody) =>
   postJson<FiscalYearClosing>(`/companies/${companyPublicId}/fiscal-year-closings`, body)

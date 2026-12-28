@@ -9,6 +9,9 @@ export type OpeningBalance = {
   creditAmount: number
 }
 
+/** Corrección de la apertura ya cargada: reemplaza todas sus líneas. */
+export type CorrectOpeningBody = CreateOpeningBody & { reason: string }
+
 /** Apertura de la empresa: todas sus líneas de una vez, en una moneda. */
 export type CreateOpeningBody = {
   accountingPeriodPublicId: string

@@ -477,3 +477,11 @@ public sealed class OpeningNotLoadedException : Exception
     {
     }
 }
+
+/// <summary>Una cuenta, centro de costo, tercero o tipo de comprobante inactivo no recibe movimientos nuevos.</summary>
+public sealed class InactivePostingReferenceException(string kind, string code)
+    : Exception($"{kind} «{code}» no admite movimientos nuevos porque está fuera de uso.");
+
+/// <summary>La cuenta exige un centro de costo o un tercero que el movimiento no trae.</summary>
+public sealed class AccountRequiresDimensionException(string accountCode, string dimension)
+    : Exception($"La cuenta «{accountCode}» exige {dimension} en cada movimiento.");

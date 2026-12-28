@@ -88,7 +88,8 @@ public sealed class PostJournalEntryService
                 request.CompanyId, request.EntryDate, period.Id, cancellationToken))
             throw new EntryBackdatedAfterClosedPeriodException(request.EntryDate);
 
-        await EnsureLineReferencesBelongToCompanyAsync(request.CompanyId, request.Lines, cancellationToken);
+        await EnsureLineReferencesAreUsableAsync(request.CompanyId, request.Lines, cancellationToken);
+        await EnsureVoucherTypeIsActiveAsync(request.CompanyId, request.VoucherTypeId, cancellationToken);
 
         var entry = JournalEntry.Create(
             request.CompanyId, request.VoucherTypeId, request.AccountingPeriodId, request.EntryDate,
@@ -104,7 +105,11 @@ public sealed class PostJournalEntryService
         return ToResult(entry);
     }
 
-    private async Task EnsureLineReferencesBelongToCompanyAsync(long companyId, IReadOnlyList<JournalEntryLineRequest> lines, CancellationToken cancellationToken)
+    /// <summary>
+    /// Solo aplica a movimientos nuevos. La reversión y el cierre de ejercicio no pasan por aquí a propósito:
+    /// deben poder anular o saldar una cuenta aunque se haya desactivado después de usarla.
+    /// </summary>
+    private async Task EnsureLineReferencesAreUsableAsync(long companyId, IReadOnlyList<JournalEntryLineRequest> lines, CancellationToken cancellationToken)
     {
         var accountIds = lines.Select(l => l.AccountId).Distinct().ToList();
         var accounts = await _accounts.FindManyByIdAsync(companyId, accountIds, cancellationToken);
@@ -114,25 +119,46 @@ public sealed class PostJournalEntryService
                 ?? throw new JournalEntryLineReferenceNotFoundException(nameof(Account), companyId, accountId);
             if (!account.AllowsPosting)
                 throw new AccountDoesNotAllowPostingException(account.Id);
+            if (!account.IsActive)
+                throw new InactivePostingReferenceException("La cuenta", account.Code);
+            if (account.RequiresCostCenter && lines.Any(l => l.AccountId == accountId && l.CostCenterId is null))
+                throw new AccountRequiresDimensionException(account.Code, "un centro de costo");
+            if (account.RequiresParty && lines.Any(l => l.AccountId == accountId && l.PartyId is null))
+                throw new AccountRequiresDimensionException(account.Code, "un tercero");
         }
 
         var costCenterIds = lines.Where(l => l.CostCenterId is not null).Select(l => l.CostCenterId!.Value).Distinct().ToList();
         if (costCenterIds.Count > 0)
         {
             var costCenters = await _costCenters.FindManyByIdAsync(companyId, costCenterIds, cancellationToken);
-            var missing = costCenterIds.FirstOrDefault(id => costCenters.All(c => c.Id != id));
-            if (missing != default)
-                throw new JournalEntryLineReferenceNotFoundException(nameof(CostCenter), companyId, missing);
+            foreach (var id in costCenterIds)
+            {
+                var costCenter = costCenters.FirstOrDefault(c => c.Id == id)
+                    ?? throw new JournalEntryLineReferenceNotFoundException(nameof(CostCenter), companyId, id);
+                if (!costCenter.IsActive)
+                    throw new InactivePostingReferenceException("El centro de costo", costCenter.Code);
+            }
         }
 
         var partyIds = lines.Where(l => l.PartyId is not null).Select(l => l.PartyId!.Value).Distinct().ToList();
         if (partyIds.Count > 0)
         {
             var parties = await _parties.FindManyByIdAsync(companyId, partyIds, cancellationToken);
-            var missing = partyIds.FirstOrDefault(id => parties.All(p => p.Id != id));
-            if (missing != default)
-                throw new JournalEntryLineReferenceNotFoundException(nameof(Party), companyId, missing);
+            foreach (var id in partyIds)
+            {
+                var party = parties.FirstOrDefault(p => p.Id == id)
+                    ?? throw new JournalEntryLineReferenceNotFoundException(nameof(Party), companyId, id);
+                if (!party.IsActive)
+                    throw new InactivePostingReferenceException("El tercero", party.Code);
+            }
         }
+    }
+
+    private async Task EnsureVoucherTypeIsActiveAsync(long companyId, long voucherTypeId, CancellationToken cancellationToken)
+    {
+        var voucherType = await _voucherTypes.FindByIdAsync(companyId, voucherTypeId, cancellationToken);
+        if (voucherType is { IsActive: false })
+            throw new InactivePostingReferenceException("El tipo de comprobante", voucherType.Code);
     }
 
     private static bool MatchesRequest(JournalEntry existing, PostJournalEntryRequest request)

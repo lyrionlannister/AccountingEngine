@@ -96,6 +96,9 @@ public sealed class OpeningBalancesService(
                 throw new OpeningBalanceReferenceNotFoundException(OpeningBalanceReference.Account);
             if (!account.AllowsPosting)
                 throw new AccountDoesNotAllowPostingException(account.Id);
+            // La apertura no lleva centro de costo ni tercero: aquí no se exigen las dimensiones de la cuenta.
+            if (!account.IsActive)
+                throw new InactivePostingReferenceException("La cuenta", account.Code);
 
             opening.Add((OpeningBalance.Create(companyId, period.Id, account.Id, currency.Id, line.DebitAmount, line.CreditAmount), account));
         }

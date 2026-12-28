@@ -66,6 +66,17 @@ public class OpeningBalancesServiceTests
     }
 
     [Fact]
+    public async Task CreateAsync_InactiveAccount_ThrowsAndSavesNothing()
+    {
+        var setup = Build();
+        setup.Cash.Deactivate();
+
+        await Assert.ThrowsAsync<InactivePostingReferenceException>(
+            () => setup.Service.CreateAsync(CompanyId, Request(setup), CancellationToken.None));
+        Assert.Empty(setup.OpeningBalances.OpeningBalances);
+    }
+
+    [Fact]
     public async Task CreateAsync_RepeatedAccount_ThrowsArgumentException()
     {
         var setup = Build();

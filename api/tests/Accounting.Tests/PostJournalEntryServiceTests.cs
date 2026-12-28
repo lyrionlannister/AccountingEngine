@@ -207,4 +207,103 @@ public class PostJournalEntryServiceTests
         Assert.Empty(entries.Entries);
         Assert.Empty(auditTrail.Records);
     }
+
+    private static (PostJournalEntryService Service, FakeJournalEntryRepository Entries) CreateServiceWith(
+        Action<Account>? account = null, Action<CostCenter>? costCenter = null, Action<Party>? party = null,
+        Action<VoucherType>? voucherType = null)
+    {
+        var entries = new FakeJournalEntryRepository();
+        var periods = new FakeAccountingPeriodRepository();
+        var voucherTypes = new FakeVoucherTypeRepository();
+        var accounts = new FakeAccountRepository();
+        var costCenters = new FakeCostCenterRepository();
+        var parties = new FakePartyRepository();
+        var currencies = new FakeCurrencyRepository();
+        currencies.Currencies.Add(Currency.Create("MXN", "Peso mexicano", 2).WithIds(1));
+        periods.Periods.Add(AccountingPeriod.Create(CompanyId, "2026-01", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31)));
+
+        var cash = Account.Create(CompanyId, "1000", "Caja", AccountNature.Debit, AccountType.Asset, null, true);
+        account?.Invoke(cash);
+        accounts.Accounts.Add(cash);
+        var center = CostCenter.Create(CompanyId, "CC1", "Centro").WithIds(7);
+        costCenter?.Invoke(center);
+        costCenters.CostCenters.Add(center);
+        var third = Party.Create(CompanyId, "T1", "Tercero").WithIds(8);
+        party?.Invoke(third);
+        parties.Parties.Add(third);
+        var voucher = VoucherType.Create(CompanyId, "GEN", "General", VoucherNumberingMode.Automatic);
+        voucherType?.Invoke(voucher);
+        voucherTypes.VoucherTypes.Add(voucher);
+
+        return (new PostJournalEntryService(
+            entries, periods, voucherTypes, accounts, costCenters, parties, currencies, new FakeAuditTrailWriter(),
+            new FakeCurrentCompanyContext(CompanyId, "Admin")), entries);
+    }
+
+    private static PostJournalEntryRequest WithDimensions(long? costCenterId, long? partyId)
+    {
+        var request = BuildRequest();
+        return request with
+        {
+            Lines = request.Lines.Select(l => l with { CostCenterId = costCenterId, PartyId = partyId }).ToList()
+        };
+    }
+
+    [Fact]
+    public async Task PostAsync_WithInactiveAccount_ThrowsAndPersistsNothing()
+    {
+        var (service, entries) = CreateServiceWith(account: a => a.Deactivate());
+
+        var ex = await Assert.ThrowsAsync<InactivePostingReferenceException>(
+            () => service.PostAsync(BuildRequest(), CancellationToken.None));
+        Assert.Contains("1000", ex.Message);
+        Assert.Empty(entries.Entries);
+    }
+
+    [Theory]
+    [InlineData(true, false, "centro de costo")]
+    [InlineData(false, true, "tercero")]
+    public async Task PostAsync_WithoutTheDimensionTheAccountRequires_Throws(bool costCenter, bool party, string expected)
+    {
+        var (service, entries) = CreateServiceWith(account: a => a.SetPostingRequirements(costCenter, party));
+
+        var ex = await Assert.ThrowsAsync<AccountRequiresDimensionException>(
+            () => service.PostAsync(BuildRequest(), CancellationToken.None));
+        Assert.Contains(expected, ex.Message);
+        Assert.Empty(entries.Entries);
+    }
+
+    [Fact]
+    public async Task PostAsync_WithTheRequiredDimensions_Posts()
+    {
+        var (service, entries) = CreateServiceWith(account: a => a.SetPostingRequirements(true, true));
+
+        await service.PostAsync(WithDimensions(7, 8), CancellationToken.None);
+
+        Assert.Single(entries.Entries);
+    }
+
+    [Fact]
+    public async Task PostAsync_WithInactiveCostCenter_Throws()
+    {
+        var (service, _) = CreateServiceWith(costCenter: c => c.Deactivate());
+        await Assert.ThrowsAsync<InactivePostingReferenceException>(
+            () => service.PostAsync(WithDimensions(7, null), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task PostAsync_WithInactiveParty_Throws()
+    {
+        var (service, _) = CreateServiceWith(party: p => p.Deactivate());
+        await Assert.ThrowsAsync<InactivePostingReferenceException>(
+            () => service.PostAsync(WithDimensions(null, 8), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task PostAsync_WithInactiveVoucherType_Throws()
+    {
+        var (service, _) = CreateServiceWith(voucherType: v => v.Deactivate());
+        await Assert.ThrowsAsync<InactivePostingReferenceException>(
+            () => service.PostAsync(BuildRequest(), CancellationToken.None));
+    }
 }

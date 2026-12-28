@@ -31,6 +31,11 @@ services:
       AllowedHosts: ${ALLOWED_HOSTS:?Define ALLOWED_HOSTS con el dominio real}
       # Sin la URL pública de la web aquí, el API rechaza (403) todo POST/PUT/PATCH/DELETE del navegador.
       Cors__AllowedOrigins: ${WEB_ORIGINS:?Define WEB_ORIGINS con la URL https publica de la web}
+      # Va en los enlaces de verificación de correo y de recuperación de contraseña.
+      App__PublicBaseUrl: ${PUBLIC_BASE_URL:?Define PUBLIC_BASE_URL con la URL https publica de la web}
+      Mfa__EncryptionKey: ${MFA_ENCRYPTION_KEY:?Define MFA_ENCRYPTION_KEY (base64 de 32 bytes)}
+      Email__SmtpHost: ${SMTP_HOST:?Define SMTP_HOST, sin correo nadie puede verificar su cuenta}
+      Email__From: ${EMAIL_FROM:?Define EMAIL_FROM con el remitente}
       Mfa__RequireForAdmins: "true"
       Session__BindIp: "true"
       Registration__RequireEmailVerification: "true"
@@ -46,6 +51,9 @@ services:
     build:
       context: ./web
       dockerfile: Dockerfile
+      args:
+        # La clave de sitio es pública y queda dentro de la web: cambiarla exige reconstruir la imagen.
+        VITE_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
     container_name: accounting-engine-web
     read_only: true
     cap_drop: [ALL]

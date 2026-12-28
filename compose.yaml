@@ -48,6 +48,19 @@ services:
       Billing__Wompi__EventsSecret: ${WOMPI_EVENTS_SECRET:-}
       Billing__Wompi__IntegritySecret: ${WOMPI_INTEGRITY_SECRET:-}
       Cors__AllowedOrigins: ${WEB_ORIGINS}
+      App__PublicBaseUrl: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      Mfa__EncryptionKey: ${MFA_ENCRYPTION_KEY:-}
+      Email__SmtpHost: ${SMTP_HOST:-}
+      Email__SmtpPort: ${SMTP_PORT:-587}
+      Email__SmtpUseSsl: ${SMTP_USE_SSL:-true}
+      Email__SmtpUser: ${SMTP_USER:-}
+      Email__SmtpPassword: ${SMTP_PASSWORD:-}
+      Email__From: ${EMAIL_FROM:-}
+      Registration__TurnstileSecretKey: ${TURNSTILE_SECRET_KEY:-}
+      Invoicing__Innoval__BaseUrl: ${INNOVAL_BASE_URL:-}
+      Invoicing__Innoval__ApiKey: ${INNOVAL_API_KEY:-}
+      Invoicing__Innoval__WebhookSecret: ${INNOVAL_WEBHOOK_SECRET:-}
+      Invoicing__CredentialEncryptionKey: ${INVOICING_CREDENTIAL_ENCRYPTION_KEY:-}
       PlatformAdmin__Email: ${PLATFORM_ADMIN_EMAIL}
       PlatformAdmin__Password: ${PLATFORM_ADMIN_PASSWORD}
     depends_on:

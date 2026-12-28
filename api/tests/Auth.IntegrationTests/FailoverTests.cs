@@ -32,11 +32,13 @@ public sealed class FailoverTests : IAsyncLifetime
         await new RegisterUserService(new UserRepository(usersContext)).RegisterAsync(
             new RegisterUserRequest("failover@acme.test", "s3cret-password"), CancellationToken.None);
 
+        // Se lee antes del corte: Docker libera el puerto publicado al detener el contenedor.
+        var redisEndpoint = _env.RedisConnectionString;
         await _env.StopRedisAsync();
 
         using var redis = await ConnectionMultiplexer.ConnectAsync(new ConfigurationOptions
         {
-            EndPoints = { _env.RedisConnectionString },
+            EndPoints = { redisEndpoint },
             ConnectTimeout = 500,
             AbortOnConnectFail = false
         });
@@ -71,11 +73,13 @@ public sealed class FailoverTests : IAsyncLifetime
         await new RegisterUserService(new UserRepository(usersContext)).RegisterAsync(
             new RegisterUserRequest("failover-recovery@acme.test", "s3cret-password"), CancellationToken.None);
 
+        // Se lee antes del corte: Docker libera el puerto publicado al detener el contenedor.
+        var redisEndpoint = _env.RedisConnectionString;
         await _env.StopRedisAsync();
 
         using var redisDuringOutage = await ConnectionMultiplexer.ConnectAsync(new ConfigurationOptions
         {
-            EndPoints = { _env.RedisConnectionString },
+            EndPoints = { redisEndpoint },
             ConnectTimeout = 500,
             AbortOnConnectFail = false
         });

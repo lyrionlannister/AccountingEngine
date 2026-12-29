@@ -52,3 +52,33 @@ describe('Editar un recordatorio', () => {
     expect(screen.getByRole('button', { name: 'Crear recordatorio' })).toBeDisabled()
   })
 })
+
+describe('Preferencias de notificación', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  })
+
+  it('la zona horaria se puede cambiar y se guarda en las preferencias', async () => {
+    const preference = { timeZoneId: 'America/Bogota', quietFrom: null, quietUntil: null, remindersEnabled: true, systemEnabled: true }
+    const fetchMock = mockApi([
+      { match: (u, m) => u.endsWith('/notifications/preferences') && m === 'PUT', body: preference },
+      { match: (u) => u.endsWith('/notifications/preferences'), body: preference },
+      { match: (u) => u.endsWith('/reminders'), body: [] },
+      { match: (u) => u.endsWith('/memberships'), body: members },
+    ])
+    renderAppAt('/recordatorios')
+
+    const select = await screen.findByLabelText(/Zona horaria/)
+    fireEvent.change(select, { target: { value: 'America/Mexico_City' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar preferencias' }))
+
+    await waitFor(() => {
+      const put = fetchMock.mock.calls.find(
+        (c) => String(c[0]).endsWith('/notifications/preferences') && (c[1] as RequestInit | undefined)?.method === 'PUT',
+      )
+      expect(put).toBeDefined()
+      expect(JSON.parse((put![1] as RequestInit).body as string)).toMatchObject({ timeZoneId: 'America/Mexico_City' })
+    })
+  })
+})

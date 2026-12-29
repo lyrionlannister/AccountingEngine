@@ -32,3 +32,11 @@ export const utcIsoToLocalInput = (iso: string): string => {
 }
 
 export const browserTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+
+/** Zonas horarias IANA que ofrece el navegador; si no las enumera, las de Colombia y México y UTC. */
+export const timeZoneOptions = (current: string): string[] => {
+  const supported =
+    typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : []
+  const zones = supported.length > 0 ? supported : ['America/Bogota', 'America/Mexico_City', 'UTC']
+  return zones.includes(current) ? zones : [current, ...zones]
+}

@@ -43,6 +43,27 @@ public sealed class PartiesController(ICurrentCompanyContext currentCompany, Par
         return CreatedAtAction(nameof(GetByPublicId), new { companyPublicId, publicId = dto.PublicId }, dto);
     }
 
+    /// <summary>Renombra el tercero (el código no cambia). Solo rol Admin.</summary>
+    [HttpPut("{publicId:guid}")]
+    public async Task<ActionResult<PartyDto>> Put(Guid publicId, [FromBody] UpdateMasterDataBody body, CancellationToken cancellationToken) =>
+        Ok(await parties.UpdateAsync(currentCompany.CompanyId, publicId,
+            new UpdateMasterDataRequest(body.Name, ActorFromToken()), cancellationToken));
+
+    /// <summary>Desactiva el tercero si ningún borrador vivo lo usa. Solo rol Admin.</summary>
+    [HttpPost("{publicId:guid}/deactivation")]
+    public async Task<ActionResult<PartyDto>> Deactivate(Guid publicId, CancellationToken cancellationToken) =>
+        Ok(await parties.DeactivateAsync(currentCompany.CompanyId, publicId, ActorFromToken(), cancellationToken));
+
+    /// <summary>Reactiva el tercero. Solo rol Admin.</summary>
+    [HttpPost("{publicId:guid}/activation")]
+    public async Task<ActionResult<PartyDto>> Activate(Guid publicId, CancellationToken cancellationToken) =>
+        Ok(await parties.ActivateAsync(currentCompany.CompanyId, publicId, ActorFromToken(), cancellationToken));
+
+    public sealed record UpdateMasterDataBody(
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        [MaxLength(200, ErrorMessage = "El nombre admite como máximo 200 caracteres.")]
+        string Name);
+
     public sealed record CreateMasterDataBody(
         [Required(ErrorMessage = "El código es obligatorio.")]
         [MaxLength(50, ErrorMessage = "El código admite como máximo 50 caracteres.")]

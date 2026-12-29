@@ -1,5 +1,6 @@
 using Accounting.Domain;
 using Accounting.Domain.Enums;
+
 using Accounting.Models;
 using Accounting.Persistence;
 using Accounting.Services;
@@ -60,9 +61,51 @@ public sealed class AccountRepository : IAccountRepository
     public async Task<IReadOnlyList<Account>> FindManyByPublicIdAsync(long companyId, IReadOnlyCollection<Guid> publicIds, CancellationToken cancellationToken) =>
         await _context.Accounts.AsNoTracking().Where(a => a.CompanyId == companyId && publicIds.Contains(a.PublicId)).ToListAsync(cancellationToken);
 
+    public Task<Account?> FindForUpdateAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
+        _context.Accounts.FirstOrDefaultAsync(a => a.CompanyId == companyId && a.PublicId == publicId, cancellationToken);
+
+    public Task SaveAsync(CancellationToken cancellationToken) => _context.SaveChangesAsync(cancellationToken);
+
+    public Task<int> CountActiveChildrenAsync(long companyId, long accountId, CancellationToken cancellationToken) =>
+        _context.Accounts.CountAsync(
+            a => a.CompanyId == companyId && a.ParentAccountId == accountId && a.IsActive, cancellationToken);
+
+    public Task<int> CountDraftReferencesAsync(long companyId, long accountId, CancellationToken cancellationToken) =>
+        _context.JournalEntries
+            .Where(e => e.CompanyId == companyId && e.Status == JournalEntryStatus.Draft)
+            .SelectMany(e => e.Lines)
+            .CountAsync(l => l.AccountId == accountId, cancellationToken);
+
+    public async Task<bool> HasMovementsAsync(long companyId, long accountId, CancellationToken cancellationToken) =>
+        await _context.JournalEntries
+            .Where(e => e.CompanyId == companyId && e.Status != JournalEntryStatus.Voided)
+            .SelectMany(e => e.Lines)
+            .AnyAsync(l => l.AccountId == accountId, cancellationToken)
+        || await _context.OpeningBalances.AnyAsync(
+            o => o.CompanyId == companyId && o.AccountId == accountId && o.IsCurrent, cancellationToken);
+
+    public async Task<IReadOnlyList<long>> ListAncestorIdsAsync(long companyId, long accountId, CancellationToken cancellationToken)
+    {
+        var ancestors = new List<long>();
+        var currentId = accountId;
+        // Tope defensivo: un ciclo previo en datos no debe colgar la edición.
+        for (var depth = 0; depth < 64; depth++)
+        {
+            var parentId = await _context.Accounts.AsNoTracking()
+                .Where(a => a.CompanyId == companyId && a.Id == currentId)
+                .Select(a => a.ParentAccountId)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (parentId is null || ancestors.Contains(parentId.Value))
+                break;
+            ancestors.Add(parentId.Value);
+            currentId = parentId.Value;
+        }
+        return ancestors;
+    }
+
     public async Task<(IReadOnlyList<AccountListItem> Items, int TotalItems)> ListAsync(
         long companyId, long? parentAccountId, AccountNature? nature, AccountType? type, bool? isActive,
-        int page, int pageSize, CancellationToken cancellationToken)
+        string? searchPattern, int page, int pageSize, CancellationToken cancellationToken)
     {
         var query = _context.Accounts.AsNoTracking().Where(a => a.CompanyId == companyId);
 
@@ -74,6 +117,9 @@ public sealed class AccountRepository : IAccountRepository
             query = query.Where(a => a.Type == type.Value);
         if (isActive is not null)
             query = query.Where(a => a.IsActive == isActive.Value);
+        if (searchPattern is not null)
+            query = query.Where(a => EF.Functions.ILike(a.Code, searchPattern, "\\")
+                                     || EF.Functions.ILike(a.Name, searchPattern, "\\"));
 
         var totalItems = await query.CountAsync(cancellationToken);
         var items = await query

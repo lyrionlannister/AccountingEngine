@@ -59,7 +59,7 @@ describe('Miembros', () => {
     const fetchMock = mockApi([])
     renderAppAt('/miembros', 1)
     expect(screen.getByText(/Solo un administrador de la empresa/)).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Miembros' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Empresas y usuarios' })).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.some((c) => String(c[0]).endsWith('/memberships'))).toBe(false)
   })
 })
@@ -75,7 +75,6 @@ describe('Nueva empresa', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menú de usuario' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Nueva empresa' }))
     fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Filial' } })
-    fireEvent.change(screen.getByLabelText('País'), { target: { value: 'CO' } })
     fireEvent.click(screen.getByRole('button', { name: 'Crear empresa' }))
   }
   const created = { match: (u: string, m: string) => u.endsWith('/api/companies') && m === 'POST', status: 201, body: { publicId: 'c-2', name: 'Filial', countryCode: 'CO', isActive: true } }
@@ -84,7 +83,7 @@ describe('Nueva empresa', () => {
     const both = { ...me, memberships: [...me.memberships, { companyPublicId: 'c-2', companyName: 'Filial', role: 0 }] }
     const fetchMock = mockApi([created, { match: (u) => u.endsWith('/auth/me'), body: both }])
     open()
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Panel financiero' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Panel del día' })).toBeInTheDocument())
     expect(JSON.parse(sessionStorage.getItem('ae_session')!).activeCompanyPublicId).toBe('c-2')
     expect(postedBody(fetchMock, '/api/companies')).toEqual({ name: 'Filial', countryCode: 'CO', basedOnCompanyPublicId: 'c-acme' })
   })
@@ -94,5 +93,39 @@ describe('Nueva empresa', () => {
     open()
     expect(await screen.findByText(/No la crees de nuevo/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Crear empresa' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Datos de la empresa', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  })
+
+  it('un Admin renombra la empresa y el nombre nuevo queda en la sesión', async () => {
+    let companyName = 'Acme SA de CV'
+    const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/auth/me'))
+        return new Response(JSON.stringify({ ...me, memberships: [{ companyPublicId: 'c-acme', companyName, role: 0 }] }), { status: 200 })
+      if (url.endsWith('/companies/c-acme') && init?.method === 'PUT') {
+        companyName = JSON.parse(init.body as string).name
+        return new Response(JSON.stringify({ publicId: 'c-acme', name: companyName, countryCode: 'MX', baseCurrencyCode: 'MXN', isActive: true }), { status: 200 })
+      }
+      if (url.endsWith('/companies/c-acme'))
+        return new Response(JSON.stringify({ publicId: 'c-acme', name: companyName, countryCode: 'MX', baseCurrencyCode: 'MXN', isActive: true }), { status: 200 })
+      if (url.endsWith('/memberships')) return new Response(JSON.stringify(members), { status: 200 })
+      return new Response(JSON.stringify({ title: 'No encontrado' }), { status: 404 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderAppAt('/miembros')
+
+    const input = await screen.findByLabelText('Nombre de la empresa')
+    await waitFor(() => expect(input).toHaveValue('Acme SA de CV'))
+    fireEvent.change(input, { target: { value: 'Acme Colombia S.A.S.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar nombre' }))
+
+    await waitFor(() => expect(screen.getByText('Nombre de la empresa guardado.')).toBeInTheDocument())
+    const put = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === 'PUT')
+    expect(JSON.parse((put![1] as RequestInit).body as string)).toEqual({ name: 'Acme Colombia S.A.S.' })
   })
 })

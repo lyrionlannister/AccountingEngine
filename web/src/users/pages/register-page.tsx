@@ -6,7 +6,6 @@ import { Alert } from '../../ui/components/alert'
 import { Button } from '../../ui/components/button'
 import { Field } from '../../ui/components/field'
 import { Input } from '../../ui/components/input'
-import { Select } from '../../ui/components/select'
 import { ApiError, firstFieldError } from '../../lib/http'
 import { useAuth } from '../../auth/hooks/use-auth'
 import { TurnstileWidget } from '../components/turnstile-widget'
@@ -21,7 +20,8 @@ export const RegisterPage = () => {
   const [password, setPassword] = useState('')
   const [tenantName, setTenantName] = useState('')
   const [companyName, setCompanyName] = useState('')
-  const [countryCode, setCountryCode] = useState('MX')
+  // Versión Colombia: sin selector de país.
+  const countryCode = 'CO'
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
   const [loading, setLoading] = useState(false)
@@ -116,13 +116,6 @@ export const RegisterPage = () => {
             value={companyName}
             onChange={(e) => setCompanyName(e.target.value)}
           />
-        </Field>
-
-        <Field id="countryCode" label="País">
-          <Select id="countryCode" required value={countryCode} onChange={(e) => setCountryCode(e.target.value)}>
-            <option value="MX">México</option>
-            <option value="CO">Colombia</option>
-          </Select>
         </Field>
 
         {siteKey && <TurnstileWidget key={captchaAttempt} siteKey={siteKey} onToken={setCaptchaToken} />}

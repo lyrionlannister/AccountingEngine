@@ -97,6 +97,110 @@ public sealed class JournalEntryRepository : IJournalEntryRepository
         await transaction.CommitAsync(cancellationToken);
     }
 
+    public async Task AddDraftAsync(JournalEntry entry, CancellationToken cancellationToken)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        // El borrador bloquea el cierre de su período, así que nace solo en un período abierto y con el
+        // período bloqueado: el cierre o espera y ve el borrador, o cerró antes y aquí se rechaza.
+        await LockAndRequirePeriodOpenAsync(entry.CompanyId, entry.AccountingPeriodId, cancellationToken);
+
+        _context.JournalEntries.Add(entry);
+        await SaveChangesTranslatingConflictsAsync(entry, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task UpdateDraftAsync(
+        JournalEntry entry, IReadOnlyList<JournalEntryLine> removedLines, CancellationToken cancellationToken)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        await LockAndRequirePeriodOpenAsync(entry.CompanyId, entry.AccountingPeriodId, cancellationToken);
+        await LockAndRequireDraftAsync(entry, requireSamePeriod: false, cancellationToken);
+
+        // Las líneas retiradas se borran primero, en la misma transacción: las nuevas reutilizan los números
+        // de línea y el índice único (asiento, número) rechazaría el INSERT si el DELETE fuera después.
+        // Se desacoplan para que SaveChanges no intente borrarlas otra vez.
+        var removedLineIds = removedLines.Select(l => l.Id).ToList();
+        if (removedLineIds.Count > 0)
+        {
+            await _context.Set<JournalEntryLine>()
+                .Where(l => removedLineIds.Contains(l.Id))
+                .ExecuteDeleteAsync(cancellationToken);
+            foreach (var removedLine in removedLines)
+                _context.Entry(removedLine).State = EntityState.Detached;
+        }
+
+        await SaveChangesTranslatingConflictsAsync(entry, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task PostDraftAsync(JournalEntry entry, CancellationToken cancellationToken)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        await LockAndRequirePeriodOpenAsync(entry.CompanyId, entry.AccountingPeriodId, cancellationToken);
+        await LockAndRequireDraftAsync(entry, requireSamePeriod: true, cancellationToken);
+
+        await SaveChangesTranslatingConflictsAsync(entry, cancellationToken);
+        await RefreshBalancesAsync(entry, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task PostDraftWithAutomaticSequenceAsync(
+        JournalEntry entry, Action<long> onSequenceReserved, CancellationToken cancellationToken)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        await LockAndRequirePeriodOpenAsync(entry.CompanyId, entry.AccountingPeriodId, cancellationToken);
+        await LockAndRequireDraftAsync(entry, requireSamePeriod: true, cancellationToken);
+
+        var lastSequence = await VoucherSequence.LockAndGetLastAsync(_context, entry.CompanyId, entry.VoucherTypeId, cancellationToken);
+        onSequenceReserved(lastSequence + 1);
+
+        await SaveChangesTranslatingConflictsAsync(entry, cancellationToken);
+        await RefreshBalancesAsync(entry, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task<bool> VoidDraftAsync(JournalEntry entry, CancellationToken cancellationToken)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        var current = await LockEntryRowAsync(entry.CompanyId, entry.Id, cancellationToken);
+        if (current.Status == JournalEntryStatus.Voided)
+            return false;
+        if (current.Status != JournalEntryStatus.Draft)
+            throw new JournalEntryNotDraftException(current.Status);
+
+        await SaveChangesTranslatingConflictsAsync(entry, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    // Bloquea la fila del asiento y lee su estado real en la base (sin tracking: la instancia del servicio
+    // ya viene mutada). Así, dos operaciones simultáneas sobre el mismo borrador se serializan y la segunda
+    // ve el estado que dejó la primera en vez de pisarlo. También exige que el período no haya cambiado
+    // por otra edición concurrente, porque el período bloqueado es el que trae la instancia.
+    private async Task LockAndRequireDraftAsync(
+        JournalEntry entry, bool requireSamePeriod, CancellationToken cancellationToken)
+    {
+        var current = await LockEntryRowAsync(entry.CompanyId, entry.Id, cancellationToken);
+        if (current.Status != JournalEntryStatus.Draft)
+            throw new JournalEntryNotDraftException(current.Status);
+        // Al contabilizar, el período bloqueado debe ser el del borrador en la base: si otra edición lo movió
+        // de período, se rechaza y se reintenta sobre el estado nuevo. Al editar, moverlo es justo lo pedido.
+        if (requireSamePeriod && current.AccountingPeriodId != entry.AccountingPeriodId)
+            throw new JournalEntryNotDraftException(current.Status);
+    }
+
+    private async Task<JournalEntry> LockEntryRowAsync(long companyId, long entryId, CancellationToken cancellationToken) =>
+        await _context.JournalEntries
+            .FromSqlInterpolated($"SELECT * FROM asientos_contables WHERE id = {entryId} AND empresa_id = {companyId} FOR UPDATE")
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken)
+        ?? throw new InvalidOperationException($"Journal entry {entryId} not found.");
+
     // Los saldos de las cuentas tocadas se recalculan en la misma transacción del asiento, con el período ya
     // bloqueado: la balanza nunca queda atrás de los movimientos contabilizados. No se audita aparte: el
     // asiento ya quedó auditado.

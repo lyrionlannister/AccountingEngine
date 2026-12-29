@@ -36,6 +36,7 @@ builder.Services.AddSingleton<Api.RateLimiting.LoginAccountRateLimiter>();
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<TurnstileVerifier>();
 builder.Services.AddScoped<ISessionExpiryNotifier, SignalRSessionExpiryNotifier>();
+builder.Services.AddScoped<Accounting.Notifications.INotificationPushNotifier, SignalRNotificationPushNotifier>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -116,6 +117,29 @@ builder.Services.AddRateLimiter(options =>
         {
             Window = TimeSpan.FromMinutes(1),
             PermitLimit = 10,
+            QueueLimit = 0
+        }));
+
+    // Chat del agente: cada turno llama al proveedor de IA; 20/min por usuario.
+    options.AddPolicy("agent-chat", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.User.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)?.Value
+                      ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                      ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromMinutes(1),
+            PermitLimit = 20,
+            QueueLimit = 0
+        }));
+
+    // MCP externo: anónimo para la sesión, así que la partición es la IP.
+    // Encima va el límite por credencial en la puerta MCP.
+    options.AddPolicy("mcp", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromMinutes(1),
+            PermitLimit = 120,
             QueueLimit = 0
         }));
 

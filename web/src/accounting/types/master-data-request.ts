@@ -15,4 +15,10 @@ export type CreateAccountBody = {
   requiresParty: boolean
 }
 
+export type UpdateMasterDataBody = { name: string }
+
+export type UpdateVoucherTypeBody = UpdateMasterDataBody & { numberingMode: 'Automatic' | 'Manual' }
+
+export type UpdateAccountBody = Omit<CreateAccountBody, 'code'>
+
 export type CreateAccountingPeriodBody = { name: string; startDate: string; endDate: string }

@@ -41,23 +41,3 @@ export type BillingOverview = {
   plans: BillingPlan[]
   subscription: Subscription | null
 }
-
-export type CheckoutConfig = {
-  providerKey: string
-  environment: string
-  publicKey: string
-  acceptanceToken: string
-  acceptancePermalink: string
-  personalAuthToken: string
-  personalAuthPermalink: string
-}
-
-export type CheckoutResult = {
-  subscription: Subscription
-  paymentSourceStatus: string
-  threeDsStep: string | null
-  threeDsHtml: string | null
-  chargeAttempted: boolean
-  chargeStatus: string | null
-  message: string | null
-}

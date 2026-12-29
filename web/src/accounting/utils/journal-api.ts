@@ -1,12 +1,34 @@
 import { ApiError, getJson, postJson, putJson } from '../../lib/http'
 import type { Account } from '../types/account'
 import type { PeriodReopenRequestResult } from '../types/audit-trail'
-import type { JournalEntryWriteResult, PostJournalEntryBody, ReverseJournalEntryBody } from '../types/journal-entry-request'
+import type {
+  JournalEntryWriteResult,
+  PostJournalEntryBody,
+  PostJournalEntryDraftBody,
+  ReverseJournalEntryBody,
+  SaveJournalEntryDraftBody,
+} from '../types/journal-entry-request'
 import type { CloseFiscalYearBody, FiscalYearClosing } from '../types/fiscal-year-closing'
+import type { PeriodCloseChecklist } from '../types/period-close-checklist'
 import type { CorrectOpeningBody, CreateOpeningBody, OpeningBalance } from '../types/opening'
 
 export const postJournalEntry = (companyPublicId: string, body: PostJournalEntryBody) =>
   postJson<JournalEntryWriteResult>(`/companies/${companyPublicId}/journal-entries`, body)
+
+export const createJournalEntryDraft = (companyPublicId: string, body: SaveJournalEntryDraftBody) =>
+  postJson<JournalEntryWriteResult>(`/companies/${companyPublicId}/journal-entries/drafts`, body)
+
+export const updateJournalEntryDraft = (companyPublicId: string, entryPublicId: string, body: SaveJournalEntryDraftBody) =>
+  putJson<JournalEntryWriteResult>(`/companies/${companyPublicId}/journal-entries/drafts/${entryPublicId}`, body)
+
+export const postJournalEntryDraft = (
+  companyPublicId: string,
+  entryPublicId: string,
+  body: PostJournalEntryDraftBody = {},
+) => postJson<JournalEntryWriteResult>(`/companies/${companyPublicId}/journal-entries/${entryPublicId}/post`, body)
+
+export const voidJournalEntryDraft = (companyPublicId: string, entryPublicId: string) =>
+  postJson<JournalEntryWriteResult>(`/companies/${companyPublicId}/journal-entries/${entryPublicId}/void`)
 
 export const reverseJournalEntry = (
   companyPublicId: string,
@@ -16,6 +38,10 @@ export const reverseJournalEntry = (
 
 export const closeAccountingPeriod = (companyPublicId: string, periodPublicId: string) =>
   postJson(`/companies/${companyPublicId}/accounting-periods/${periodPublicId}/closure`)
+
+/** Checklist guiado previo al cierre: bloqueantes (las reglas del cierre) y avisos por resolver. */
+export const getPeriodCloseChecklist = (companyPublicId: string, periodPublicId: string) =>
+  getJson<PeriodCloseChecklist>(`/companies/${companyPublicId}/accounting-periods/${periodPublicId}/close-checklist`)
 
 export const postOpening = (companyPublicId: string, body: CreateOpeningBody) =>
   postJson<OpeningBalance[]>(`/companies/${companyPublicId}/opening-balances`, body)

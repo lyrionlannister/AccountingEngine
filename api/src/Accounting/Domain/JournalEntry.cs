@@ -66,6 +66,37 @@ public sealed class JournalEntry
         _lines.Add(JournalEntryLine.Create(_lines.Count + 1, accountId, costCenterId, partyId, currencyId, debitAmount, creditAmount, description));
     }
 
+    /// <summary>
+    /// Reemplaza la cabecera de un borrador y vacía sus líneas para que el servicio agregue las nuevas con
+    /// <see cref="AddLine"/>. Devuelve las líneas retiradas: la persistencia debe borrarlas explícitamente,
+    /// porque la relación es obligatoria y no hay borrado en cascada. Un asiento contabilizado o anulado
+    /// no se edita: se corrige con una reversa o un asiento nuevo.
+    /// </summary>
+    public IReadOnlyList<JournalEntryLine> ReplaceDraftContent(
+        long voucherTypeId,
+        long accountingPeriodId,
+        DateOnly entryDate,
+        string description,
+        string? sourceModule = null,
+        string? sourceReference = null)
+    {
+        if (Status != JournalEntryStatus.Draft)
+            throw new InvalidOperationException("Only a draft entry can be edited.");
+        if (string.IsNullOrWhiteSpace(description))
+            throw new ArgumentException("Description is required.", nameof(description));
+
+        VoucherTypeId = voucherTypeId;
+        AccountingPeriodId = accountingPeriodId;
+        EntryDate = entryDate;
+        Description = description;
+        SourceModule = sourceModule;
+        SourceReference = sourceReference;
+
+        var removedLines = _lines.ToList();
+        _lines.Clear();
+        return removedLines;
+    }
+
     public void AssignSequenceNumber(long sequenceNumber)
     {
         if (Status != JournalEntryStatus.Draft)
@@ -83,7 +114,7 @@ public sealed class JournalEntry
         if (string.IsNullOrWhiteSpace(postedBy))
             throw new ArgumentException("PostedBy is required.", nameof(postedBy));
         if (_lines.Count < 2)
-            throw new InvalidOperationException("A journal entry needs at least two lines.");
+            throw new JournalEntryTooFewLinesException();
         // Una reversa es el espejo exacto de un asiento ya contabilizado, así que el dominio no le exige una sola
         // moneda; el servicio sí exige que sea la moneda base de la empresa. Igual debe cuadrar.
         if (ReversalOfEntryId is null && _lines.Select(l => l.CurrencyId).Distinct().Count() > 1)

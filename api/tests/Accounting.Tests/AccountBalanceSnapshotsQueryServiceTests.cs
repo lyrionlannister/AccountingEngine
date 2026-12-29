@@ -7,7 +7,7 @@ public class AccountBalanceSnapshotsQueryServiceTests
     [Fact]
     public async Task GetSnapshotAsync_WhenNotFound_ReturnsZeroWithNullCalculatedAt()
     {
-        var service = new AccountBalanceSnapshotsQueryService(new FakeAccountBalanceSnapshotRepository(), new FakeCurrentCompanyContext());
+        var service = new AccountBalanceSnapshotsQueryService(new FakeAccountBalanceSnapshotRepository(), new FakeAccountingPeriodRepository(), new FakeAccountRepository(), new FakeCurrentCompanyContext());
 
         var dto = await service.GetSnapshotAsync(companyId: 1, periodId: 1, accountId: 1, CancellationToken.None);
 
@@ -21,7 +21,7 @@ public class AccountBalanceSnapshotsQueryServiceTests
     {
         var snapshots = new FakeAccountBalanceSnapshotRepository();
         snapshots.OpeningNets[7] = -80m;
-        var service = new AccountBalanceSnapshotsQueryService(snapshots, new FakeCurrentCompanyContext());
+        var service = new AccountBalanceSnapshotsQueryService(snapshots, new FakeAccountingPeriodRepository(), new FakeAccountRepository(), new FakeCurrentCompanyContext());
 
         var dto = await service.GetSnapshotAsync(companyId: 1, periodId: 1, accountId: 7, CancellationToken.None);
 

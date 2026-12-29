@@ -42,7 +42,7 @@ export const InvoicingPage = () => {
   return (
     <div className="grid content-start gap-5">
       <PageTitle
-        section="Ventas"
+        section="Operación"
         title="Facturación electrónica"
         description="Facturas de venta validadas por la DIAN."
         actions={

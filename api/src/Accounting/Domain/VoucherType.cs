@@ -33,6 +33,18 @@ public sealed class VoucherType
         };
     }
 
+    /// <summary>
+    /// Edita nombre y modo de numeración. El código no cambia. Cambiar la numeración con comprobantes ya
+    /// registrados lo bloquea el servicio: la secuencia perdería sentido.
+    /// </summary>
+    public void Update(string name, VoucherNumberingMode numberingMode)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Name is required.", nameof(name));
+        Name = name.Trim();
+        NumberingMode = numberingMode;
+    }
+
     public void Deactivate() => IsActive = false;
 
     public void Activate() => IsActive = true;

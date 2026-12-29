@@ -73,6 +73,39 @@ internal sealed class FakeJournalEntryRepository : IJournalEntryRepository
         Entries.Add(entry);
         return Task.CompletedTask;
     }
+
+    public Task AddDraftAsync(JournalEntry entry, CancellationToken cancellationToken)
+    {
+        Entries.Add(entry);
+        return Task.CompletedTask;
+    }
+
+    public List<JournalEntryLine> LastRemovedDraftLines { get; private set; } = new();
+
+    public Task UpdateDraftAsync(
+        JournalEntry entry, IReadOnlyList<JournalEntryLine> removedLines, CancellationToken cancellationToken)
+    {
+        LastRemovedDraftLines = removedLines.ToList();
+        return Task.CompletedTask;
+    }
+
+    public Task PostDraftAsync(JournalEntry entry, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task PostDraftWithAutomaticSequenceAsync(
+        JournalEntry entry, Action<long> onSequenceReserved, CancellationToken cancellationToken)
+    {
+        var next = Entries
+            .Where(e => e.CompanyId == entry.CompanyId && e.VoucherTypeId == entry.VoucherTypeId && e.Id != entry.Id)
+            .Select(e => e.SequenceNumber ?? 0)
+            .DefaultIfEmpty(0)
+            .Max() + 1;
+
+        onSequenceReserved(next);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> VoidDraftAsync(JournalEntry entry, CancellationToken cancellationToken) =>
+        Task.FromResult(true);
 }
 
 internal sealed class FakeAccountingPeriodRepository : IAccountingPeriodRepository
@@ -131,6 +164,19 @@ internal sealed class FakeAccountingPeriodRepository : IAccountingPeriodReposito
 internal sealed class FakeVoucherTypeRepository : IVoucherTypeRepository
 {
     public List<VoucherType> VoucherTypes { get; } = new();
+    public int DraftEntries { get; set; }
+    public bool HasEntries { get; set; }
+
+    public Task<VoucherType?> FindForUpdateAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
+        Task.FromResult(VoucherTypes.FirstOrDefault(v => v.CompanyId == companyId && v.PublicId == publicId));
+
+    public Task SaveAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task<int> CountDraftEntriesAsync(long companyId, long voucherTypeId, CancellationToken cancellationToken) =>
+        Task.FromResult(DraftEntries);
+
+    public Task<bool> HasEntriesAsync(long companyId, long voucherTypeId, CancellationToken cancellationToken) =>
+        Task.FromResult(HasEntries);
 
     public Task AddAsync(VoucherType entity, CancellationToken cancellationToken)
     {
@@ -158,6 +204,34 @@ internal sealed class FakeVoucherTypeRepository : IVoucherTypeRepository
 internal sealed class FakeAccountRepository : IAccountRepository
 {
     public List<Account> Accounts { get; } = new();
+    public int DraftReferences { get; set; }
+    public bool HasMovements { get; set; }
+
+    public Task<Account?> FindForUpdateAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
+        Task.FromResult(Accounts.FirstOrDefault(a => a.CompanyId == companyId && a.PublicId == publicId));
+
+    public Task SaveAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task<int> CountActiveChildrenAsync(long companyId, long accountId, CancellationToken cancellationToken) =>
+        Task.FromResult(Accounts.Count(a => a.CompanyId == companyId && a.ParentAccountId == accountId && a.IsActive));
+
+    public Task<int> CountDraftReferencesAsync(long companyId, long accountId, CancellationToken cancellationToken) =>
+        Task.FromResult(DraftReferences);
+
+    public Task<bool> HasMovementsAsync(long companyId, long accountId, CancellationToken cancellationToken) =>
+        Task.FromResult(HasMovements);
+
+    public Task<IReadOnlyList<long>> ListAncestorIdsAsync(long companyId, long accountId, CancellationToken cancellationToken)
+    {
+        var ancestors = new List<long>();
+        var current = Accounts.FirstOrDefault(a => a.CompanyId == companyId && a.Id == accountId);
+        while (current?.ParentAccountId is { } parentId && !ancestors.Contains(parentId))
+        {
+            ancestors.Add(parentId);
+            current = Accounts.FirstOrDefault(a => a.CompanyId == companyId && a.Id == parentId);
+        }
+        return Task.FromResult<IReadOnlyList<long>>(ancestors);
+    }
 
     public Task AddAsync(Account account, CancellationToken cancellationToken)
     {
@@ -196,7 +270,7 @@ internal sealed class FakeAccountRepository : IAccountRepository
 
     public Task<(IReadOnlyList<AccountListItem> Items, int TotalItems)> ListAsync(
         long companyId, long? parentAccountId, AccountNature? nature, AccountType? type, bool? isActive,
-        int page, int pageSize, CancellationToken cancellationToken)
+        string? searchPattern, int page, int pageSize, CancellationToken cancellationToken)
     {
         var filtered = Accounts
             .Where(a => a.CompanyId == companyId)
@@ -204,6 +278,7 @@ internal sealed class FakeAccountRepository : IAccountRepository
             .Where(a => nature == null || a.Nature == nature.Value)
             .Where(a => type == null || a.Type == type.Value)
             .Where(a => isActive == null || a.IsActive == isActive.Value)
+            .Where(a => FakeSearchPattern.Matches(searchPattern, a.Code, a.Name))
             .OrderBy(a => a.Code)
             .ToList();
         var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize)
@@ -219,6 +294,15 @@ internal sealed class FakeAccountRepository : IAccountRepository
 internal sealed class FakeCostCenterRepository : ICostCenterRepository
 {
     public List<CostCenter> CostCenters { get; } = new();
+    public int DraftReferences { get; set; }
+
+    public Task<CostCenter?> FindForUpdateAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
+        Task.FromResult(CostCenters.FirstOrDefault(x => x.CompanyId == companyId && x.PublicId == publicId));
+
+    public Task SaveAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task<int> CountDraftReferencesAsync(long companyId, long id, CancellationToken cancellationToken) =>
+        Task.FromResult(DraftReferences);
 
     public Task AddAsync(CostCenter entity, CancellationToken cancellationToken)
     {
@@ -251,9 +335,22 @@ internal sealed class FakeCostCenterRepository : ICostCenterRepository
 internal sealed class FakePartyRepository : IPartyRepository
 {
     public List<Party> Parties { get; } = new();
+    public int DraftReferences { get; set; }
+
+    public Task<Party?> FindForUpdateAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
+        Task.FromResult(Parties.FirstOrDefault(x => x.CompanyId == companyId && x.PublicId == publicId));
+
+    public Task SaveAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task<int> CountDraftReferencesAsync(long companyId, long id, CancellationToken cancellationToken) =>
+        Task.FromResult(DraftReferences);
 
     public Task AddAsync(Party entity, CancellationToken cancellationToken)
     {
+        // Espeja el índice único (empresa, código) de la BD y su traducción a
+        // MasterDataCodeAlreadyExistsException en el repositorio real.
+        if (Parties.Any(p => p.CompanyId == entity.CompanyId && p.Code == entity.Code))
+            throw new MasterDataCodeAlreadyExistsException(MasterDataKind.Party, entity.Code);
         Parties.Add(entity);
         return Task.CompletedTask;
     }
@@ -270,10 +367,11 @@ internal sealed class FakePartyRepository : IPartyRepository
             Parties.Where(p => p.CompanyId == companyId && publicIds.Contains(p.PublicId)).ToList());
 
     public Task<(IReadOnlyList<Party> Items, int TotalItems)> ListAsync(
-        long companyId, bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
+        long companyId, bool? isActive, string? searchPattern, int page, int pageSize, CancellationToken cancellationToken)
     {
         var filtered = Parties
             .Where(p => p.CompanyId == companyId && (isActive == null || p.IsActive == isActive.Value))
+            .Where(p => FakeSearchPattern.Matches(searchPattern, p.Code, p.Name))
             .OrderBy(p => p.Code).ToList();
         var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
         return Task.FromResult<(IReadOnlyList<Party>, int)>((paged, filtered.Count));
@@ -358,6 +456,8 @@ internal sealed class FakeAccountBalanceSnapshotRepository : IAccountBalanceSnap
     public List<AccountBalanceSnapshot> Snapshots { get; } = new();
     public (decimal DebitTotal, decimal CreditTotal) NextSum { get; set; }
     public Dictionary<long, decimal> OpeningNets { get; } = new();
+    public IReadOnlyList<TrialBalanceLine> TrialBalanceItems { get; set; } = [];
+    public TrialBalanceTotals TrialBalanceTotals { get; set; } = new(0m, 0m, 0m, 0m);
 
     public Task<IReadOnlyDictionary<long, decimal>> GetOpeningNetsAsync(
         long companyId, long accountingPeriodId, IReadOnlyCollection<long> accountIds, CancellationToken cancellationToken) =>
@@ -368,11 +468,12 @@ internal sealed class FakeAccountBalanceSnapshotRepository : IAccountBalanceSnap
         Task.FromResult(Snapshots.FirstOrDefault(s => s.CompanyId == companyId && s.AccountingPeriodId == accountingPeriodId && s.AccountId == accountId));
 
     public Task<TrialBalanceTotals> GetTrialBalanceTotalsAsync(long companyId, long accountingPeriodId, CancellationToken cancellationToken) =>
-        Task.FromResult(new TrialBalanceTotals(0m, 0m, 0m, 0m));
+        Task.FromResult(TrialBalanceTotals);
 
     public Task<(IReadOnlyList<TrialBalanceLine> Items, int TotalItems)> ListTrialBalanceAsync(
         long companyId, long accountingPeriodId, int page, int pageSize, CancellationToken cancellationToken) =>
-        Task.FromResult<(IReadOnlyList<TrialBalanceLine>, int)>((Array.Empty<TrialBalanceLine>(), 0));
+        Task.FromResult<(IReadOnlyList<TrialBalanceLine>, int)>(
+            (TrialBalanceItems.Skip((page - 1) * pageSize).Take(pageSize).ToList(), TrialBalanceItems.Count));
 
     public Task<AccountBalanceSnapshot> RecalculateAsync(
         long companyId, long accountingPeriodId, long accountId, Action<AccountBalanceSnapshot> onRecalculated, CancellationToken cancellationToken)
@@ -468,4 +569,71 @@ internal sealed class FakeFiscalYearClosingRepository : IFiscalYearClosingReposi
 
     public Task<int?> FindClosedYearAsync(long companyId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
         Task.FromResult(ClosedYears.Where(y => y >= from.Year && y <= to.Year).Order().Select(y => (int?)y).FirstOrDefault());
+}
+
+internal sealed class FakeAccountLedgerRepository : IAccountLedgerRepository
+{
+    public AccountLedgerData NextData { get; set; } = new([], 0, 0m, 0m, 0m, 0m);
+    public (long CompanyId, long AccountId, DateOnly? From, DateOnly? To, int Page, int PageSize)? LastCall { get; private set; }
+
+    public Task<AccountLedgerData> GetAsync(
+        long companyId, long accountId, DateOnly? from, DateOnly? to, int page, int pageSize,
+        CancellationToken cancellationToken)
+    {
+        LastCall = (companyId, accountId, from, to, page, pageSize);
+        return Task.FromResult(NextData);
+    }
+}
+
+internal sealed class FakeDashboardRepository : IDashboardRepository
+{
+    public DashboardData NextData { get; set; } = new([], [], [], 0, 0, 0, 0, 0, 0, 0, [], []);
+    public (long CompanyId, long UserId, DateOnly Today, DateTimeOffset NowUtc,
+        DateTimeOffset DayStartUtc, DateTimeOffset DayEndUtc, DateOnly FlowFrom)? LastCall { get; private set; }
+
+    public Task<DashboardData> GetAsync(
+        long companyId, long userId, DateOnly today, DateTimeOffset nowUtc,
+        DateTimeOffset dayStartUtc, DateTimeOffset dayEndUtc, DateOnly flowFrom,
+        CancellationToken cancellationToken)
+    {
+        LastCall = (companyId, userId, today, nowUtc, dayStartUtc, dayEndUtc, flowFrom);
+        return Task.FromResult(NextData);
+    }
+}
+
+internal sealed class FakeGlobalSearchRepository : IGlobalSearchRepository
+{
+    public GlobalSearchData NextData { get; set; } = new([], [], [], []);
+    public (long CompanyId, string Pattern, int LimitPerGroup)? LastCall { get; private set; }
+    public int CallCount { get; private set; }
+
+    public Task<GlobalSearchData> SearchAsync(
+        long companyId, string pattern, int limitPerGroup, CancellationToken cancellationToken)
+    {
+        CallCount++;
+        LastCall = (companyId, pattern, limitPerGroup);
+        return Task.FromResult(NextData);
+    }
+}
+
+
+internal sealed class FakePeriodCloseChecklistRepository : IPeriodCloseChecklistRepository
+{
+    public PeriodCloseChecklistData Data { get; set; } = new([], 0, 0, 0, 0, 0, 0);
+
+    public Task<PeriodCloseChecklistData> GetAsync(
+        long companyId, long accountingPeriodId, DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken) =>
+        Task.FromResult(Data);
+}
+
+/// <summary>Desescapa el patrón ILIKE (%texto% con \\% y \\_ literales) para filtrar los fakes en memoria.</summary>
+internal static class FakeSearchPattern
+{
+    public static bool Matches(string? pattern, params string[] fields)
+    {
+        if (pattern is null)
+            return true;
+        var text = pattern.Trim('%').Replace("\\\\", "\u0001").Replace("\\%", "%").Replace("\\_", "_").Replace("\u0001", "\\");
+        return fields.Any(f => f.Contains(text, StringComparison.OrdinalIgnoreCase));
+    }
 }

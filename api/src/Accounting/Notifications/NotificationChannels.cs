@@ -15,11 +15,40 @@ public interface INotificationChannel
     Task<bool> SendAsync(UserNotification notification, CancellationToken ct);
 }
 
-public sealed class InAppNotificationChannel(IUserNotificationRepository notifications) : INotificationChannel
+/// <summary>
+/// Aviso en vivo de que nació una notificación, para que la campana se refresque sin esperar el sondeo.
+/// Lo implementa la capa de API sobre el hub de sesiones existente (grupo por usuario); Accounting no
+/// conoce SignalR. El aviso lleva solo el id: el cliente vuelve a leer la lista por el API, así ninguna
+/// notificación de otra empresa se pinta en la activa. Si el empuje falla, la notificación ya quedó
+/// guardada y el sondeo de la campana la recoge igual.
+/// </summary>
+public interface INotificationPushNotifier
+{
+    Task NotifyCreatedAsync(UserNotification notification, CancellationToken ct);
+}
+
+public sealed class InAppNotificationChannel(
+    IUserNotificationRepository notifications, INotificationPushNotifier? push = null) : INotificationChannel
 {
     public string Key => "in-app";
-    public Task<bool> SendAsync(UserNotification notification, CancellationToken ct) =>
-        notifications.AddIfNewAsync(notification, ct);
+
+    public async Task<bool> SendAsync(UserNotification notification, CancellationToken ct)
+    {
+        var created = await notifications.AddIfNewAsync(notification, ct);
+        if (created && push is not null)
+        {
+            try
+            {
+                await push.NotifyCreatedAsync(notification, ct);
+            }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                // El empuje es un atajo, no la entrega: la notificación ya está guardada y la campana
+                // la recoge en su sondeo. Un hub caído no debe tumbar el despacho ni el aviso al asignado.
+            }
+        }
+        return created;
+    }
 }
 
 /// <summary>Eventos del sistema que avisan a los Admin de la empresa, una sola vez por evento.</summary>

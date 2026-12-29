@@ -3,10 +3,9 @@ import { SidebarContext } from '../hooks/use-sidebar'
 import type { SidebarProviderProps } from '../props/sidebar-provider-props'
 
 export const SidebarProvider = ({ children }: SidebarProviderProps) => {
-  const [isExpanded, setIsExpanded] = useState(false)
+  const [isExpanded, setIsExpanded] = useState(true)
   const [isMobileOpen, setIsMobileOpen] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
-  const [isHovered, setIsHovered] = useState(false)
 
   useEffect(() => {
     const handleResize = () => {
@@ -29,11 +28,9 @@ export const SidebarProvider = ({ children }: SidebarProviderProps) => {
       value={{
         isExpanded: isMobile ? false : isExpanded,
         isMobileOpen,
-        isHovered,
         toggleSidebar,
         toggleMobileSidebar,
         closeMobileSidebar,
-        setIsHovered,
       }}
     >
       {children}

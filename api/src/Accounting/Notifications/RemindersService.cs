@@ -33,12 +33,18 @@ public sealed class RemindersService(
 {
     private readonly NotificationOptions _options = options.Value;
 
-    public async Task<ReminderDto> CreateAsync(ReminderInput input, CancellationToken ct)
+    /// <summary>
+    /// Crea el recordatorio. El origen es pantalla por defecto; el agente lo
+    /// crea solo tras aprobación humana de su tarjeta y queda marcado
+    /// <see cref="ReminderSource.Agent"/> para auditar de dónde nació.
+    /// </summary>
+    public async Task<ReminderDto> CreateAsync(
+        ReminderInput input, CancellationToken ct, ReminderSource source = ReminderSource.Screen)
     {
         var assigned = await ValidateAssigneeAsync(input.AssignedUserPublicId, ct);
         var reminder = Reminder.Create(currentCompany.CompanyId, currentCompany.UserId, assigned,
             input.Title, input.Detail, input.DueAtUtc, input.TimeZoneId, ParseRecurrence(input.Recurrence),
-            input.Urgent, ReminderSource.Screen, DateTimeOffset.UtcNow);
+            input.Urgent, source, DateTimeOffset.UtcNow);
         await reminders.AddAsync(reminder, ct);
         if (assigned is { } assignee && assignee != currentCompany.UserId)
             await NotifyAssigneeAsync(reminder, assignee, ct);

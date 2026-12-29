@@ -27,7 +27,7 @@ export const AccountPage = () => {
 
   return (
     <div className="grid content-start gap-5">
-      <PageTitle section="Cuenta" title="Mi cuenta" description="Vale para todas tus empresas." />
+      <PageTitle section="Cuenta" title="Ajustes" description="Vale para todas tus empresas." />
       <div role="status" className="empty:-mb-5">{message && <Alert tone="success">{message}</Alert>}</div>
       <QueryBoundary loading={loading && !data} error={error} onRetry={reload}>
         {data && (

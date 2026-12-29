@@ -61,6 +61,19 @@ services:
       Invoicing__Innoval__ApiKey: ${INNOVAL_API_KEY:-}
       Invoicing__Innoval__WebhookSecret: ${INNOVAL_WEBHOOK_SECRET:-}
       Invoicing__CredentialEncryptionKey: ${INVOICING_CREDENTIAL_ENCRYPTION_KEY:-}
+      Ai__Provider: ${AI_PROVIDER:-}
+      Ai__TimeoutSeconds: ${AI_TIMEOUT_SECONDS:-60}
+      Ai__OpenAi__ApiKey: ${OPENAI_API_KEY:-}
+      Ai__OpenAi__Model: ${OPENAI_MODEL:-}
+      Ai__Anthropic__ApiKey: ${ANTHROPIC_API_KEY:-}
+      Ai__Anthropic__Model: ${ANTHROPIC_MODEL:-}
+      Ai__Chat__MonthlyTokenLimit: ${AI_CHAT_MONTHLY_TOKEN_LIMIT:-1000000}
+      Ai__Chat__ConversationTokenLimit: ${AI_CHAT_CONVERSATION_TOKEN_LIMIT:-100000}
+      Ai__Chat__MaxIterationsPerTurn: ${AI_CHAT_MAX_ITERATIONS:-6}
+      Ai__Proposals__ExpiryHours: ${AI_PROPOSALS_EXPIRY_HOURS:-72}
+      Ai__Mcp__Enabled: ${AI_MCP_ENABLED:-false}
+      Ai__Mcp__RequestsPerMinutePerCredential: ${AI_MCP_REQUESTS_PER_MINUTE:-60}
+      Ai__Proposals__ClaimStaleMinutes: ${AI_PROPOSALS_CLAIM_STALE_MINUTES:-10}
       PlatformAdmin__Email: ${PLATFORM_ADMIN_EMAIL}
       PlatformAdmin__Password: ${PLATFORM_ADMIN_PASSWORD}
     depends_on:

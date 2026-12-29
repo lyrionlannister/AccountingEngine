@@ -4,6 +4,7 @@
     <Compile Remove="Domain\**" />
     <ProjectReference Include="Domain\Accounting.Domain.csproj" />
     <ProjectReference Include="..\Shared\Shared.csproj" />
+    <InternalsVisibleTo Include="Accounting.Tests" />
   </ItemGroup>
 
   <ItemGroup>

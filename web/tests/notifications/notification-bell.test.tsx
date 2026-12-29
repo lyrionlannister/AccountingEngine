@@ -30,3 +30,27 @@ describe('Campana de notificaciones', () => {
     expect(polls()).toBe(idle + 1)
   })
 })
+
+describe('Campana en vivo', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  })
+
+  it('al aviso del hub vuelve a leer el contador sin esperar el sondeo', async () => {
+    let count = 1
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url.endsWith('/unread-count')) return new Response(JSON.stringify({ count }), { status: 200 })
+      if (url.includes('/notifications')) return new Response(JSON.stringify([]), { status: 200 })
+      return new Response(JSON.stringify({ title: 'No encontrado' }), { status: 404 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderAppAt('/cuenta')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Notificaciones, 1 sin leer' })).toBeInTheDocument())
+
+    count = 4
+    act(() => window.dispatchEvent(new Event('esquadra:notification-created')))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Notificaciones, 4 sin leer' })).toBeInTheDocument())
+  })
+})

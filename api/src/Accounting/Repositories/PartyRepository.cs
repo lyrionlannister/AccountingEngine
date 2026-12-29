@@ -1,4 +1,5 @@
 using Accounting.Domain;
+using Accounting.Domain.Enums;
 using Accounting.Persistence;
 using Accounting.Services;
 using Microsoft.EntityFrameworkCore;
@@ -25,12 +26,26 @@ public sealed class PartyRepository : IPartyRepository
     public async Task<IReadOnlyList<Party>> FindManyByPublicIdAsync(long companyId, IReadOnlyCollection<Guid> publicIds, CancellationToken cancellationToken) =>
         await _context.Parties.AsNoTracking().Where(p => p.CompanyId == companyId && publicIds.Contains(p.PublicId)).ToListAsync(cancellationToken);
 
+    public Task<Party?> FindForUpdateAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
+        _context.Parties.FirstOrDefaultAsync(p => p.CompanyId == companyId && p.PublicId == publicId, cancellationToken);
+
+    public Task SaveAsync(CancellationToken cancellationToken) => _context.SaveChangesAsync(cancellationToken);
+
+    public Task<int> CountDraftReferencesAsync(long companyId, long id, CancellationToken cancellationToken) =>
+        _context.JournalEntries
+            .Where(e => e.CompanyId == companyId && e.Status == JournalEntryStatus.Draft)
+            .SelectMany(e => e.Lines)
+            .CountAsync(l => l.PartyId == id, cancellationToken);
+
     public async Task<(IReadOnlyList<Party> Items, int TotalItems)> ListAsync(
-        long companyId, bool? isActive, int page, int pageSize, CancellationToken cancellationToken)
+        long companyId, bool? isActive, string? searchPattern, int page, int pageSize, CancellationToken cancellationToken)
     {
         var query = _context.Parties.AsNoTracking().Where(p => p.CompanyId == companyId);
         if (isActive is not null)
             query = query.Where(p => p.IsActive == isActive.Value);
+        if (searchPattern is not null)
+            query = query.Where(p => EF.Functions.ILike(p.Code, searchPattern, "\\")
+                                     || EF.Functions.ILike(p.Name, searchPattern, "\\"));
 
         var totalItems = await query.CountAsync(cancellationToken);
         var items = await query.OrderBy(p => p.Code).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);

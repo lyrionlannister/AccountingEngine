@@ -8,7 +8,6 @@ import { Button } from '../../ui/components/button'
 import { Dialog } from '../../ui/components/dialog'
 import { Field } from '../../ui/components/field'
 import { Input } from '../../ui/components/input'
-import { Select } from '../../ui/components/select'
 import type { CreateCompanyDialogProps } from '../props/create-company-dialog-props'
 import type { Company } from '../types/company'
 import { createCompany } from '../utils/companies-api'
@@ -19,7 +18,8 @@ export const CreateCompanyDialog = ({ basedOnCompanyPublicId, onClose }: CreateC
   const navigate = useNavigate()
   const { submitting, error, fieldError, run } = useSubmit()
   const [name, setName] = useState('')
-  const [countryCode, setCountryCode] = useState('')
+  // Versión Colombia: sin selector de país.
+  const countryCode = 'CO'
   // Creada pero sin poder abrirla: el formulario desaparece para que reintentar no cree otra.
   const [unopened, setUnopened] = useState<Company | null>(null)
 
@@ -32,7 +32,7 @@ export const CreateCompanyDialog = ({ basedOnCompanyPublicId, onClose }: CreateC
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!name.trim() || !countryCode || submitting) return
+    if (!name.trim() || submitting) return
     const created = await run(() => createCompany({ name: name.trim(), countryCode, basedOnCompanyPublicId }))
     if (created) await enter(created)
   }
@@ -62,11 +62,11 @@ export const CreateCompanyDialog = ({ basedOnCompanyPublicId, onClose }: CreateC
       open
       onClose={onClose}
       title="Nueva empresa"
-      description="Se crea en tu mismo grupo empresarial, con el catálogo de cuentas de su país. Quedas como administrador."
+      description="Se crea en tu mismo grupo empresarial, en Colombia y con el PUC. Quedas como administrador."
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
-          <Button variant="primary" type="submit" form="company-form" loading={submitting} disabled={!name.trim() || !countryCode}>
+          <Button variant="primary" type="submit" form="company-form" loading={submitting} disabled={!name.trim()}>
             Crear empresa
           </Button>
         </>
@@ -76,13 +76,6 @@ export const CreateCompanyDialog = ({ basedOnCompanyPublicId, onClose }: CreateC
         {error && <Alert tone="error">{error}</Alert>}
         <Field id="company-name" label="Nombre" tone={fieldError('name') ? 'error' : 'default'} help={fieldError('name')}>
           <Input id="company-name" maxLength={200} invalid={Boolean(fieldError('name'))} value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field id="company-country" label="País" help="Define la moneda y el catálogo de cuentas. No se puede cambiar después.">
-          <Select id="company-country" value={countryCode} onChange={(e) => setCountryCode(e.target.value)}>
-            <option value="">Elige un país</option>
-            <option value="CO">Colombia</option>
-            <option value="MX">México</option>
-          </Select>
         </Field>
       </form>
     </Dialog>

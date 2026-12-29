@@ -53,7 +53,36 @@ public class JournalEntryTests
         var entry = JournalEntry.Create(1, 1, 1, new DateOnly(2026, 10, 23), "Asiento incompleto");
         entry.AddLine(1, null, null, 1, debitAmount: 100m, creditAmount: 0m);
 
-        Assert.Throws<InvalidOperationException>(() => entry.Post(DateTimeOffset.UtcNow, "user-1"));
+        Assert.Throws<JournalEntryTooFewLinesException>(() => entry.Post(DateTimeOffset.UtcNow, "user-1"));
+    }
+
+    [Fact]
+    public void ReplaceDraftContent_WhenDraft_ReplacesHeaderAndReturnsRemovedLines()
+    {
+        var entry = CreateBalancedDraft();
+
+        var removed = entry.ReplaceDraftContent(2, 3, new DateOnly(2026, 10, 24), "Venta corregida", "Manual", "REF-9");
+
+        Assert.Equal(2, removed.Count);
+        Assert.Empty(entry.Lines);
+        Assert.Equal(2, entry.VoucherTypeId);
+        Assert.Equal(3, entry.AccountingPeriodId);
+        Assert.Equal(new DateOnly(2026, 10, 24), entry.EntryDate);
+        Assert.Equal("Venta corregida", entry.Description);
+        Assert.Equal("REF-9", entry.SourceReference);
+
+        entry.AddLine(1, null, null, 1, debitAmount: 10m, creditAmount: 0m);
+        Assert.Equal(1, entry.Lines[0].LineNumber);
+    }
+
+    [Fact]
+    public void ReplaceDraftContent_WhenPosted_Throws()
+    {
+        var entry = CreateBalancedDraft();
+        entry.Post(DateTimeOffset.UtcNow, "user-1");
+
+        Assert.Throws<InvalidOperationException>(
+            () => entry.ReplaceDraftContent(1, 1, new DateOnly(2026, 10, 24), "Otra"));
     }
 
     [Fact]

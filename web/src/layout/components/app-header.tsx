@@ -1,4 +1,5 @@
 import { ArrowLeftRight, Building2, LogOut, Menu, Monitor, Moon, Plus, Settings, Sun, UserRound } from 'lucide-react'
+import { GlobalSearch } from '../../accounting/components/global-search'
 import { PeriodSwitcher } from '../../accounting/components/period-switcher'
 import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { CreateCompanyDialog } from '../../companies/components/create-company-dialog'
@@ -39,7 +40,7 @@ export const AppHeader = () => {
     ...(isAdmin(activeCompany)
       ? [{ label: 'Nueva empresa', icon: <Building2 className="size-4" aria-hidden />, onSelect: () => setCreatingCompany(true) }]
       : []),
-    { label: 'Mi cuenta', icon: <Settings className="size-4" aria-hidden />, onSelect: () => navigate('/cuenta') },
+    { label: 'Ajustes', icon: <Settings className="size-4" aria-hidden />, onSelect: () => navigate('/cuenta') },
     'divider',
     { label: THEME_LABELS.light, icon: <Sun className="size-4" aria-hidden />, checked: theme === 'light', onSelect: () => changeTheme('light') },
     { label: THEME_LABELS.dark, icon: <Moon className="size-4" aria-hidden />, checked: theme === 'dark', onSelect: () => changeTheme('dark') },
@@ -62,6 +63,7 @@ export const AppHeader = () => {
       )}
 
       <div className="ml-auto flex items-center gap-2">
+        <GlobalSearch />
         <span className="hidden md:inline-flex">
           <PeriodSwitcher />
         </span>

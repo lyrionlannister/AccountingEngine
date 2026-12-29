@@ -10,6 +10,7 @@ import { Alert } from '../../ui/components/alert'
 import { Button } from '../../ui/components/button'
 import { Table } from '../../ui/components/table'
 import { AddMemberDialog } from '../components/add-member-dialog'
+import { CompanyNameCard } from '../components/company-name-card'
 import { ChangeRoleDialog } from '../components/change-role-dialog'
 import { RevokeMemberDialog } from '../components/revoke-member-dialog'
 import { MEMBER_ROLES } from '../constants/member-roles'
@@ -43,7 +44,7 @@ export const MembersPage = () => {
     <div className="grid content-start gap-5">
       <PageTitle
         section="Cuenta"
-        title="Miembros"
+        title="Empresas y usuarios"
         description="Personas con acceso a esta empresa y su rol."
         actions={
           admin && (
@@ -55,6 +56,7 @@ export const MembersPage = () => {
         }
       />
       <div role="status" className="empty:-mb-5">{message && <Alert tone="success">{message}</Alert>}</div>
+      <CompanyNameCard />
       {!admin ? (
         <Alert tone="info">Solo un administrador de la empresa puede ver y cambiar a sus miembros.</Alert>
       ) : (

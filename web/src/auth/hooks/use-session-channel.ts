@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import type { HubConnection } from '@microsoft/signalr'
 import { isUserActive } from '../../lib/utils/user-activity'
 import { SESSION_CHANNEL_RETRY_MS } from '../constants/session-timing'
+import { NOTIFICATION_CREATED_EVENT } from '../../notifications/constants/notification-events'
 import { fetchMe, requestHubTicket } from '../utils/auth-api'
 
 /**
@@ -34,6 +35,9 @@ export const useSessionChannel = (enabled: boolean): void => {
           .configureLogging(LogLevel.None)
           .build()
         connection.on('session_expired', () => void fetchMe().catch(() => undefined))
+        // Notificación nueva para este usuario: la campana vuelve a leer su lista. Mismo canal y grupo
+        // que el aviso de sesión; no abre otra conexión ni toca la sesión.
+        connection.on('notification_created', () => window.dispatchEvent(new Event(NOTIFICATION_CREATED_EVENT)))
         connection.onclose(retryLater)
         await connection.start()
         if (stopped) void connection.stop()

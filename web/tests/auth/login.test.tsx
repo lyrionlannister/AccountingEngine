@@ -38,7 +38,7 @@ describe('LoginPage', () => {
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 's3cret' } })
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Panel financiero' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Panel del día' })).toBeInTheDocument())
     expect(fetch).toHaveBeenCalledWith(
       '/api/auth/login',
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ email: 'owner@acme.test', password: 's3cret' }) }),
@@ -78,7 +78,7 @@ describe('LoginPage', () => {
       </MemoryRouter>,
     )
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Panel financiero' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Panel del día' })).toBeInTheDocument())
     expect(screen.queryByRole('dialog', { name: 'Tu sesión venció' })).not.toBeInTheDocument()
   })
 

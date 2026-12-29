@@ -21,6 +21,15 @@ public sealed class JournalEntryMixedCurrenciesException : InvalidOperationExcep
     }
 }
 
+/// <summary>El asiento tiene menos de dos líneas: un borrador puede guardarse así, pero no contabilizarse.</summary>
+public sealed class JournalEntryTooFewLinesException : InvalidOperationException
+{
+    public JournalEntryTooFewLinesException()
+        : base("A journal entry needs at least two lines to be posted.")
+    {
+    }
+}
+
 /// <summary>La suma de débitos de la apertura no es igual a la suma de sus créditos (partida doble).</summary>
 public sealed class OpeningNotBalancedException : InvalidOperationException
 {

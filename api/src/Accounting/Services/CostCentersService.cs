@@ -31,5 +31,55 @@ public sealed class CostCentersService(ICostCenterRepository costCenters, IAudit
         return costCenter is null ? null : ToDto(costCenter);
     }
 
+    /// <summary>Renombra el centro de costo. Solo <c>Admin</c>; el código no cambia.</summary>
+    public async Task<CostCenterDto> UpdateAsync(
+        long companyId, Guid publicId, UpdateMasterDataRequest request, CancellationToken cancellationToken)
+    {
+        RoleGuard.Require(currentCompany.Role, "Admin");
+        var costCenter = await costCenters.FindForUpdateAsync(companyId, publicId, cancellationToken)
+            ?? throw new MasterDataNotFoundException(MasterDataKind.CostCenter);
+        costCenter.Rename(request.Name);
+        auditTrail.Record(AuditOperation.CostCenterUpdated, companyId, request.Actor, costCenter, DateTimeOffset.UtcNow);
+        await costCenters.SaveAsync(cancellationToken);
+        return ToDto(costCenter);
+    }
+
+    /// <summary>
+    /// Desactiva el centro de costo: deja de admitir movimientos nuevos, su historia queda intacta. Solo <c>Admin</c>.
+    /// No se desactiva si borradores vivos lo usan. Idempotente.
+    /// </summary>
+    public async Task<CostCenterDto> DeactivateAsync(long companyId, Guid publicId, string actor, CancellationToken cancellationToken)
+    {
+        RoleGuard.Require(currentCompany.Role, "Admin");
+        var costCenter = await costCenters.FindForUpdateAsync(companyId, publicId, cancellationToken)
+            ?? throw new MasterDataNotFoundException(MasterDataKind.CostCenter);
+        if (costCenter.IsActive)
+        {
+            var drafts = await costCenters.CountDraftReferencesAsync(companyId, costCenter.Id, cancellationToken);
+            if (drafts > 0)
+                throw new MasterDataInUseException(
+                    $"El centro de costo «{costCenter.Code}» está en {drafts} línea(s) de borradores sin contabilizar: contabilízalos o descártalos antes de desactivarlo.");
+            costCenter.Deactivate();
+            auditTrail.Record(AuditOperation.CostCenterDeactivated, companyId, actor, costCenter, DateTimeOffset.UtcNow);
+            await costCenters.SaveAsync(cancellationToken);
+        }
+        return ToDto(costCenter);
+    }
+
+    /// <summary>Reactiva el centro de costo. Solo <c>Admin</c>. Idempotente.</summary>
+    public async Task<CostCenterDto> ActivateAsync(long companyId, Guid publicId, string actor, CancellationToken cancellationToken)
+    {
+        RoleGuard.Require(currentCompany.Role, "Admin");
+        var costCenter = await costCenters.FindForUpdateAsync(companyId, publicId, cancellationToken)
+            ?? throw new MasterDataNotFoundException(MasterDataKind.CostCenter);
+        if (!costCenter.IsActive)
+        {
+            costCenter.Activate();
+            auditTrail.Record(AuditOperation.CostCenterActivated, companyId, actor, costCenter, DateTimeOffset.UtcNow);
+            await costCenters.SaveAsync(cancellationToken);
+        }
+        return ToDto(costCenter);
+    }
+
     private static CostCenterDto ToDto(Domain.CostCenter c) => new(c.PublicId, c.Code, c.Name, c.IsActive);
 }

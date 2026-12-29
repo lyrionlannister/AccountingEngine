@@ -37,7 +37,7 @@ export const AccessLogPage = () => {
 
   return (
     <div className="grid content-start gap-5">
-      <PageTitle section="Cuenta" title="Accesos" description="Ingresos y cambios de seguridad. No se puede modificar." />
+      <PageTitle section="Cierre y control" title="Accesos" description="Ingresos y cambios de seguridad. No se puede modificar." />
 
       {admin && (
         <Tabs

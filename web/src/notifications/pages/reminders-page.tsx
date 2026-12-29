@@ -19,6 +19,7 @@ import {
   localInputToUtcIso,
   recurrenceLabel,
   statusLabel,
+  timeZoneOptions,
   utcIsoToLocalInput,
 } from '../utils/notification-format'
 
@@ -220,7 +221,21 @@ export const RemindersPage = () => {
               Avisos del sistema (cobros, facturas)
             </Checkbox>
           </div>
-          <p className="mt-3 text-xs text-muted">Zona horaria: {preference.timeZoneId}. Los urgentes avisan igual.</p>
+          <div className="mt-4 max-w-80">
+            <Field id="preference-timezone" label="Zona horaria" help="Para las horas silenciosas y los avisos. Los urgentes avisan igual.">
+              <Select
+                id="preference-timezone"
+                value={preference.timeZoneId}
+                onChange={(e) => setPreference({ ...preference, timeZoneId: e.target.value })}
+              >
+                {timeZoneOptions(preference.timeZoneId).map((zone) => (
+                  <option key={zone} value={zone}>
+                    {zone}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
           <Button className="mt-4" variant="primary" disabled={busy} onClick={savePreference}>Guardar preferencias</Button>
         </Panel>
       )}

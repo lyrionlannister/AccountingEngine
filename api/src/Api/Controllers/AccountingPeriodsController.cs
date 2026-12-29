@@ -21,7 +21,8 @@ public sealed class AccountingPeriodsController(
     IAccountingPeriodRepository accountingPeriods,
     CloseAccountingPeriodService closePeriod,
     RequestPeriodReopenService requestReopen,
-    AccountingPeriodsService accountingPeriodsQuery) : ControllerBase
+    AccountingPeriodsService accountingPeriodsQuery,
+    PeriodCloseChecklistService closeChecklist) : ControllerBase
 {
     public sealed record RequestReopenBody(
         [Required(ErrorMessage = "El motivo es obligatorio.")][MaxLength(1000)] string Reason);
@@ -67,6 +68,17 @@ public sealed class AccountingPeriodsController(
             new CreateAccountingPeriodRequest(body.Name, body.StartDate!.Value, body.EndDate!.Value, ActorFromToken()), cancellationToken);
 
         return CreatedAtAction(nameof(GetByPublicId), new { companyPublicId, publicId = dto.PublicId }, dto);
+    }
+
+    /// <summary>
+    /// Checklist guiado previo al cierre: precondiciones bloqueantes (las mismas del cierre) y avisos
+    /// (borradores descuadrados, facturas en borrador o rechazadas del rango, reaperturas pendientes).
+    /// </summary>
+    [HttpGet("{publicId:guid}/close-checklist")]
+    public async Task<ActionResult<PeriodCloseChecklistDto>> CloseChecklist(Guid publicId, CancellationToken cancellationToken)
+    {
+        var dto = await closeChecklist.GetAsync(currentCompany.CompanyId, publicId, cancellationToken);
+        return dto is null ? NotFoundProblem() : Ok(dto);
     }
 
     [HttpPost("{publicId:guid}/closure")]

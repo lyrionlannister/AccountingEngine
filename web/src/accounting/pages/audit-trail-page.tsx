@@ -77,7 +77,7 @@ export const AuditTrailPage = () => {
 
   return (
     <div className="grid content-start gap-5">
-      <PageTitle section="Contabilidad" title="Auditoría" description="Quién hizo cada operación contable y cuándo. No se puede modificar." />
+      <PageTitle section="Cierre y control" title="Auditoría" description="Quién hizo cada operación contable y cuándo. No se puede modificar." />
 
       <DataPanel
         toolbar={

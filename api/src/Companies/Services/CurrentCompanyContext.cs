@@ -2,7 +2,7 @@ using Shared;
 
 namespace Companies.Services;
 
-public sealed class CurrentCompanyContext : ICurrentCompanyContext
+public sealed class CurrentCompanyContext : ICurrentCompanyContext, ICompanyContextResolver
 {
     private readonly IMembershipRepository _memberships;
     private readonly ICompanyRepository _companies;
@@ -46,6 +46,24 @@ public sealed class CurrentCompanyContext : ICurrentCompanyContext
         _countryCode = CompanyCountry.Normalize(company.CountryCode);
         // Una empresa legada fuera de MX/CO no tiene moneda base: se rechaza al resolver, no a mitad de un asiento.
         _ = BaseCurrencyCode;
+    }
+
+    /// <summary>
+    /// Igual que <see cref="ResolveAsync"/> pero sin excepción: para entradas
+    /// donde la empresa no viene en la ruta (credencial MCP) y cualquier
+    /// falla —sin membresía, empresa inactiva— debe responder lo mismo.
+    /// </summary>
+    public async Task<bool> TryResolveAsync(long userId, long companyId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ResolveAsync(userId, companyId, cancellationToken);
+            return true;
+        }
+        catch (CompanyMembershipNotFoundException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

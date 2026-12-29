@@ -26,7 +26,7 @@ describe('App', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByRole('heading', { name: 'Panel financiero' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Panel del día' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getAllByRole('link', { name: 'Pólizas' }).length).toBeGreaterThan(0))
   })
 

@@ -38,8 +38,8 @@ describe('Empresa activa', () => {
   it('con una sola empresa la fija al iniciar sesión y entra al panel', async () => {
     await loginWith([acme])
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Panel financiero' })).toBeInTheDocument())
-    expect(screen.getByText('Acme SA de CV')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Panel del día' })).toBeInTheDocument())
+    expect(screen.getAllByText('Acme SA de CV').length).toBeGreaterThan(0)
     expect(JSON.parse(sessionStorage.getItem(SESSION_STORAGE_KEY)!).activeCompanyPublicId).toBe('c-acme')
   })
 
@@ -47,20 +47,20 @@ describe('Empresa activa', () => {
     await loginWith([acme, beta])
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Elige una empresa' })).toBeInTheDocument())
-    expect(screen.queryByRole('heading', { name: 'Panel financiero' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Panel del día' })).not.toBeInTheDocument()
     expect(screen.getByText('Contador')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /Beta SAS/ }))
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Panel financiero' })).toBeInTheDocument())
-    expect(screen.getByText('Beta SAS')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Panel del día' })).toBeInTheDocument())
+    expect(screen.getAllByText('Beta SAS').length).toBeGreaterThan(0)
   })
 
   it('sin empresas muestra un estado vacío explicativo, nunca el layout', async () => {
     await loginWith([])
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'No tienes empresas asignadas' })).toBeInTheDocument())
-    expect(screen.queryByRole('heading', { name: 'Panel financiero' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Panel del día' })).not.toBeInTheDocument()
   })
 
   it('una ruta protegida sin empresa activa redirige al selector', () => {

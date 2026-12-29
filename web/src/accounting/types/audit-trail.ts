@@ -1,6 +1,9 @@
 export type AuditOperation =
   | 'JournalEntryPosted'
   | 'JournalEntryReversed'
+  | 'JournalEntryDraftCreated'
+  | 'JournalEntryDraftUpdated'
+  | 'JournalEntryDraftVoided'
   | 'PeriodClosed'
   | 'PeriodReopenRequested'
   | 'PeriodReopenResolved'
@@ -12,6 +15,18 @@ export type AuditOperation =
   | 'AccountingPeriodCreated'
   | 'OpeningBalanceCreated'
   | 'FiscalYearClosed'
+  | 'AccountUpdated'
+  | 'AccountDeactivated'
+  | 'AccountActivated'
+  | 'CostCenterUpdated'
+  | 'CostCenterDeactivated'
+  | 'CostCenterActivated'
+  | 'PartyUpdated'
+  | 'PartyDeactivated'
+  | 'PartyActivated'
+  | 'VoucherTypeUpdated'
+  | 'VoucherTypeDeactivated'
+  | 'VoucherTypeActivated'
 
 export type AuditTrailEntry = {
   publicId: string

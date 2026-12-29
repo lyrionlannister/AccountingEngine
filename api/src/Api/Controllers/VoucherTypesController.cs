@@ -45,6 +45,31 @@ public sealed class VoucherTypesController(ICurrentCompanyContext currentCompany
         return CreatedAtAction(nameof(GetByPublicId), new { companyPublicId, publicId = dto.PublicId }, dto);
     }
 
+    /// <summary>Edita nombre y numeración (el código no cambia; con comprobantes la numeración queda fija). Solo rol Admin.</summary>
+    [HttpPut("{publicId:guid}")]
+    public async Task<ActionResult<VoucherTypeDto>> Put(Guid publicId, [FromBody] UpdateVoucherTypeBody body, CancellationToken cancellationToken) =>
+        Ok(await voucherTypes.UpdateAsync(currentCompany.CompanyId, publicId,
+            new UpdateVoucherTypeRequest(body.Name, body.NumberingMode!.Value, ActorFromToken()), cancellationToken));
+
+    /// <summary>Desactiva el tipo si no tiene borradores vivos. Solo rol Admin.</summary>
+    [HttpPost("{publicId:guid}/deactivation")]
+    public async Task<ActionResult<VoucherTypeDto>> Deactivate(Guid publicId, CancellationToken cancellationToken) =>
+        Ok(await voucherTypes.DeactivateAsync(currentCompany.CompanyId, publicId, ActorFromToken(), cancellationToken));
+
+    /// <summary>Reactiva el tipo de comprobante. Solo rol Admin.</summary>
+    [HttpPost("{publicId:guid}/activation")]
+    public async Task<ActionResult<VoucherTypeDto>> Activate(Guid publicId, CancellationToken cancellationToken) =>
+        Ok(await voucherTypes.ActivateAsync(currentCompany.CompanyId, publicId, ActorFromToken(), cancellationToken));
+
+    public sealed record UpdateVoucherTypeBody(
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        [MaxLength(200, ErrorMessage = "El nombre admite como máximo 200 caracteres.")]
+        string Name,
+        [Required(ErrorMessage = "El modo de numeración es obligatorio.")]
+        [EnumDataType(typeof(VoucherNumberingMode), ErrorMessage = "El modo de numeración no es válido.")]
+        [property: JsonConverter(typeof(JsonStringEnumConverter<VoucherNumberingMode>))]
+        VoucherNumberingMode? NumberingMode);
+
     public sealed record CreateVoucherTypeBody(
         [Required(ErrorMessage = "El código es obligatorio.")]
         [MaxLength(50, ErrorMessage = "El código admite como máximo 50 caracteres.")]

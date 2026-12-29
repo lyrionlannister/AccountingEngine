@@ -19,7 +19,8 @@ public sealed class CompaniesController(
     CompaniesQueryService companies,
     CreateAdditionalCompanyService createAdditionalCompany,
     ChartOfAccountsTemplateService chartTemplate,
-    CurrentCompanyContext currentCompany) : ControllerBase
+    CurrentCompanyContext currentCompany,
+    UpdateCompanyNameService updateCompanyName) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PagedResult<CompanyMembershipDto>>> GetMine(
@@ -66,6 +67,23 @@ public sealed class CompaniesController(
     public async Task<ActionResult<CompanyDto>> GetByPublicId(Guid companyPublicId, CancellationToken cancellationToken)
     {
         var dto = await companies.GetByPublicIdForUserAsync(UserIdFromToken(), companyPublicId, cancellationToken);
+        return dto is null ? NotFoundProblem() : Ok(dto);
+    }
+
+    public sealed record UpdateCompanyBody(
+        [Required(ErrorMessage = "El nombre de la empresa es obligatorio.")]
+        [MaxLength(200, ErrorMessage = "El nombre admite como máximo 200 caracteres.")]
+        string Name);
+
+    /// <summary>
+    /// Renombra la empresa. Solo rol Admin de esa empresa. País y moneda base no se editan; los datos
+    /// fiscales viven en la configuración de facturación.
+    /// </summary>
+    [HttpPut("{companyPublicId:guid}")]
+    public async Task<ActionResult<CompanyDto>> Put(
+        Guid companyPublicId, [FromBody] UpdateCompanyBody body, CancellationToken cancellationToken)
+    {
+        var dto = await updateCompanyName.RenameAsync(companyPublicId, body.Name, cancellationToken);
         return dto is null ? NotFoundProblem() : Ok(dto);
     }
 

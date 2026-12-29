@@ -1,4 +1,5 @@
 using Accounting.Domain;
+using Accounting.Domain.Enums;
 using Accounting.Persistence;
 using Accounting.Services;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,21 @@ public sealed class VoucherTypeRepository : IVoucherTypeRepository
 
     public Task<VoucherType?> FindByPublicIdAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
         _context.VoucherTypes.AsNoTracking().FirstOrDefaultAsync(v => v.CompanyId == companyId && v.PublicId == publicId, cancellationToken);
+
+    public Task<VoucherType?> FindForUpdateAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
+        _context.VoucherTypes.FirstOrDefaultAsync(v => v.CompanyId == companyId && v.PublicId == publicId, cancellationToken);
+
+    public Task SaveAsync(CancellationToken cancellationToken) => _context.SaveChangesAsync(cancellationToken);
+
+    public Task<int> CountDraftEntriesAsync(long companyId, long voucherTypeId, CancellationToken cancellationToken) =>
+        _context.JournalEntries.CountAsync(
+            e => e.CompanyId == companyId && e.VoucherTypeId == voucherTypeId && e.Status == JournalEntryStatus.Draft,
+            cancellationToken);
+
+    public Task<bool> HasEntriesAsync(long companyId, long voucherTypeId, CancellationToken cancellationToken) =>
+        _context.JournalEntries.AnyAsync(
+            e => e.CompanyId == companyId && e.VoucherTypeId == voucherTypeId && e.Status != JournalEntryStatus.Voided,
+            cancellationToken);
 
     public async Task<(IReadOnlyList<VoucherType> Items, int TotalItems)> ListAsync(
         long companyId, bool? isActive, int page, int pageSize, CancellationToken cancellationToken)

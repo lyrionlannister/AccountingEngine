@@ -12,7 +12,7 @@ export const MobileTabBar = () => {
   const primary = NAV_ITEMS.slice(0, 4)
 
   return (
-    <nav aria-label="Navegación principal" className="grid grid-cols-5 gap-1 border-t border-line bg-surface px-1 pt-1.5 pb-3.5 md:hidden">
+    <nav aria-label="Navegación principal" className="grid shrink-0 grid-cols-5 gap-1 border-t border-line bg-surface px-1 pt-1.5 pb-3.5 md:hidden">
       {primary.map((item) => {
         const Icon = item.icon
         const active = isNavPathActive(pathname, item.to)
@@ -25,7 +25,7 @@ export const MobileTabBar = () => {
             }`}
           >
             <Icon className="size-5" aria-hidden />
-            <span>{item.term ? terms[item.term] : item.label}</span>
+            <span className="max-w-full truncate">{item.term ? terms[item.term] : item.label}</span>
           </Link>
         )
       })}

@@ -1,4 +1,5 @@
 using Accounting.Domain;
+using Accounting.Domain.Enums;
 using Accounting.Persistence;
 using Accounting.Services;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +25,17 @@ public sealed class CostCenterRepository : ICostCenterRepository
 
     public async Task<IReadOnlyList<CostCenter>> FindManyByPublicIdAsync(long companyId, IReadOnlyCollection<Guid> publicIds, CancellationToken cancellationToken) =>
         await _context.CostCenters.AsNoTracking().Where(c => c.CompanyId == companyId && publicIds.Contains(c.PublicId)).ToListAsync(cancellationToken);
+
+    public Task<CostCenter?> FindForUpdateAsync(long companyId, Guid publicId, CancellationToken cancellationToken) =>
+        _context.CostCenters.FirstOrDefaultAsync(c => c.CompanyId == companyId && c.PublicId == publicId, cancellationToken);
+
+    public Task SaveAsync(CancellationToken cancellationToken) => _context.SaveChangesAsync(cancellationToken);
+
+    public Task<int> CountDraftReferencesAsync(long companyId, long id, CancellationToken cancellationToken) =>
+        _context.JournalEntries
+            .Where(e => e.CompanyId == companyId && e.Status == JournalEntryStatus.Draft)
+            .SelectMany(e => e.Lines)
+            .CountAsync(l => l.CostCenterId == id, cancellationToken);
 
     public async Task<(IReadOnlyList<CostCenter> Items, int TotalItems)> ListAsync(
         long companyId, bool? isActive, int page, int pageSize, CancellationToken cancellationToken)

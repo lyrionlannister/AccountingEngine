@@ -10,6 +10,9 @@ public sealed class SessionHub : Hub
 {
     public const string SessionExpiredEvent = "session_expired";
 
+    /// <summary>Notificación in-app nueva para el usuario del grupo: la campana vuelve a leer su lista.</summary>
+    public const string NotificationCreatedEvent = "notification_created";
+
     public override async Task OnConnectedAsync()
     {
         if (Context.User?.FindFirst(SessionClaims.Scope)?.Value != SessionClaims.HubScope)

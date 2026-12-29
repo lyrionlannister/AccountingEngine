@@ -29,6 +29,14 @@ public sealed class CostCenter
         };
     }
 
+    /// <summary>Renombra el registro. El código no cambia: identifica al registro en los libros ya emitidos.</summary>
+    public void Rename(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Name is required.", nameof(name));
+        Name = name.Trim();
+    }
+
     public void Deactivate() => IsActive = false;
 
     public void Activate() => IsActive = true;

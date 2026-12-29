@@ -76,3 +76,31 @@ describe('Catálogo de cuentas', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Error interno'))
   })
 })
+
+describe('Editar y desactivar cuentas del PUC', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  })
+
+  it('un Admin desactiva una cuenta y la lista refleja el estado', async () => {
+    let active = true
+    const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/accounts/a-1105/deactivation') && init?.method === 'POST') {
+        active = false
+        return new Response(JSON.stringify({ ...caja, isActive: false }), { status: 200 })
+      }
+      if (url.includes('/accounts')) return new Response(JSON.stringify(paged([{ ...caja, isActive: active }])), { status: 200 })
+      if (url.includes('/accounting-periods')) return new Response(JSON.stringify(paged([])), { status: 200 })
+      return new Response(JSON.stringify({ title: 'No encontrado' }), { status: 404 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderAppAt('/cuentas')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Desactivar cuenta 1105' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Desactivar' }))
+
+    await waitFor(() => expect(screen.getByText('Inactiva')).toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Activar cuenta 1105' })).toBeInTheDocument()
+  })
+})

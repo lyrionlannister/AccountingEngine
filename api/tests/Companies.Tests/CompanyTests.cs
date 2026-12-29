@@ -59,3 +59,23 @@ public class CompanyTests
         Assert.Equal("COP", company.BaseCurrencyCode);
     }
 }
+
+public class CompanyRenameTests
+{
+    [Fact]
+    public void Rename_TrimsAndKeepsCountryAndCurrency()
+    {
+        var company = Company.Create(1, "Acme", "CO");
+        company.Rename("  Acme Colombia S.A.S.  ");
+        Assert.Equal("Acme Colombia S.A.S.", company.Name);
+        Assert.Equal("CO", company.CountryCode);
+        Assert.Equal("COP", company.BaseCurrencyCode);
+    }
+
+    [Fact]
+    public void Rename_WithEmptyName_Throws()
+    {
+        var company = Company.Create(1, "Acme", "CO");
+        Assert.Throws<ArgumentException>(() => company.Rename("   "));
+    }
+}

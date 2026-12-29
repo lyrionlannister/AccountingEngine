@@ -6,6 +6,7 @@ import { useAuth } from '../../auth/hooks/use-auth'
 import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { getJson, postJson } from '../../lib/http'
 import { isUserActive } from '../../lib/utils/user-activity'
+import { NOTIFICATION_CREATED_EVENT } from '../constants/notification-events'
 import type { UserNotification } from '../types/notifications'
 import { formatDateTime } from '../utils/notification-format'
 
@@ -33,8 +34,16 @@ export const NotificationBell = () => {
         .catch(() => undefined)
     }
     load()
+    // En vivo: el hub avisa cuando nace una notificación de este usuario y la campana se refresca al
+    // momento. El sondeo queda de respaldo por si el canal no está conectado.
+    const onCreated = () => load()
+    window.addEventListener(NOTIFICATION_CREATED_EVENT, onCreated)
     const timer = window.setInterval(() => { if (isUserActive()) load() }, 60_000)
-    return () => { cancelled = true; window.clearInterval(timer) }
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      window.removeEventListener(NOTIFICATION_CREATED_EVENT, onCreated)
+    }
   }, [base])
 
   useEffect(() => {

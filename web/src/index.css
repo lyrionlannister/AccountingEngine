@@ -27,6 +27,7 @@
   --side-active: #ffffff;
   --side-active-text: #10233f;
   --side-mark: #7fb0f2;
+  --side-zone: #3cc29a;
 
   --link: #1f4e8c;
   --row-hover: #f6f8fb;
@@ -54,6 +55,37 @@
 
 * {
   scrollbar-width: thin;
+  scrollbar-color: var(--faint) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background: var(--faint);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+  background-clip: padding-box;
+}
+
+.scrollbar-side {
+  scrollbar-color: var(--side-muted) transparent;
+}
+
+.scrollbar-side::-webkit-scrollbar-thumb {
+  background: var(--side-muted);
+  background-clip: padding-box;
 }
 
 @theme inline {
@@ -82,6 +114,7 @@
   --color-side-active: var(--side-active);
   --color-side-active-text: var(--side-active-text);
   --color-side-mark: var(--side-mark);
+  --color-side-zone: var(--side-zone);
   --color-link: var(--link);
   --color-row-hover: var(--row-hover);
   --color-chart-1: var(--chart-1);
@@ -128,6 +161,7 @@
     --side-active: #1c2b47;
     --side-active-text: #ffffff;
     --side-mark: #6ea4f0;
+    --side-zone: #3cc29a;
 
     --link: #8db8f5;
     --row-hover: #152038;
@@ -175,6 +209,7 @@
   --side-active: #1c2b47;
   --side-active-text: #ffffff;
   --side-mark: #6ea4f0;
+  --side-zone: #3cc29a;
 
   --link: #8db8f5;
   --row-hover: #152038;

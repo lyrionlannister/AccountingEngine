@@ -5,7 +5,8 @@ export type NavItem = {
   label: string
   to: string
   icon: LucideIcon
-  group: string
+  /** Grupo del sidebar; sin grupo (Inicio) no se pinta encabezado. */
+  group?: string
   zone?: boolean
   /** Solo la ve un administrador de la empresa. El API lo vuelve a exigir. */
   adminOnly?: boolean

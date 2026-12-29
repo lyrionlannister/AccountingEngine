@@ -43,6 +43,27 @@ public sealed class CostCentersController(ICurrentCompanyContext currentCompany,
         return CreatedAtAction(nameof(GetByPublicId), new { companyPublicId, publicId = dto.PublicId }, dto);
     }
 
+    /// <summary>Renombra el centro de costo (el código no cambia). Solo rol Admin.</summary>
+    [HttpPut("{publicId:guid}")]
+    public async Task<ActionResult<CostCenterDto>> Put(Guid publicId, [FromBody] UpdateMasterDataBody body, CancellationToken cancellationToken) =>
+        Ok(await costCenters.UpdateAsync(currentCompany.CompanyId, publicId,
+            new UpdateMasterDataRequest(body.Name, ActorFromToken()), cancellationToken));
+
+    /// <summary>Desactiva el centro de costo si ningún borrador vivo lo usa. Solo rol Admin.</summary>
+    [HttpPost("{publicId:guid}/deactivation")]
+    public async Task<ActionResult<CostCenterDto>> Deactivate(Guid publicId, CancellationToken cancellationToken) =>
+        Ok(await costCenters.DeactivateAsync(currentCompany.CompanyId, publicId, ActorFromToken(), cancellationToken));
+
+    /// <summary>Reactiva el centro de costo. Solo rol Admin.</summary>
+    [HttpPost("{publicId:guid}/activation")]
+    public async Task<ActionResult<CostCenterDto>> Activate(Guid publicId, CancellationToken cancellationToken) =>
+        Ok(await costCenters.ActivateAsync(currentCompany.CompanyId, publicId, ActorFromToken(), cancellationToken));
+
+    public sealed record UpdateMasterDataBody(
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        [MaxLength(200, ErrorMessage = "El nombre admite como máximo 200 caracteres.")]
+        string Name);
+
     public sealed record CreateMasterDataBody(
         [Required(ErrorMessage = "El código es obligatorio.")]
         [MaxLength(50, ErrorMessage = "El código admite como máximo 50 caracteres.")]

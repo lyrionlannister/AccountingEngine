@@ -33,6 +33,7 @@ public static class DependencyInjection
 
         services.AddScoped<CurrentCompanyContext>();
         services.AddScoped<ICurrentCompanyContext>(sp => sp.GetRequiredService<CurrentCompanyContext>());
+        services.AddScoped<ICompanyContextResolver>(sp => sp.GetRequiredService<CurrentCompanyContext>());
         services.AddScoped<ICompanyMemberDirectory, CompanyMemberDirectory>();
 
         services.AddScoped<CreateTenantWithFirstCompanyService>();
@@ -41,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<GrantPlatformAdministratorService>();
         services.AddScoped<ListMembershipsForUserService>();
         services.AddScoped<CompaniesQueryService>();
+        services.AddScoped<UpdateCompanyNameService>();
         services.AddScoped<PlatformAdministratorBootstrapService>();
         services.AddScoped<RegisterTenantWithOwnerService>();
         services.AddScoped<ActivateAfterEmailVerificationService>();

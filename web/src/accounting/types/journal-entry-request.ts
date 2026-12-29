@@ -18,6 +18,14 @@ export type PostJournalEntryBody = {
   sequenceNumber?: number
 }
 
+/** Guardar un borrador: puede quedar desbalanceado y sin consecutivo; se asigna al contabilizar. */
+export type SaveJournalEntryDraftBody = Omit<PostJournalEntryBody, 'sequenceNumber'>
+
+/** Contabilizar un borrador: el consecutivo solo va con numeración manual. */
+export type PostJournalEntryDraftBody = {
+  sequenceNumber?: number
+}
+
 export type ReverseJournalEntryBody = {
   entryDate: string
   description: string
@@ -25,4 +33,7 @@ export type ReverseJournalEntryBody = {
 
 export type JournalEntryWriteResult = {
   publicId: string
+  sequenceNumber: number | null
+  status: 'Draft' | 'Posted' | 'Voided'
+  postedAt: string | null
 }

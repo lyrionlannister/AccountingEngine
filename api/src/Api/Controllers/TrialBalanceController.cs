@@ -14,7 +14,8 @@ namespace Api.Controllers;
 public sealed class TrialBalanceController(
     ICurrentCompanyContext currentCompany,
     IAccountingPeriodRepository accountingPeriods,
-    AccountBalanceSnapshotsQueryService snapshotsQuery) : ControllerBase
+    AccountBalanceSnapshotsQueryService snapshotsQuery,
+    AccountingExportsService exports) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<TrialBalanceResult>> Get(
@@ -32,6 +33,16 @@ public sealed class TrialBalanceController(
             companyId, accountingPeriod.Id, validatedPage, validatedPageSize, cancellationToken);
 
         return Ok(new TrialBalanceResult(items, validatedPage, validatedPageSize, totalItems, totals));
+    }
+
+    /// <summary>Balance completo del período como Excel (.xlsx) o PDF, generado en el servidor.</summary>
+    [HttpGet("export")]
+    public async Task<IActionResult> Export(
+        [FromQuery] Guid period, [FromQuery] string? format, CancellationToken cancellationToken)
+    {
+        var export = await exports.ExportTrialBalanceAsync(
+            currentCompany.CompanyId, period, ExportDownload.ParseFormat(format), cancellationToken);
+        return export is null ? NotFoundProblem() : ExportDownload.File(this, export);
     }
 
     private ObjectResult NotFoundProblem() => new(new ProblemDetails

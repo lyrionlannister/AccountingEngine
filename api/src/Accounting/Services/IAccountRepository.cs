@@ -30,7 +30,32 @@ public interface IAccountRepository
         long companyId, IReadOnlyList<Account> accounts, Action<IReadOnlyList<Account>> onInserted,
         CancellationToken cancellationToken);
 
+    /// <summary>Cuenta con seguimiento de cambios, para editarla o desactivarla en la misma transacción que su auditoría.</summary>
+    Task<Account?> FindForUpdateAsync(long companyId, Guid publicId, CancellationToken cancellationToken);
+
+    /// <summary>Guarda la cuenta editada y su registro de auditoría pendiente.</summary>
+    Task SaveAsync(CancellationToken cancellationToken);
+
+    /// <summary>Subcuentas activas directas: una cuenta de agrupación con hijas activas no se desactiva.</summary>
+    Task<int> CountActiveChildrenAsync(long companyId, long accountId, CancellationToken cancellationToken);
+
+    /// <summary>Borradores vivos que usan la cuenta: desactivarla los dejaría sin poder contabilizarse.</summary>
+    Task<int> CountDraftReferencesAsync(long companyId, long accountId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Si la cuenta ya tiene historia (líneas de comprobantes no descartados o apertura vigente): con historia
+    /// su naturaleza, tipo, agrupación y si admite movimientos quedan fijos.
+    /// </summary>
+    Task<bool> HasMovementsAsync(long companyId, long accountId, CancellationToken cancellationToken);
+
+    /// <summary>Ids de los ancestros de una cuenta, para rechazar ciclos al cambiar su agrupación.</summary>
+    Task<IReadOnlyList<long>> ListAncestorIdsAsync(long companyId, long accountId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Página de cuentas de la empresa. <paramref name="searchPattern"/> es un patrón ILIKE ya escapado
+    /// (código o nombre) o null sin búsqueda; el filtro por empresa va siempre.
+    /// </summary>
     Task<(IReadOnlyList<AccountListItem> Items, int TotalItems)> ListAsync(
         long companyId, long? parentAccountId, AccountNature? nature, AccountType? type, bool? isActive,
-        int page, int pageSize, CancellationToken cancellationToken);
+        string? searchPattern, int page, int pageSize, CancellationToken cancellationToken);
 }

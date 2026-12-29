@@ -1,3 +1,4 @@
+import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../../auth/hooks/use-auth'
 import { ROLE_LABELS } from '../../companies/constants/role-labels'
@@ -14,10 +15,10 @@ export const AppSidebar = ({ variant = 'rail' }: AppSidebarProps) => {
   const { company, terms } = useActiveCompany()
   const { activeCompany, memberships, clearActiveCompany } = useAuth()
   const navigate = useNavigate()
-  const { isExpanded, isHovered, setIsHovered, closeMobileSidebar } = useSidebar()
+  const { isExpanded, toggleSidebar, closeMobileSidebar } = useSidebar()
   const { pathname } = useLocation()
   const items = visibleNavItems(NAV_ITEMS, activeCompany, company)
-  const expanded = variant === 'drawer' || isExpanded || isHovered
+  const expanded = variant === 'drawer' || isExpanded
 
   const onChangeCompany = () => {
     clearActiveCompany()
@@ -26,15 +27,23 @@ export const AppSidebar = ({ variant = 'rail' }: AppSidebarProps) => {
 
   return (
     <aside
-      onMouseEnter={() => variant === 'rail' && setIsHovered(true)}
-      onMouseLeave={() => variant === 'rail' && setIsHovered(false)}
-      className={`flex h-full flex-col gap-5 overflow-y-auto [scrollbar-color:var(--side-muted)_transparent] border-r border-side-line bg-side px-3 py-4.5 text-side-text transition-[width] duration-200 ${
+      className={`scrollbar-side flex h-full flex-col gap-5 overflow-y-auto border-r border-side-line bg-side px-3 py-4.5 text-side-text transition-[width] duration-200 ${
         expanded ? 'w-59' : 'w-18'
       }`}
     >
       <div className={`flex items-center gap-2.5 px-2 font-head text-[15px] ${expanded ? '' : 'justify-center'}`}>
         <Logo className="size-5.5 text-side-mark" />
         {expanded && <b className="font-bold">EsQuadra</b>}
+        {variant === 'drawer' && (
+          <button
+            type="button"
+            onClick={closeMobileSidebar}
+            aria-label="Cerrar menú"
+            className="ml-auto rounded p-1 text-side-muted hover:bg-side-hover hover:text-side-text"
+          >
+            <X className="size-4.5" aria-hidden />
+          </button>
+        )}
       </div>
 
       {activeCompany && (
@@ -62,8 +71,8 @@ export const AppSidebar = ({ variant = 'rail' }: AppSidebarProps) => {
           const active = isNavPathActive(pathname, item.to)
           return (
             <div key={item.key}>
-              {items[index - 1]?.group !== item.group && expanded && (
-                <div className={`px-2.5 pt-3.5 pb-1.5 font-mono text-[10.5px] tracking-wider text-side-muted uppercase ${item.zone ? 'text-zone-text' : ''}`}>
+              {item.group && items[index - 1]?.group !== item.group && expanded && (
+                <div className={`px-2.5 pt-3.5 pb-1.5 font-mono text-[10.5px] tracking-wider text-side-muted uppercase ${item.zone ? 'text-side-zone' : ''}`}>
                   {item.group}
                 </div>
               )}
@@ -74,9 +83,11 @@ export const AppSidebar = ({ variant = 'rail' }: AppSidebarProps) => {
                 aria-current={active ? 'page' : undefined}
                 className={`flex items-center gap-2.5 rounded px-2.5 py-1.75 text-[13px] no-underline ${
                   expanded ? '' : 'justify-center'
-                } ${active ? 'bg-side-active font-medium text-side-active-text' : 'text-side-text hover:bg-side-hover'}`}
+                } ${active ? 'bg-side-active font-medium text-side-active-text' : 'text-side-text hover:bg-side-hover'} ${
+                  item.zone && !active ? 'shadow-[inset_2px_0_0_var(--side-zone)]' : ''
+                }`}
               >
-                <Icon className="size-4 shrink-0" aria-hidden />
+                <Icon className={`size-4 shrink-0 ${item.zone && !active ? 'text-side-zone' : ''}`} aria-hidden />
                 {expanded && <span>{item.term ? terms[item.term] : item.label}</span>}
               </Link>
             </div>
@@ -84,6 +95,21 @@ export const AppSidebar = ({ variant = 'rail' }: AppSidebarProps) => {
         })}
       </nav>
 
+      {variant === 'rail' && (
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          aria-expanded={expanded}
+          aria-label={expanded ? 'Recoger menú' : 'Expandir menú'}
+          title={expanded ? 'Recoger menú' : 'Expandir menú'}
+          className={`mt-auto flex items-center gap-2.5 rounded px-2.5 py-1.75 text-[13px] text-side-muted hover:bg-side-hover hover:text-side-text ${
+            expanded ? '' : 'justify-center'
+          }`}
+        >
+          {expanded ? <PanelLeftClose className="size-4 shrink-0" aria-hidden /> : <PanelLeftOpen className="size-4 shrink-0" aria-hidden />}
+          {expanded && <span>Recoger</span>}
+        </button>
+      )}
     </aside>
   )
 }

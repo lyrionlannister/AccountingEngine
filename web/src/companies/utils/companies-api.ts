@@ -1,4 +1,4 @@
-import { deleteJson, patchJson, postJson } from '../../lib/http'
+import { deleteJson, patchJson, postJson, putJson } from '../../lib/http'
 import type { Company } from '../types/company'
 import type { CompanyMember, CompanyRoleName } from '../types/company-member'
 
@@ -13,3 +13,7 @@ export const changeMemberRole = (companyPublicId: string, membershipPublicId: st
 
 export const revokeMember = (companyPublicId: string, membershipPublicId: string): Promise<void> =>
   deleteJson<void>(`/companies/${companyPublicId}/memberships/${membershipPublicId}`)
+
+/** Renombra la empresa. Solo Admin; país y moneda base no se editan. */
+export const renameCompany = (companyPublicId: string, name: string): Promise<Company> =>
+  putJson<Company>(`/companies/${companyPublicId}`, { name })

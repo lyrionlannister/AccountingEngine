@@ -38,7 +38,7 @@ describe('Ingreso con verificación en dos pasos', () => {
     fireEvent.change(code, { target: { value: ' 123456 ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Verificar' }))
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Panel financiero' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Panel del día' })).toBeInTheDocument())
     expect(postedBody(fetchMock, '/auth/mfa/verify')).toEqual({ challenge: 'reto', code: '123456' })
     expect(JSON.parse(sessionStorage.getItem('ae_session')!).email).toBe('ana@acme.test')
   })
@@ -73,9 +73,9 @@ describe('Ingreso con verificación en dos pasos', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Activar' }))
 
     expect(await screen.findByText('AAAA-1111')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Panel financiero' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Panel del día' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Ya los guardé' }))
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Panel financiero' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Panel del día' })).toBeInTheDocument())
     expect(postedBody(fetchMock, '/auth/mfa/enroll/confirm')).toEqual({ challenge: 'reto', code: '123456' })
   })
 
@@ -94,7 +94,7 @@ describe('Ingreso con verificación en dos pasos', () => {
       }),
     )
     renderAppAt('/cuenta')
-    expect(screen.getByRole('heading', { name: 'Mi cuenta' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Ajustes' })).toBeInTheDocument()
     expired = true
     await act(async () => {
       await getJson('/companies').catch(() => undefined)
@@ -104,7 +104,7 @@ describe('Ingreso con verificación en dos pasos', () => {
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 's3cret' } })
     fireEvent.click(screen.getByRole('button', { name: 'Volver a entrar' }))
     fireEvent.change(await screen.findByLabelText('Código de verificación'), { target: { value: '123456' } })
-    expect(screen.getByRole('heading', { name: 'Mi cuenta' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Ajustes' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Verificar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })

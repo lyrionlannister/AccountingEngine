@@ -26,14 +26,14 @@ export const renderAppAt = (path: string, role = 0, userId = '1') => {
   )
 }
 
-type Route = { match: (url: string, method: string) => boolean; status?: number; body: unknown }
+type Route = { match: (url: string, method: string) => boolean; status?: number; body: unknown; headers?: Record<string, string> }
 
 /** fetch mockeado por ruta: la primera regla cuyo `match` acepta la URL (y el método) responde. Sin regla → 404. */
 export const mockApi = (routes: Route[]) => {
   const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
     const route = routes.find((r) => r.match(url, init?.method ?? 'GET'))
     if (!route) return new Response(JSON.stringify({ title: 'No encontrado' }), { status: 404 })
-    return new Response(JSON.stringify(route.body), { status: route.status ?? 200 })
+    return new Response(typeof route.body === 'string' ? route.body : JSON.stringify(route.body), { status: route.status ?? 200, headers: route.headers })
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock

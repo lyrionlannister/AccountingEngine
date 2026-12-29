@@ -11,6 +11,7 @@ import { EmptyState } from '../../ui/components/empty-state'
 import { Field } from '../../ui/components/field'
 import { Select } from '../../ui/components/select'
 import { Pagination } from '../../ui/components/pagination'
+import { ExportButtons } from '../components/export-buttons'
 import { BOOK_AMOUNT_CELL, BOOK_AMOUNT_HEAD } from '../constants/book-table-styles'
 import { TRIAL_BALANCE_PAGE_SIZE } from '../constants/page-sizes'
 import { useCurrentPeriod } from '../hooks/use-current-period'
@@ -45,22 +46,29 @@ export const TrialBalancePage = () => {
   return (
     <div className="grid content-start gap-5">
       <PageTitle
-        section="Contabilidad"
+        section="Libros"
         title={terms.trialBalance}
         description={`${current?.name ?? ''} · importes en ${baseCurrencyForCountry(countryCode)} · saldo inicial y movimientos contabilizados por cuenta. El saldo inicial incluye ${terms.openingWithArticle} y lo que arrastran los períodos anteriores.`}
       />
 
       <DataPanel
         toolbar={
-          <Field id="trial-balance-period" label="Período" className="w-44">
-            <Select id="trial-balance-period" value={current?.publicId ?? ''} onChange={(e) => setCurrent(e.target.value)}>
-              {periods.map((p) => (
-                <option key={p.publicId} value={p.publicId}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <>
+            <Field id="trial-balance-period" label="Período" className="w-44">
+              <Select id="trial-balance-period" value={current?.publicId ?? ''} onChange={(e) => setCurrent(e.target.value)}>
+                {periods.map((p) => (
+                  <option key={p.publicId} value={p.publicId}>
+                    {p.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <ExportButtons
+              path={current ? buildPath('/trial-balance/export', { period: current.publicId }) : null}
+              fileNameBase="balance-comprobacion"
+              label={terms.trialBalance.toLowerCase()}
+            />
+          </>
         }
         footer={
           data && data.totalPages > 1 ? (

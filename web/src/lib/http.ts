@@ -22,6 +22,8 @@ type RequestOptions = {
   signal?: AbortSignal
   /** La respuesta correcta es un archivo, no JSON. Los errores se leen igual que siempre. */
   file?: boolean
+  /** Recibe el nombre de archivo que el servidor puso en Content-Disposition, si vino. */
+  onFileName?: (name: string | null) => void
 }
 
 let unauthorizedHandler: (() => void) | null = null
@@ -112,7 +114,10 @@ const request = async <TResponse>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DE
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
         signal: controller.signal,
       })
-      if (options.file && response.ok) file = await response.blob()
+      if (options.file && response.ok) {
+        options.onFileName?.(fileNameFromDisposition(response.headers.get('Content-Disposition')))
+        file = await response.blob()
+      }
       else if (response.status !== 204) text = await response.text()
     } catch (err) {
       if (timedOut) throw new ApiError(0, TIMEOUT_ERROR_MESSAGE)
@@ -162,6 +167,33 @@ export const patchJson = <TResponse>(path: string, body?: unknown): Promise<TRes
 export const deleteJson = <TResponse>(path: string): Promise<TResponse> => request<TResponse>('DELETE', path, {})
 
 export const getFile = (path: string): Promise<Blob> => request<Blob>('GET', path, { file: true })
+
+/** Nombre seguro de Content-Disposition (filename* RFC 5987 o filename simple); null si no vino o es inseguro. */
+export const fileNameFromDisposition = (header: string | null): string | null => {
+  if (!header) return null
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1]
+  const plain = /filename="?([^";]+)"?/i.exec(header)?.[1]
+  let name = plain ?? null
+  if (encoded) {
+    try {
+      name = decodeURIComponent(encoded)
+    } catch {
+      name = plain ?? null
+    }
+  }
+  if (!name) return null
+  // Solo el nombre final, sin rutas ni caracteres de control: el servidor ya lo sanea, esto es la segunda barrera.
+  const base = name.split(/[\\/]/).pop()?.trim() ?? ''
+  const hasControl = [...base].some((c) => c.charCodeAt(0) < 32)
+  return base && !hasControl ? base : null
+}
+
+/** Descarga autenticada (cookie de sesión) que conserva el nombre de archivo del servidor. */
+export const getDownload = async (path: string): Promise<{ file: Blob; name: string | null }> => {
+  let name: string | null = null
+  const file = await request<Blob>('GET', path, { file: true, onFileName: (value) => (name = value) })
+  return { file, name }
+}
 
 export const firstFieldError = (fieldErrors: Record<string, string[]>, field: string): string | undefined => {
   const key = Object.keys(fieldErrors).find((k) => k.toLowerCase() === field.toLowerCase())

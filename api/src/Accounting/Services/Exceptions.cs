@@ -1,4 +1,18 @@
+using Accounting.Domain.Enums;
+
 namespace Accounting.Services;
+
+/// <summary>Se intenta editar, contabilizar o descartar un asiento que ya no está en borrador.</summary>
+public sealed class JournalEntryNotDraftException : Exception
+{
+    public JournalEntryStatus Status { get; }
+
+    public JournalEntryNotDraftException(JournalEntryStatus status)
+        : base($"Journal entry is {status}, not Draft; only a draft can be edited, posted or voided.")
+    {
+        Status = status;
+    }
+}
 
 public sealed class AccountingPeriodClosedException : Exception
 {
@@ -485,3 +499,26 @@ public sealed class InactivePostingReferenceException(string kind, string code)
 /// <summary>La cuenta exige un centro de costo o un tercero que el movimiento no trae.</summary>
 public sealed class AccountRequiresDimensionException(string accountCode, string dimension)
     : Exception($"La cuenta «{accountCode}» exige {dimension} en cada movimiento.");
+
+/// <summary>La exportación supera el límite de filas: se pide acotar los filtros en vez de truncar en silencio.</summary>
+public sealed class ExportTooLargeException(int totalRows, int maxRows)
+    : ArgumentException(
+        $"La exportación tiene {totalRows} filas y el límite es {maxRows}. Acota el período, el rango de fechas o los filtros e intenta de nuevo.")
+{
+    public int TotalRows { get; } = totalRows;
+    public int MaxRows { get; } = maxRows;
+}
+
+
+/// <summary>
+/// El maestro no se puede desactivar (o cambiar su estructura) porque rompería referencias vivas:
+/// borradores que lo usan, subcuentas activas o movimientos ya registrados. El mensaje dice qué lo impide.
+/// </summary>
+public sealed class MasterDataInUseException(string detail) : Exception(detail);
+
+/// <summary>El maestro indicado no existe en la empresa activa (editar/desactivar sobre un id ajeno o borrado).</summary>
+public sealed class MasterDataNotFoundException(MasterDataKind? kind) : Exception("Master data was not found in the company.")
+{
+    /// <summary>Null cuando es una cuenta del PUC, que no es un maestro simple.</summary>
+    public MasterDataKind? Kind { get; } = kind;
+}

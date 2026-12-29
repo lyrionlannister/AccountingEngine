@@ -81,15 +81,22 @@ Todas las rutas de empresa (`/api/companies/{companyPublicId}/...`) exigen JWT y
 | POST | `/api/users/register`, `/api/auth/login`, `/api/auth/logout` | registro e inicio y cierre de sesión (JWT) | público / autenticado |
 | GET | `/api/companies` (mis empresas) | `page`, `pageSize` | cualquier usuario |
 | GET | `/api/companies/{companyPublicId}` | — | A, C, V |
+| PUT | `/api/companies/{companyPublicId}` | `name` (solo el nombre; país y moneda base no se editan) | A |
 | GET | `/accounts` | `parent`, `nature`, `type`, `isActive` | A, C, V |
 | GET | `/accounts/{publicId}` | — | A, C, V |
 | POST | `/accounts` | `code`, `name`, `nature`, `type`, `parentPublicId?` (cuenta de agrupación), `allowsPosting`, `requiresCostCenter`, `requiresParty` | A |
+| PUT | `/accounts/{publicId}` | como el alta sin `code` (el código no cambia; con movimientos solo cambian nombre y exigencias) | A |
+| POST | `/accounts/{publicId}/deactivation` · `/activation` | desactivar se rechaza con subcuentas activas o borradores vivos que la usen | A |
 | GET / POST | `/cost-centers`, `/parties` | GET: `isActive` · POST: `code`, `name` | GET: A, C, V · POST: A |
 | GET | `/cost-centers/{publicId}`, `/parties/{publicId}`, `/voucher-types/{publicId}` | — | A, C, V |
 | GET / POST | `/voucher-types` | GET: `isActive` · POST: `code`, `name`, `numberingMode` (`Automatic`/`Manual`) | GET: A, C, V · POST: A |
+| PUT | `/cost-centers/{publicId}`, `/parties/{publicId}` | `name` (el código no cambia) | A |
+| PUT | `/voucher-types/{publicId}` | `name`, `numberingMode` (con comprobantes registrados la numeración queda fija) | A |
+| POST | `/{maestro}/{publicId}/deactivation` · `/activation` | desactivar se rechaza si borradores vivos usan el registro | A |
 | GET | `/accounting-periods` | `status` | A, C, V |
 | GET | `/accounting-periods/{publicId}` | — | A, C, V |
 | POST | `/accounting-periods` | `name`, `startDate`, `endDate` (no puede solaparse con otro período ni caer en un ejercicio cerrado) | A |
+| GET | `/accounting-periods/{publicId}/close-checklist` | precondiciones de cierre: bloqueantes (las del cierre) y avisos (borradores descuadrados, facturas en borrador/rechazadas del rango, reaperturas pendientes) | A, C, V |
 | POST | `/accounting-periods/{publicId}/closure` | — | A |
 | POST | `/accounting-periods/{publicId}/reopen-requests` | `reason` (no en un ejercicio cerrado) | A, C |
 | POST | `/period-reopen-requests/{publicId}/resolution` | `approve`, `notes?` (nadie resuelve su propia solicitud) | A |
@@ -108,7 +115,7 @@ Todas las rutas de empresa (`/api/companies/{companyPublicId}/...`) exigen JWT y
 | GET | `/api/currencies` (catálogo global) | `isActive` | autenticado |
 | GET | `/api/exchange-rates` (catálogo global) | `from`, `to`, `date` | autenticado |
 
-Monedas y tipos de cambio son catálogos globales sin alta por API; las monedas se cargan por migración. Todas las altas de maestros y las operaciones contables quedan registradas en `/audit-trail`.
+Monedas y tipos de cambio son catálogos globales sin alta por API; las monedas se cargan por migración. Todas las altas, ediciones y desactivaciones de maestros y las operaciones contables quedan registradas en `/audit-trail`. La campana de notificaciones se refresca en vivo por el hub de sesiones (`notification_created`, grupo por usuario) y conserva su sondeo como respaldo.
 
 ## Pruebas
 

@@ -1,6 +1,13 @@
 using Accounting.Domain.Enums;
 using Accounting.Persistence;
 using Accounting.Repositories;
+using Accounting.Ai;
+using Accounting.Ai.Chat;
+using Accounting.Ai.Mcp;
+using Accounting.Ai.Proposals;
+using Accounting.Ai.Tools;
+using Accounting.Ai.Anthropic;
+using Accounting.Ai.OpenAi;
 using Accounting.Billing;
 using Accounting.Billing.Colombia;
 using Accounting.Invoicing;
@@ -11,6 +18,7 @@ using Accounting.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
@@ -48,6 +56,9 @@ public static class DependencyInjection
         services.AddScoped<IPeriodReopenRequestRepository, PeriodReopenRequestRepository>();
         services.AddScoped<IAccountBalanceSnapshotRepository, AccountBalanceSnapshotRepository>();
         services.AddScoped<IAccountRepository, AccountRepository>();
+        services.AddScoped<IAccountLedgerRepository, AccountLedgerRepository>();
+        services.AddScoped<IDashboardRepository, DashboardRepository>();
+        services.AddScoped<IGlobalSearchRepository, GlobalSearchRepository>();
         services.AddScoped<ICostCenterRepository, CostCenterRepository>();
         services.AddScoped<IPartyRepository, PartyRepository>();
         services.AddScoped<ICurrencyRepository, CurrencyRepository>();
@@ -58,8 +69,11 @@ public static class DependencyInjection
         services.AddScoped<IFiscalYearClosingRepository, FiscalYearClosingRepository>();
 
         services.AddScoped<PostJournalEntryService>();
+        services.AddScoped<JournalEntryDraftsService>();
         services.AddScoped<ReverseJournalEntryService>();
         services.AddScoped<CloseAccountingPeriodService>();
+        services.AddScoped<IPeriodCloseChecklistRepository, PeriodCloseChecklistRepository>();
+        services.AddScoped<PeriodCloseChecklistService>();
         services.AddScoped<RequestPeriodReopenService>();
         services.AddScoped<ResolvePeriodReopenService>();
         services.AddScoped<RecalculateAccountBalanceSnapshotService>();
@@ -72,6 +86,11 @@ public static class DependencyInjection
         services.AddScoped<AccountingPeriodsService>();
         services.AddScoped<JournalEntriesQueryService>();
         services.AddScoped<AccountBalanceSnapshotsQueryService>();
+        services.AddScoped<AccountLedgerQueryService>();
+        services.AddScoped<DashboardTodayQueryService>();
+        services.AddScoped<GlobalSearchQueryService>();
+        services.AddScoped<AccountingExportsService>();
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<AuditTrailQueryService>();
         services.AddScoped<OpeningBalancesService>();
         services.AddScoped<CloseFiscalYearService>();
@@ -109,6 +128,63 @@ public static class DependencyInjection
         services.AddScoped<PaymentGatewayRegistry>();
         services.AddScoped<SubscriptionsService>();
         services.AddScoped<PaymentWebhookService>();
+
+        // Agente de IA: proveedor tras puerto (ILlmProvider). Agregar uno es una
+        // clase adaptadora nueva más una línea aquí; dominio y agente no cambian.
+        // Sin Ai__Provider/clave el agente falla cerrado y el resto funciona.
+        services.Configure<LlmOptions>(configuration.GetSection(LlmOptions.SectionName));
+        services.AddSingleton<ILlmProvider, OpenAiLlmProvider>();
+        services.AddSingleton<ILlmProvider, AnthropicLlmProvider>();
+        services.AddSingleton<ILlmProvider, FakeLlmProvider>();
+        services.AddSingleton<LlmProviderRegistry>();
+
+        // Herramientas MCP internas del agente: lectura (pieza 2) y escritura
+        // con aprobación (pieza 4) sobre los servicios existentes. Agregar
+        // una es una clase nueva más su registro aquí; registro y ejecutor no
+        // cambian. Las de escritura solo proponen la tarjeta pendiente.
+        services.AddScoped<IReadAgentTool, ConsultarSaldosTool>();
+        services.AddScoped<IReadAgentTool, BalanceComprobacionTool>();
+        services.AddScoped<IReadAgentTool, LibroMayorTool>();
+        services.AddScoped<IReadAgentTool, BuscarComprobantesTool>();
+        services.AddScoped<IReadAgentTool, DetalleComprobanteTool>();
+        services.AddScoped<IReadAgentTool, BuscarTercerosTool>();
+        services.AddScoped<IReadAgentTool, BuscarCuentasTool>();
+        services.AddScoped<IReadAgentTool, ResumenPanelTool>();
+        services.AddScoped<IWriteAgentTool, CrearComprobanteBorradorTool>();
+        services.AddScoped<IWriteAgentTool, CrearTerceroTool>();
+        services.AddScoped<IWriteAgentTool, ProgramarRecordatorioTool>();
+        services.AddScoped<AgentToolRegistry>();
+        services.AddScoped<IAgentToolCallAuditWriter, LogAgentToolCallAuditWriter>();
+        services.AddScoped<AgentToolExecutor>();
+
+        // Chat del agente (pieza 3): conversación por empresa+usuario, loop
+        // con tope, consumo reservado antes de cada llamada y límite
+        // mensual/conversación configurable (Ai__Chat__*).
+        services.Configure<AgentChatOptions>(configuration.GetSection(AgentChatOptions.SectionName));
+        services.AddScoped<IAgentChatRepository, AgentChatRepository>();
+        services.AddScoped<IAgentChatAuditWriter, LogAgentChatAuditWriter>();
+        services.AddScoped<AgentChatService>();
+
+        // Escritura con aprobación (pieza 4): tarjeta pendiente persistida
+        // por empresa+usuario, vencimiento configurable (Ai__Proposals__*) y
+        // ejecución solo al aprobar, con los servicios existentes.
+        services.Configure<AgentWriteProposalOptions>(
+            configuration.GetSection(AgentWriteProposalOptions.SectionName));
+        services.AddScoped<IAgentWriteProposalRepository, AgentWriteProposalRepository>();
+        services.AddScoped<IAgentWriteProposalExecutor, AgentWriteProposalExecutor>();
+        services.AddScoped<IAgentWriteProposalAuditWriter, LogAgentWriteProposalAuditWriter>();
+        services.AddScoped<AgentWriteProposalService>();
+
+        // Servidor MCP externo: adaptador JSON-RPC sobre el mismo registro y
+        // ejecutor de arriba, con credencial propia por empresa+usuario.
+        // Apagado por defecto (Ai__Mcp__Enabled); encenderlo es despliegue.
+        services.Configure<McpOptions>(configuration.GetSection(McpOptions.SectionName));
+        services.AddScoped<IMcpCredentialRepository, McpCredentialRepository>();
+        services.AddScoped<McpCredentialService>();
+        services.AddScoped<McpAuthenticator>();
+        services.AddSingleton<McpRateLimiter>();
+        services.AddScoped<McpProtocolHandler>();
+        services.AddScoped<McpGatewayService>();
 
         services.Configure<NotificationOptions>(configuration.GetSection(NotificationOptions.SectionName));
         services.AddScoped<IReminderRepository, ReminderRepository>();

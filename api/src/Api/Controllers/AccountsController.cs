@@ -50,6 +50,42 @@ public sealed class AccountsController(
         return CreatedAtAction(nameof(GetByPublicId), new { companyPublicId, publicId = dto.PublicId }, dto);
     }
 
+    /// <summary>
+    /// Edita una cuenta (el código no cambia). Con movimientos solo cambian nombre y exigencias. Solo rol Admin.
+    /// </summary>
+    [HttpPut("{publicId:guid}")]
+    public async Task<ActionResult<AccountDto>> Put(Guid publicId, [FromBody] UpdateAccountBody body, CancellationToken cancellationToken) =>
+        Ok(await accounts.UpdateAsync(currentCompany.CompanyId, publicId, new UpdateAccountRequest(
+            body.Name, body.Nature!.Value, body.Type!.Value, body.ParentPublicId,
+            body.AllowsPosting, body.RequiresCostCenter, body.RequiresParty, ActorFromToken()), cancellationToken));
+
+    /// <summary>Desactiva la cuenta si no rompe referencias vivas. Solo rol Admin.</summary>
+    [HttpPost("{publicId:guid}/deactivation")]
+    public async Task<ActionResult<AccountDto>> Deactivate(Guid publicId, CancellationToken cancellationToken) =>
+        Ok(await accounts.DeactivateAsync(currentCompany.CompanyId, publicId, ActorFromToken(), cancellationToken));
+
+    /// <summary>Reactiva la cuenta. Solo rol Admin.</summary>
+    [HttpPost("{publicId:guid}/activation")]
+    public async Task<ActionResult<AccountDto>> Activate(Guid publicId, CancellationToken cancellationToken) =>
+        Ok(await accounts.ActivateAsync(currentCompany.CompanyId, publicId, ActorFromToken(), cancellationToken));
+
+    public sealed record UpdateAccountBody(
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        [MaxLength(200, ErrorMessage = "El nombre admite como máximo 200 caracteres.")]
+        string Name,
+        [Required(ErrorMessage = "La naturaleza es obligatoria.")]
+        [EnumDataType(typeof(AccountNature), ErrorMessage = "La naturaleza no es válida.")]
+        [property: JsonConverter(typeof(JsonStringEnumConverter<AccountNature>))]
+        AccountNature? Nature,
+        [Required(ErrorMessage = "El tipo de cuenta es obligatorio.")]
+        [EnumDataType(typeof(AccountType), ErrorMessage = "El tipo de cuenta no es válido.")]
+        [property: JsonConverter(typeof(JsonStringEnumConverter<AccountType>))]
+        AccountType? Type,
+        Guid? ParentPublicId,
+        bool AllowsPosting,
+        bool RequiresCostCenter = false,
+        bool RequiresParty = false);
+
     public sealed record CreateAccountBody(
         [Required(ErrorMessage = "El código es obligatorio.")]
         [MaxLength(50, ErrorMessage = "El código admite como máximo 50 caracteres.")]

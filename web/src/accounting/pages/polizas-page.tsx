@@ -19,6 +19,7 @@ import { Input } from '../../ui/components/input'
 import { Pagination } from '../../ui/components/pagination'
 import { Select } from '../../ui/components/select'
 import { Table } from '../../ui/components/table'
+import { ExportButtons } from '../components/export-buttons'
 import { journalEntryStatusLabels, JOURNAL_ENTRY_STATUS_TONES } from '../constants/journal-entry-labels'
 import { JOURNAL_ENTRIES_PAGE_SIZE } from '../constants/page-sizes'
 import { useCurrentPeriod } from '../hooks/use-current-period'
@@ -74,7 +75,7 @@ export const PolizasPage = () => {
 
   return (
     <div className="grid content-start gap-5">
-      <PageTitle section="Contabilidad" title={terms.entries} description="Libro diario de la empresa, del más reciente al más antiguo." />
+      <PageTitle section="Libros" title={terms.entries} description="Libro diario de la empresa, del más reciente al más antiguo." />
 
       <DataPanel
         toolbar={
@@ -148,6 +149,15 @@ export const PolizasPage = () => {
                 />
               </Field>
             </form>
+            <ExportButtons
+              path={
+                period && !rangeInvalid
+                  ? buildPath('/journal-entries/export', { period, status, voucherType, account, from, to, q, order })
+                  : null
+              }
+              fileNameBase={entries}
+              label={entries}
+            />
             {hasFilters(['period']) && (
               <Button size="md" variant="ghost" className="self-end" onClick={onClear}>
                 <X className="size-3.5" aria-hidden />

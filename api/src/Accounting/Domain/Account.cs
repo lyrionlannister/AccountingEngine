@@ -62,6 +62,23 @@ public sealed class Account
         RequiresParty = requiresParty;
     }
 
+    /// <summary>
+    /// Edita los datos de la cuenta. El código no cambia: identifica la cuenta en libros y reportes ya emitidos.
+    /// Las reglas de qué campos se pueden tocar según el uso (movimientos, subcuentas) las aplica el servicio.
+    /// </summary>
+    public void Update(string name, AccountNature nature, AccountType type, long? parentAccountId,
+        bool allowsPosting, bool requiresCostCenter, bool requiresParty)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Name is required.", nameof(name));
+        Name = name.Trim();
+        Nature = nature;
+        Type = type;
+        SetParent(parentAccountId);
+        AllowsPosting = allowsPosting;
+        SetPostingRequirements(allowsPosting && requiresCostCenter, allowsPosting && requiresParty);
+    }
+
     public void Deactivate() => IsActive = false;
 
     public void Activate() => IsActive = true;

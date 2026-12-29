@@ -16,10 +16,13 @@ import { matchesSearch } from '../../ui/utils/matches-search'
 import { Pagination } from '../../ui/components/pagination'
 import { Select } from '../../ui/components/select'
 import { Table } from '../../ui/components/table'
+import { ConfirmActionDialog } from '../components/confirm-action-dialog'
 import { CreateAccountDialog } from '../components/create-account-dialog'
+import { EditAccountDialog } from '../components/edit-account-dialog'
 import { accountNatureLabels, accountTypeLabels } from '../constants/account-labels'
 import { ACCOUNTS_PAGE_SIZE } from '../constants/page-sizes'
 import type { Account } from '../types/account'
+import { activateAccount, deactivateAccount } from '../utils/masters-api'
 
 export const AccountsPage = () => {
   const { get, page, setFilter, setPage, clearFilters, hasFilters } = useQueryParams()
@@ -31,6 +34,8 @@ export const AccountsPage = () => {
   const { terms } = useActiveCompany()
   const admin = isAdmin(activeCompany)
   const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<Account | null>(null)
+  const [toggling, setToggling] = useState<Account | null>(null)
 
   // El catálogo completo con los filtros del API; la búsqueda por código o nombre y la paginación son locales, porque
   // el API no busca por texto.
@@ -51,7 +56,7 @@ export const AccountsPage = () => {
   return (
     <div className="grid content-start gap-5">
       <PageTitle
-        section="Contabilidad"
+        section="Libros"
         title={terms.chartOfAccounts}
         description="Cuentas de la empresa, ordenadas por código."
         actions={
@@ -134,6 +139,30 @@ export const AccountsPage = () => {
                 header: 'Estado',
                 render: (a) => <Badge tone={a.isActive ? 'success' : 'neutral'}>{a.isActive ? 'Activa' : 'Inactiva'}</Badge>,
               },
+              ...(admin
+                ? [
+                    {
+                      key: 'actions',
+                      header: '',
+                      align: 'right' as const,
+                      render: (a: Account) => (
+                        <span className="inline-flex gap-2">
+                          <Button size="sm" aria-label={`Editar cuenta ${a.code}`} onClick={() => setEditing(a)}>
+                            Editar
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant={a.isActive ? 'danger-secondary' : 'secondary'}
+                            aria-label={`${a.isActive ? 'Desactivar' : 'Activar'} cuenta ${a.code}`}
+                            onClick={() => setToggling(a)}
+                          >
+                            {a.isActive ? 'Desactivar' : 'Activar'}
+                          </Button>
+                        </span>
+                      ),
+                    },
+                  ]
+                : []),
             ]}
             rows={rows}
             rowKey={(a) => a.publicId}
@@ -141,6 +170,38 @@ export const AccountsPage = () => {
           />
         </QueryBoundary>
       </DataPanel>
+
+      {editing && (
+        <EditAccountDialog
+          account={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null)
+            reload()
+          }}
+        />
+      )}
+
+      {toggling && activeCompany && (
+        <ConfirmActionDialog
+          title={`${toggling.isActive ? 'Desactivar' : 'Activar'} cuenta ${toggling.code}`}
+          description={
+            toggling.isActive
+              ? `«${toggling.name}» dejará de admitir movimientos nuevos. Su historia queda intacta y podrás reactivarla. Con subcuentas activas o borradores vivos que la usen, no se podrá desactivar.`
+              : `«${toggling.name}» volverá a admitir movimientos nuevos.`
+          }
+          confirmLabel={toggling.isActive ? 'Desactivar' : 'Activar'}
+          onConfirm={async () => {
+            if (toggling.isActive) await deactivateAccount(activeCompany.companyPublicId, toggling.publicId)
+            else await activateAccount(activeCompany.companyPublicId, toggling.publicId)
+          }}
+          onClose={() => setToggling(null)}
+          onDone={() => {
+            setToggling(null)
+            reload()
+          }}
+        />
+      )}
 
       {creating && (
         <CreateAccountDialog

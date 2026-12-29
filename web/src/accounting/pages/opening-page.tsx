@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { CheckCircle2, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useAuth } from '../../auth/hooks/use-auth'
 import { useActiveCompany } from '../../companies/hooks/use-active-company'
 import { isAdmin } from '../../companies/utils/role-permissions'
@@ -10,13 +10,13 @@ import { QueryBoundary } from '../../layout/components/query-boundary'
 import { ApiError } from '../../lib/http'
 import { useApiCatalog } from '../../lib/hooks/use-api-catalog'
 import { Alert } from '../../ui/components/alert'
-import { Badge } from '../../ui/components/badge'
 import { Button } from '../../ui/components/button'
 import { Field } from '../../ui/components/field'
 import { Select } from '../../ui/components/select'
 import { Table } from '../../ui/components/table'
 import { Textarea } from '../../ui/components/textarea'
 import { CatalogLoadAlert } from '../components/catalog-load-alert'
+import { JournalBalanceT } from '../components/journal-balance-t'
 import { OpeningLineEditor } from '../components/opening-line-editor'
 import { DEFAULT_CURRENCY_BY_COUNTRY } from '../constants/default-currency'
 import { useCurrentPeriod } from '../hooks/use-current-period'
@@ -143,7 +143,7 @@ export const OpeningPage = () => {
 
   const header = (
     <PageTitle
-      section="Contabilidad"
+      section="Libros"
       title={terms.opening}
       description="Saldos con los que la empresa empieza en el sistema. Se cargan una sola vez; los períodos siguientes los arrastran solos."
     />
@@ -238,35 +238,7 @@ export const OpeningPage = () => {
         )}
       </section>
 
-      <DataPanel
-        footer={
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Button size="md" variant="secondary" onClick={addLine}>
-              <Plus className="size-3.5" aria-hidden />
-              Agregar línea
-            </Button>
-            <div className="flex flex-wrap items-center gap-4 font-mono text-[12.5px] tabular-nums">
-              <span>{terms.debit} {formatCents(debitCents, company?.countryCode)}</span>
-              <span>{terms.credit} {formatCents(creditCents, company?.countryCode)}</span>
-              {difference === 0 && debitCents > 0 ? (
-                <Badge tone="success" icon={<CheckCircle2 className="size-3" aria-hidden />}>
-                  Cuadra
-                </Badge>
-              ) : (
-                <Badge tone="warning">Diferencia: {formatCents(Math.abs(difference), company?.countryCode)}</Badge>
-              )}
-              {correcting && (
-                <Button size="md" variant="ghost" disabled={submitting} onClick={() => setCorrecting(false)}>
-                  Cancelar
-                </Button>
-              )}
-              <Button type="submit" size="md" variant="primary" disabled={!canSubmit} loading={submitting}>
-                {correcting ? 'Guardar corrección' : 'Guardar apertura'}
-              </Button>
-            </div>
-          </div>
-        }
-      >
+      <DataPanel>
         {lines.map((line, index) => (
           <OpeningLineEditor
             key={line.key}
@@ -279,6 +251,31 @@ export const OpeningPage = () => {
           />
         ))}
       </DataPanel>
+
+      <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface px-4.5 py-3 shadow-raised">
+        <Button size="md" variant="secondary" onClick={addLine}>
+          <Plus className="size-3.5" aria-hidden />
+          Agregar línea
+        </Button>
+        <JournalBalanceT
+          debitCents={debitCents}
+          creditCents={creditCents}
+          debitLabel={terms.debit}
+          creditLabel={terms.credit}
+          balancedLabel="Cuadra"
+          countryCode={company?.countryCode}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          {correcting && (
+            <Button size="md" variant="ghost" disabled={submitting} onClick={() => setCorrecting(false)}>
+              Cancelar
+            </Button>
+          )}
+          <Button type="submit" size="md" variant="primary" disabled={!canSubmit} loading={submitting}>
+            {correcting ? 'Guardar corrección' : 'Guardar apertura'}
+          </Button>
+        </div>
+      </div>
     </form>
   )
 }

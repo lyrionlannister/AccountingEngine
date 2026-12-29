@@ -22,13 +22,3 @@ export const subscriptionStatusLabel = (status: Subscription['status']): string 
     Expired: 'Vencida',
     Cancelled: 'Cancelada',
   })[status]
-
-/** El HTML del challenge 3DS de Wompi puede venir con entidades escapadas; se decodifica antes del iframe. */
-export const decodeThreeDsHtml = (html: string): string => {
-  const textarea = document.createElement('textarea')
-  textarea.innerHTML = html
-  return textarea.value
-}
-
-export const wompiBaseUrl = (environment: string): string =>
-  environment === 'production' ? 'https://production.wompi.co/v1' : 'https://sandbox.wompi.co/v1'

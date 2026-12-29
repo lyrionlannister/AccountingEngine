@@ -46,6 +46,17 @@ public sealed class Company
         };
     }
 
+    /// <summary>
+    /// Renombra la empresa. El país (y con él la moneda base) no se edita: cambiarlo reescribiría la contabilidad.
+    /// Los datos fiscales del emisor viven en la configuración de facturación, no aquí.
+    /// </summary>
+    public void Rename(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Name is required.", nameof(name));
+        Name = name.Trim();
+    }
+
     public void Deactivate() => IsActive = false;
 
     public void Activate() => IsActive = true;

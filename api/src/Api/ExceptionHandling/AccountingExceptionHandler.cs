@@ -1,3 +1,6 @@
+using Accounting.Ai.Chat;
+using Accounting.Ai.Mcp;
+using Accounting.Ai.Proposals;
 using Accounting.Domain;
 using Accounting.Billing;
 using Accounting.Invoicing;
@@ -17,7 +20,17 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
             AccountingPeriodClosedException => (
                 StatusCodes.Status409Conflict,
                 "Período contable cerrado",
-                "No se puede contabilizar ni revertir un asiento en un período contable cerrado."),
+                "No se puede contabilizar, revertir ni guardar un borrador en un período contable cerrado."),
+            JournalEntryNotDraftException notDraft => (
+                StatusCodes.Status409Conflict,
+                "El comprobante no está en borrador",
+                notDraft.Status == Accounting.Domain.Enums.JournalEntryStatus.Posted
+                    ? "Este comprobante ya está contabilizado; no se puede editar ni descartar. Para corregirlo, reversa el asiento."
+                    : "Este comprobante ya fue descartado; no se puede editar ni contabilizar."),
+            JournalEntryTooFewLinesException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Faltan líneas",
+                "Un comprobante necesita al menos dos líneas para contabilizarse."),
             AccountingPeriodHasDraftEntriesException => (
                 StatusCodes.Status409Conflict,
                 "El período tiene asientos en borrador",
@@ -286,6 +299,72 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
                 StatusCodes.Status422UnprocessableEntity,
                 "Asignado no es miembro",
                 "La persona asignada no es miembro activo de esta empresa."),
+            AgentConversationNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Conversación no encontrada",
+                "La conversación no existe o no es tuya en la empresa activa."),
+            AgentNotAvailableException notAvailable => (
+                StatusCodes.Status503ServiceUnavailable,
+                "Agente de IA no disponible",
+                notAvailable.Message),
+            AgentUsageLimitException usageLimit => (
+                StatusCodes.Status429TooManyRequests,
+                "Límite de consumo del agente alcanzado",
+                usageLimit.Message),
+            AgentChatValidationException validation => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Datos no válidos",
+                validation.Message),
+            AgentWriteProposalNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Propuesta no encontrada",
+                "La propuesta no existe o no es tuya en la empresa activa."),
+            AgentWriteProposalValidationException proposalValidation => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Contenido de la propuesta no válido",
+                proposalValidation.Message),
+            AgentWriteProposalConflictException proposalConflict => (
+                StatusCodes.Status409Conflict,
+                "La propuesta ya no admite esa acción",
+                proposalConflict.Message),
+            AgentWriteProposalExecutionException proposalExecution => (
+                StatusCodes.Status422UnprocessableEntity,
+                "No se pudo crear lo aprobado",
+                proposalExecution.Message),
+            McpCredentialNotFoundException => (
+                StatusCodes.Status404NotFound,
+                "Credencial MCP no encontrada",
+                "La credencial no existe o no es tuya en la empresa activa."),
+            McpCredentialValidationException credentialValidation => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Credencial MCP no válida",
+                credentialValidation.Message),
+            AgentIdempotencyConflictException conflict => (
+                StatusCodes.Status409Conflict,
+                "Conflicto de idempotencia",
+                conflict.Message),
+            AgentProviderException provider => (
+                provider.Code == AgentProviderErrorCodes.RateLimited
+                    ? StatusCodes.Status429TooManyRequests
+                    : provider.Code == AgentProviderErrorCodes.Unavailable
+                        ? StatusCodes.Status503ServiceUnavailable
+                        : StatusCodes.Status502BadGateway,
+                "El proveedor de IA no completó la respuesta",
+                provider.Message),
+            MasterDataInUseException inUse => (
+                StatusCodes.Status409Conflict,
+                "Registro en uso",
+                inUse.Message),
+            MasterDataNotFoundException notFoundMaster => (
+                StatusCodes.Status404NotFound,
+                notFoundMaster.Kind switch
+                {
+                    MasterDataKind.CostCenter => "Centro de costo no encontrado",
+                    MasterDataKind.Party => "Tercero no encontrado",
+                    MasterDataKind.VoucherType => "Tipo de comprobante no encontrado",
+                    _ => "Cuenta no encontrada"
+                },
+                "El registro no existe en la empresa activa."),
             ArgumentException argument => (
                 StatusCodes.Status422UnprocessableEntity,
                 "Datos no válidos",
@@ -297,6 +376,10 @@ public sealed class AccountingExceptionHandler(ILogger<AccountingExceptionHandle
             return false;
 
         logger.LogWarning(exception, "Excepción de Accounting mapeada en {Path}", httpContext.Request.Path);
+
+        if (exception is AgentProviderException { RetryAfter: { } retryAfter })
+            httpContext.Response.Headers.RetryAfter =
+                ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
 
         httpContext.Response.StatusCode = status.Value;
         await httpContext.Response.WriteAsJsonAsync(new ProblemDetails

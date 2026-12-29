@@ -54,8 +54,8 @@ export const PeriodsPage = () => {
   return (
     <div className="grid content-start gap-5">
       <PageTitle
-        section="Contabilidad"
-        title="Períodos contables"
+        section="Cierre y control"
+        title="Periodos contables"
         description="Rango de fechas y estado de cada período."
         actions={
           admin ? (

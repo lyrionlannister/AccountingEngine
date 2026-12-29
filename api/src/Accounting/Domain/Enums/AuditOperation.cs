@@ -4,6 +4,9 @@ public enum AuditOperation
 {
     JournalEntryPosted,
     JournalEntryReversed,
+    JournalEntryDraftCreated,
+    JournalEntryDraftUpdated,
+    JournalEntryDraftVoided,
     PeriodClosed,
     PeriodReopenRequested,
     PeriodReopenResolved,
@@ -15,5 +18,17 @@ public enum AuditOperation
     AccountingPeriodCreated,
     OpeningBalanceCreated,
     OpeningBalanceCorrected,
-    FiscalYearClosed
+    FiscalYearClosed,
+    AccountUpdated,
+    AccountDeactivated,
+    AccountActivated,
+    CostCenterUpdated,
+    CostCenterDeactivated,
+    CostCenterActivated,
+    PartyUpdated,
+    PartyDeactivated,
+    PartyActivated,
+    VoucherTypeUpdated,
+    VoucherTypeDeactivated,
+    VoucherTypeActivated
 }

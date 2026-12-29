@@ -1,4 +1,5 @@
 using Accounting.Domain;
+using Accounting.Domain.Ai;
 using Accounting.Domain.Billing;
 using Accounting.Domain.Invoicing;
 using Accounting.Domain.Notifications;
@@ -46,6 +47,11 @@ public sealed class AppDbContext : DbContext
     public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
+    public DbSet<AgentConversation> AgentConversations => Set<AgentConversation>();
+    public DbSet<AgentMessage> AgentMessages => Set<AgentMessage>();
+    public DbSet<AgentUsageEntry> AgentUsageEntries => Set<AgentUsageEntry>();
+    public DbSet<AgentWriteProposal> AgentWriteProposals => Set<AgentWriteProposal>();
+    public DbSet<McpCredential> McpCredentials => Set<McpCredential>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

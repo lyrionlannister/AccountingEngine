@@ -17,11 +17,14 @@ import { matchesSearch } from '../../ui/utils/matches-search'
 import { Pagination } from '../../ui/components/pagination'
 import { Table } from '../../ui/components/table'
 import { Tabs } from '../../ui/components/tabs'
+import { ConfirmActionDialog } from '../components/confirm-action-dialog'
 import { CreateMasterDataDialog } from '../components/create-master-data-dialog'
+import { EditMasterDataDialog } from '../components/edit-master-data-dialog'
 import { masterDataSingular } from '../constants/master-data-labels'
 import { masterDataTabs, NUMBERING_MODE_LABELS } from '../constants/master-data-tabs'
 import { MASTER_DATA_PAGE_SIZE } from '../constants/page-sizes'
 import type { MasterDataRow, MasterDataTab } from '../types/master-data'
+import { activateMasterData, deactivateMasterData } from '../utils/masters-api'
 
 export const MastersPage = () => {
   const { get, page, setFilter, setPage } = useQueryParams()
@@ -29,6 +32,8 @@ export const MastersPage = () => {
   const { terms } = useActiveCompany()
   const admin = isAdmin(activeCompany)
   const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<MasterDataRow | null>(null)
+  const [toggling, setToggling] = useState<MasterDataRow | null>(null)
   const tab = (masterDataTabs(terms).some((t) => t.key === get('tab')) ? get('tab') : 'cost-centers') as MasterDataTab
   const isActive = get('isActive')
 
@@ -42,8 +47,8 @@ export const MastersPage = () => {
   return (
     <div className="grid content-start gap-5">
       <PageTitle
-        section="Contabilidad"
-        title="Maestros"
+        section="Operación"
+        title="Terceros y maestros"
         description="Catálogos de apoyo de la empresa."
         actions={
           admin ? (
@@ -90,6 +95,30 @@ export const MastersPage = () => {
                 header: 'Estado',
                 render: (r) => <Badge tone={r.isActive ? 'success' : 'neutral'}>{r.isActive ? 'Activo' : 'Inactivo'}</Badge>,
               },
+              ...(admin
+                ? [
+                    {
+                      key: 'actions',
+                      header: '',
+                      align: 'right' as const,
+                      render: (r: MasterDataRow) => (
+                        <span className="inline-flex gap-2">
+                          <Button size="sm" aria-label={`Editar ${r.code}`} onClick={() => setEditing(r)}>
+                            Editar
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant={r.isActive ? 'danger-secondary' : 'secondary'}
+                            aria-label={`${r.isActive ? 'Desactivar' : 'Activar'} ${r.code}`}
+                            onClick={() => setToggling(r)}
+                          >
+                            {r.isActive ? 'Desactivar' : 'Activar'}
+                          </Button>
+                        </span>
+                      ),
+                    },
+                  ]
+                : []),
             ]}
             rows={rows}
             rowKey={(r) => r.publicId}
@@ -97,6 +126,39 @@ export const MastersPage = () => {
           />
         </QueryBoundary>
       </DataPanel>
+
+      {editing && (
+        <EditMasterDataDialog
+          kind={tab}
+          row={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null)
+            reload()
+          }}
+        />
+      )}
+
+      {toggling && activeCompany && (
+        <ConfirmActionDialog
+          title={`${toggling.isActive ? 'Desactivar' : 'Activar'} ${toggling.code}`}
+          description={
+            toggling.isActive
+              ? `«${toggling.name}» dejará de admitir movimientos nuevos. Su historia queda intacta y podrás reactivarlo. Si borradores vivos lo usan, no se podrá desactivar.`
+              : `«${toggling.name}» volverá a admitir movimientos nuevos.`
+          }
+          confirmLabel={toggling.isActive ? 'Desactivar' : 'Activar'}
+          onConfirm={async () => {
+            if (toggling.isActive) await deactivateMasterData(activeCompany.companyPublicId, tab, toggling.publicId)
+            else await activateMasterData(activeCompany.companyPublicId, tab, toggling.publicId)
+          }}
+          onClose={() => setToggling(null)}
+          onDone={() => {
+            setToggling(null)
+            reload()
+          }}
+        />
+      )}
 
       {creating && (
         <CreateMasterDataDialog
